@@ -58,3 +58,6 @@ docs/testing/sb26-evidence/*.txt text eol=lf
 docs/testing/sb32-evidence/*.json text eol=lf
 docs/testing/sb32-evidence/*.xml text eol=lf
 docs/testing/sb32-evidence/*.txt text eol=lf
+
+# Bằng chứng SB-29 dùng LF.
+docs/testing/sb29-results.json text eol=lf
