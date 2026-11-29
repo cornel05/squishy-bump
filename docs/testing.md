@@ -250,7 +250,7 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T08 | Đạt trong PlayMode | 15/11/2026 | Nhánh SB-16 | Minh Nhật | `SurvivalArenaTests.T08_LastTwoFallOnSameTick_DrawAndRetrySameSeed` đưa hai quả qua kill plane L1 cùng tick. Cả hai hạng 1, chơi lại cùng roster và seed. |
 | T09 | not run | | | | |
 | T10 | pass (Native PlayMode, 120 s mô phỏng) | 21/11/2026 | SB-44 / base `c293fe1` | Codex | 61 collider thật; kiểm tra từng tick ≥37 và BFS; xem bằng chứng bên dưới. |
-| T11 | not run | | | | |
+| T11 | Một phần — Survival loopback + Rank EditMode đạt | 24/11/2026 | SB-30 trên `main` | Codex / Duy | Peer gửi input rồi rớt; loại ở tick host, motor dừng, trận tiếp tục, lobby mở lại admission; Rank giữ điểm/không respawn trong EditMode; LAN riêng máy chưa chạy. |
 | T12 | pass (PlayMode loopback) | 21/11/2026 | SB-20 recovery, base `39bfc7f` | Codex | Client L1 về MainMenu và hiện thông báo khi host đóng phiên. |
 | T13 | not run | | | | |
 | T14 | not run | | | | |
@@ -619,6 +619,58 @@ Windows D3D12 đạt riêng. Fixture lobby đã tách hai lần nhấn đổi lu
 frame để đọc snapshot đã render. T04 giữ Một phần như bảng trên;
 [xem báo cáo và bằng chứng](testing/sb26-single-run.md).
 Build Windows x64 release đạt: 0 errors, 857 MB; repo checker PASS (0 problems).
+
+### SB-30 — đối soát lên `main` (24/11/2026)
+
+- Hợp nhất PR #96 với `main`: dùng chung `StubSessionService.AcceptingPlayers` (`GameplayBootstrap.LockLanRoster` / `UnlockLanRoster`), bỏ `ISessionAdmission`; gom phát `MatchEvent.Elimination` về `MatchDirector` cho cả Survival và Rank (không respawn, không cộng ring-out credit, giữ nguyên điểm đã ghi).
+- Kiểm thử: `SurvivalMatchTests` (đã cập nhật sang `GameEventHub`), `RankMatchTests.Disconnect_EliminatesWithoutRespawnOrCreditAndKeepsScore`, `SyncTests`, `MenuFlowTests.T11_ClientLeaves_RemoteInputStopsAndLobbyReopensAdmission` (loopback). Chưa chạy LAN 2 máy riêng.
+
+### SB-78 — gắn Creative map assets L1–L5 & direct launch (24/11/2026)
+
+- Assets & scenes: đưa raw GLBs/meshes/materials vào `Assets/_Project/Art/Levels/L1..L5/`, gắn vào `L1..L5.unity` qua `LevelArtSceneBuilder` (`TrainingRingFloor.prefab` / H01 trên L1, `LevelArtBinder` runtime trên L2/L4/L5). Giữ tỉ lệ visual fighter `1.0x` đợt này (mốc scale đã thử nghiệm trước đó giữ lại trong ghi chú: `L1: 0.95x`, `L2: 0.80x`, `L3: 0.60x`, `L4: 0.90x`, `L5: 0.85x`).
+- Inject màn chơi: CLI `-level 1..5` (`L1..L5`) & `-rule survival|rank` (`LevelLauncher` + `GameplayBootstrap`), `LevelPlayCommands.PlayL1..PlayL5`, `tools/play-level.ps1`.
+- Tests mới: `LevelLaunchArgsTests` (EditMode), `LevelArtTests` (PlayMode L1–L5).
+- Kết quả sau rebase lên `main` (`bcc115a`): `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**376** EditMode, **82** PlayMode passed, **1** skipped WindowsPlayer-only, **0** cảnh báo `SquishyBump.*`); `python tools/check_repo.py` → **PASS** (0 problems); `tools/build-windows.ps1` → **BUILD: PASS** (**0 errors**, **3993 MB**). Chưa playtest tương tác trực tiếp trong `.exe` L1–L5 qua `play-level.ps1`.
+
+### SB-79 — đồng bộ Creative map assets L1 & L2 từ Drive (25/11/2026)
+
+- L1: trích `sand01_Normal.jpg` (`648 KB`) và màu `Sand` vàng cát linear `(0.80, 0.565, 0.125)` từ `cat vong 1..4.glb` sang `Band.mat` (giữ `Fixed_Vong1..4.asset` đúng bán kính đồng tâm & UV/tangents, tránh normal đảo/trùng bán kính của `cat vong 2..4`); nâng `Map1Demo.glb` → `Map1.glb` (ẩn `Torus.001..006` tĩnh) và thay bộ phao mới (`PhaoTron1..3`, `PhaoUnicorn1..2`, `PhaoLgbt`).
+- L2: thêm `chuotlatdat.glb` (`15.7 MB`) và `meolatdat.glb` (`12.1 MB`) gắn lên 3 chướng ngại vật xoay `Box 0..2` của `MovingGround` qua `LevelArtBinder` (giữ nguyên `BoxCollider`). L3–L5 đã khớp 100% với Drive nên giữ nguyên.
+- Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**376** EditMode, **89** PlayMode passed, **2** skipped, **0** cảnh báo `SquishyBump.*`); `python tools/check_repo.py` → **PASS** (0 problems); `tools/build-windows.ps1` → **BUILD: PASS** (**0 errors**, **3847 MB**). Chưa mở `.exe` playtest tương tác trực tiếp L1/L2.
+
+### SB-80 — hoàn thiện Map 1: texture ván gỗ & dọn mesh dư/lỗi (25/11/2026)
+
+- Xóa hoàn toàn các mesh dư/lỗi còn sót trong `Map1.glb` (`Sphere.006`, `Cube.001`, `Circle.001/002/003/009`, `Torus.001..006`, `Cylinder.001..004`).
+- Tạo `WoodPlank.png` (`512×512`) + `WoodPlank.mat` (URP Lit) gán cho 10 tấm ván `Plane.009..020`, sửa scale âm `Plane.011`, và reparent ván gỗ + sỏi (`Roundcube.*`) vào đúng `Band 0..3` để rụng đồng bộ theo H01.
+- Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**376** EditMode, **89** PlayMode passed, **2** skipped, **0** cảnh báo `SquishyBump.*`); `python tools/check_repo.py` → **PASS** (0 problems); `tools/build-windows.ps1` → **BUILD: PASS** (**0 errors**, **3845 MB**). Chưa mở `.exe` soi lại hình trực tiếp.
+
+## 24/11/2026 · SB-32 — kết quả, bảng điểm và spectator
+
+Nền main `e2e9a6a`, nhánh `feat/SB-32-results-spectator`. Windows Player Direct3D12:
+`ResultsSpectatorTests` **7/7 đạt, 0 skip**, gồm input Tab/trái/phải, target camera
+thật ở Survival/Rank, giữ camera khi chờ hồi sinh, bảng reliable host/client qua
+NGO loopback sau reconnect và snapshot mới. Kiểm 12 trang (match/session/Tab ×4
+kích thước 1280×720,1920×1080,1680×720,1280×960): biên/chiều cao chữ và ribbon
+không che podium. Đã xem ảnh match, session 4:3 và Tab ultrawide; không ghi
+2560×1080 đạt vì OS không áp dụng. [Báo cáo và bằng chứng](testing/sb32-results-spectator.md).
+Không nâng T04/T06/T07/T18 hoặc số người playtest ngoài từ các fixture này.
+Verifier cuối SB-32: VERIFY PASS, 376 EditMode +89 PlayMode, 0 lỗi/cảnh báo C#,
+2 skip có chủ đích (ca hình ảnh Windows-only); riêng SB-32 Player7/7 đạt.
+
+Xác minh nguồn cuối SB-32 ngày 24/11/2026: release Windows **Succeeded: 0 errors, 3993 MB, 00:01:05.8226868**; `python tools/check_repo.py` → **PASS (0 problems)**. Không đưa 43 meta UI do importer đổi maxTextureSize vào commit.
+
+### SB-81 — props Map 1 rụng đồng bộ theo H01 (25/11/2026)
+
+- Reparent 100% `MeshRenderer` của `Creative_Map1` (4 cây dừa, 2 rương, xẻng, đá lớn, 10 ván gỗ, sỏi) vào `Band 0..3` theo bán kính tâm `Renderer.bounds.center`; xóa node `Creative_Map1` rỗng.
+- `LevelArtTests` kiểm tra rương/xẻng/cây dừa ngoài thuộc `Band 0`, cây dừa vòng 2 thuộc `Band 1`, và rương rơi cùng `Band 0` khi `RingDrop` drop tick 2700.
+- Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**376** EditMode, **89** PlayMode passed, **2** skipped, **0** cảnh báo `SquishyBump.*`); `python tools/check_repo.py` → **PASS** (0 problems); `tools/build-windows.ps1` → **BUILD: PASS** (**0 errors**, **3845 MB**). Chưa mở `.exe` kiểm tra rụng thực tế tại các mốc 45s/75s/105s.
+
+### SB-83 — nâng mặt nước Map 1 sát ring và dâng nước khi vòng H01 rụng (25/11/2026)
+
+- Nhánh `feat/SB-83-l1-rising-water`: nâng `Water` lên `y = -0.25m` và `CreativeFloats` lên `y = -0.55m` (mặt cát giữ tại `y = 0`); `FloatBob` dùng `localPosition` để phao nổi theo nước; `RingDrop` dâng mặt nước và `CreativeFloats` theo từng vòng rụng (`-0.25m -> -0.15m -> -0.05m -> +0.05m -> +0.35m` khi vòng cuối rụng).
+- Rebuild `Assets/_Project/Scenes/Levels/L1.unity` qua `LevelArtSceneBuilder.BuildL1` (`BuildL1 exit: 0`).
+- Bổ sung `RingDropTests.TargetWaterY_RisesWithEachDroppedBandAndSubmergesRingAtEnd` (EditMode) và kiểm tra `Water` bắt đầu tại `-0.25m`, dâng sau khi `Band 0` rụng và vượt `0.2m` nhấn chìm ring khi 4 vòng rụng trong `LevelArtTests` (PlayMode).
+- Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**377** EditMode, **89** PlayMode passed, **2** skipped `Skipped:Ignored`, **0** cảnh báo `SquishyBump.*`). Chưa build Windows `.exe` hoặc mở game kiểm tra bằng mắt.
 
 ## 24/11/2026 · SB-29 — đối chiếu bảng loại và T18 Một phần
 

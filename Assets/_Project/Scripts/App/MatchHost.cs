@@ -65,11 +65,14 @@ namespace SquishyBump.App
         private readonly HashSet<Collider> nearBoxes = new();
         private bool hitStopping;
         private bool pausesGame;
+        private readonly HashSet<ulong> pendingDisconnects = new();
+        private readonly HashSet<ulong> disconnected = new();
         private bool lanSurvival;
         private bool survivalResult;
         private bool sessionFinished;
         private IReadOnlyList<LobbyPlayer> survivalRoster;
         private ushort? cameraFighter;
+        private IReadOnlyList<MatchStanding> confirmedBoard = System.Array.Empty<MatchStanding>();
         private System.Action leaveCompletedSession;
         public MatchHud Hud { get; private set; }
         private WorldSnapshot hudSnapshot;
@@ -218,6 +221,8 @@ namespace SquishyBump.App
             bootstrap.Session.StateChanged += OnSessionState;
             bootstrap.Events.HazardRaised += OnHazard;
             bootstrap.Events.MatchRaised += OnMatchEvent;
+            confirmedBoard = bootstrap.MatchState.Scoreboard;
+            RefreshBoard(); // Reliable event có thể đến trước lúc scene client dựng HUD.
             if (autoHost && bootstrap.Session.State == SessionState.Idle) bootstrap.Session.Host(SessionMode.SinglePlayer);
             if (autoHost && bootstrap.Session.State == SessionState.Hosting) StartMatch();
             if (bootstrap.Session.State == SessionState.Joined) OnSessionState(SessionState.Joined);
@@ -236,9 +241,10 @@ namespace SquishyBump.App
                 clientView.ViewSpawned += (id, view) =>
                 {
                     Hud.Register(id, view.transform, view.GetComponent<SphereCollider>().radius + 0.5f);
-                    if (id == (ushort)Unity.Netcode.NetworkManager.Singleton.LocalClientId)
+                    if (id == (ushort)networkManager.LocalClientId)
                         Hud.SetFruit(view.GetComponent<FighterProfileApplier>()?.Fruit);
                     if (hudSnapshot != null) RefreshClientHud(hudSnapshot);
+                    RefreshBoard();
                 };
             }
         }
@@ -247,6 +253,7 @@ namespace SquishyBump.App
         public void StartMatch()
         {
             if (Started || !bootstrap.Session.CanSimulateGameplay) return;
+            bootstrap.LockLanRoster();
             resolver = gameObject.AddComponent<CollisionResolver>();
             resolver.Configure(balance);
             fighterPhysics = new FighterPhysicsAdapter(resolver);
@@ -287,6 +294,7 @@ namespace SquishyBump.App
             Hud.SetFruit(fighters[0].Motor.GetComponent<FighterProfileApplier>()?.Fruit, fighters[0].Fruit);
             Hud.SetRemaining(fighters.Count, fighters.Count);
             resolver.WobbleChanged += Director.SetWobble;
+            bootstrap.Session.PeerLeft += OnPeerLeft;
             resolver.Hit += OnHit;
             resolver.Contact += OnContact;
             foreach (var f in fighters)
@@ -324,7 +332,8 @@ namespace SquishyBump.App
             localInput?.UpdateLook();
             UpdateSounds();
             clientView?.Update(Time.time);
-            if (lanSurvival && (Started || clientView != null)) UpdateSurvivalCamera();
+            if (Started || clientView != null) UpdateFighterCamera();
+            Hud.ShowScoreboard(localInput != null && localInput.ScoreboardHeld && !survivalResult);
             foreach (var f in fighters)
             {
                 if (f.Out) continue;
@@ -344,23 +353,20 @@ namespace SquishyBump.App
             // HUD for the host's local fighter (id 0); display only.
             if (overlay != null && Started && Director != null)
                 overlay.ShowHud(Director.Lives(0), Director.Rule == MatchRule.Rank ? balance.Lives : 1);
-            if (Started && Director != null && Time.unscaledTime >= nextBoardAt)
-            {
-                nextBoardAt = Time.unscaledTime + BoardRefreshSeconds;
-                var rank = Director.Rule == MatchRule.Rank && Director.Scores != null;
-                Hud.SetBoard(fighters.Select(f => (FighterLabel(f.Id),
-                    rank ? Director.Scores.Points(f.Id) : Director.Lives(f.Id), FruitColor(f.Fruit))).ToList());
-            }
+
         }
 
-        private void UpdateSurvivalCamera()
+        private void UpdateFighterCamera()
         {
             if (cameraRig == null) return;
             var own = (ushort)networkManager.LocalClientId;
             var views = clientView != null ? clientView.Views : null;
             var ownView = views != null ? (views.TryGetValue(own, out var view) ? view : null) :
                 fighters.FirstOrDefault(f => f.Id == own)?.Motor.gameObject;
-            if (ownView != null && ownView.activeSelf)
+            var rule = bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
+            var lives = Director != null ? Director.Lives(own) : hudSnapshot?.Fighters.FirstOrDefault(f => f.Id == own).Lives ?? 0;
+            // Rank: một quả ẩn để hồi sinh vẫn giữ quyền chơi và camera của mình.
+            if (ownView != null && (ownView.activeSelf || (rule == MatchRule.Rank && lives > 0)))
             {
                 FollowFighter(own, ownView);
                 overlay?.ShowSpectating(false);
@@ -390,7 +396,23 @@ namespace SquishyBump.App
         // Host only: a client's commands steer only that client's own fighter.
         private void OnRemoteInput(ulong client, IReadOnlyList<InputCommand> commands)
         {
+            if (disconnected.Contains(client)) return;
             if (inboxes.TryGetValue(client, out var inbox)) inbox.Offer(commands);
+        }
+
+        private void OnPeerLeft(ulong id)
+        {
+            if (!bootstrap.Session.CanSimulateGameplay || !disconnected.Add(id)) return;
+            inboxes.Remove(id);
+            var fighter = fighters.FirstOrDefault(f => f.Id == id);
+            if (fighter == null) return;
+            pendingDisconnects.Add(id);
+            if (fighter.Out) return;
+            // Đóng input/physics ngay; thứ hạng được commit cùng mọi lần rơi ở tick kế tiếp.
+            fighter.Motor.enabled = false;
+            var body = fighter.Motor.GetComponent<Rigidbody>(); body.linearVelocity = Vector3.zero; body.isKinematic = true;
+            foreach (var collider in fighter.Motor.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            fighterPhysics.Remove(id);
         }
 
         private void OnTick(uint tick)
@@ -398,9 +420,13 @@ namespace SquishyBump.App
             if ((lanSurvival || singleRoster != null) && (sessionFinished || Director.Phase == MatchPhase.Result)) return;
             simulationTick = tick;
             var dt = Time.fixedDeltaTime;
+            foreach (var id in pendingDisconnects) Director.ReportDisconnect(id, tick);
+            pendingDisconnects.Clear();
             introStartTick ??= tick;
             if (Director.Phase == MatchPhase.Intro && tick - introStartTick.Value >= Mathf.RoundToInt(introSeconds / dt))
                 Director.FinishIntro(tick);
+            else if (Director.Phase == MatchPhase.Intro)
+                Director.CompleteTick(tick);
             var playing = Director.Phase == MatchPhase.Playing;
             var local = localInput.Sample();
             var sensedFighters = fighters.Select(f => new BotFighter(f.Id, f.Motor.transform.position,
@@ -421,10 +447,10 @@ namespace SquishyBump.App
 
             foreach (var f in fighters)
             {
-                if (f.Out) continue;
-                if (lanSurvival && f.Id != 0 && !bootstrap.Session.Peers.Contains(f.Id))
+                if (f.Out || disconnected.Contains(f.Id)) continue;
+                if (lanSurvival && f.Id != 0 && f.Id < FirstBotId && !bootstrap.Session.Peers.Contains(f.Id))
                 {
-                    if (playing) Director.ReportRingOut(f.Id, tick);
+                    if (disconnected.Add(f.Id)) Director.ReportDisconnect(f.Id, tick);
                     continue;
                 }
                 f.Motor.Invulnerable = Director.IsInvulnerable(f.Id, 1);
@@ -529,14 +555,13 @@ namespace SquishyBump.App
             foreach (var f in snapshot.Fighters)
             {
                 Hud.SetWobble(f.Id, f.Wobble, (f.Flags & FighterFlags.Out) == 0);
-                if (f.Id == (ushort)Unity.Netcode.NetworkManager.Singleton.LocalClientId)
+                if (f.Id == (ushort)networkManager.LocalClientId)
                 {
                     Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz);
                     overlay?.ShowHud(f.Lives, rule == MatchRule.Rank && !lanSurvival ? balance.Lives : 1);
                 }
             }
-            // Clients get lives in the snapshot, not points: their board ranks by lives left.
-            Hud.SetBoard(snapshot.Fighters.Select(f => (FighterLabel(f.Id), (int)f.Lives, FruitColor(f.Fruit))).ToList());
+            // Điểm/hạng cập nhật từ reliable event; ViewSpawned cập nhật tên/màu khi có avatar.
         }
 
         private void OnHit(FighterHit hit)
@@ -552,6 +577,16 @@ namespace SquishyBump.App
         private void OnMatchEvent(MatchEvent e)
         {
             if (e.Kind == MatchEventKind.Respawn) Sound(Sfx.Respawn, LocalFighterPosition());
+            if (e.Kind == MatchEventKind.Scoreboard || e.Kind == MatchEventKind.MatchResult || e.Kind == MatchEventKind.SessionResult)
+            {
+                confirmedBoard = e.Standings;
+                RefreshBoard();
+            }
+            if (e.Kind == MatchEventKind.MatchResult || e.Kind == MatchEventKind.SessionResult)
+            {
+                Hud.ShowScoreboard(false);
+                Hud.SetVisible(false);
+            }
             if (overlay == null) return;
             if (e.Kind == MatchEventKind.Countdown)
                 overlay.ShowBanner(e.Value == 0 ? "GO!" : e.Value.ToString(), 1f);
@@ -566,7 +601,7 @@ namespace SquishyBump.App
                 }
                 else if (!lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
             }
-            if (!lanSurvival || (e.Kind != MatchEventKind.MatchResult && e.Kind != MatchEventKind.SessionResult)) return;
+            if (e.Kind != MatchEventKind.SessionResult && (!lanSurvival || e.Kind != MatchEventKind.MatchResult)) return;
 
             survivalResult = true;
             localInput.Suspended = true;
@@ -575,8 +610,16 @@ namespace SquishyBump.App
             {
                 sessionFinished = true;
                 overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
-                overlay.OfferResultAction("Về menu", leaveCompletedSession);
+                overlay.OfferResultAction("Main Menu", leaveCompletedSession ?? leaveMatch);
             }
+        }
+
+        private void RefreshBoard()
+        {
+            if (confirmedBoard.Count == 0) return;
+            var rule = bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
+            Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), rule, level,
+                bootstrap.LobbySelection?.FinalLevel ?? SinglePlayerRun.FinalLevel);
         }
 
         private Color FruitColor(int fruit)
@@ -592,7 +635,11 @@ namespace SquishyBump.App
                 foreach (var player in bootstrap.LobbySelection.Players)
                     if (player.Id == id) return player.Fruit;
             var hostFighter = fighters.FirstOrDefault(f => f.Id == id);
-            return hostFighter != null ? hostFighter.Fruit : (int)(id % 6);
+            if (hostFighter != null) return hostFighter.Fruit;
+            if (clientView?.Buffer.Newest != null)
+                foreach (var row in clientView.Buffer.Newest.Fighters)
+                    if (row.Id == id) return row.Fruit;
+            return (int)(id % 6);
         }
 
         private string FighterLabel(ulong id)
@@ -650,8 +697,6 @@ namespace SquishyBump.App
         }
 
         private float audioWhoosh;
-        private float nextBoardAt;
-        private const float BoardRefreshSeconds = 0.25f; // display only; the values are already host-confirmed
 
         public void ConfigureFeedback(float hitStopSeconds, float whooshDistance)
         {
@@ -694,6 +739,7 @@ namespace SquishyBump.App
                 bootstrap.Events.HazardRaised -= OnHazard;
                 bootstrap.Events.MatchRaised -= OnMatchEvent;
                 bootstrap.Sync.InputReceived -= OnRemoteInput;
+                bootstrap.Session.PeerLeft -= OnPeerLeft;
                 bootstrap.Sync.SnapshotReceived -= RefreshClientHud;
             }
             if (pausesGame) Time.timeScale = 1f;

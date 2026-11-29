@@ -31,6 +31,8 @@ namespace SquishyBump.App
         /// <summary>LAN room beacons (host announces, Find Server listens); see D40.</summary>
         public LanDiscovery Discovery { get; } = new();
         internal void LockLanRoster() => session.AcceptingPlayers = false;
+        internal void UnlockLanRoster() => session.AcceptingPlayers = true;
+        public bool AcceptingPlayers => session.AcceptingPlayers;
         public LobbyState LobbySelection { get; private set; }
         public void SetLobbySelection(LobbyState state)
         {
@@ -92,9 +94,16 @@ namespace SquishyBump.App
 
         private void Start()
         {
-            // shortcut: only a fresh start (player launch or Play on Boot, frame ≤ 2) goes to the menu, so PlayMode
+            // shortcut: only a fresh start (player launch or Play on Boot, frame ≤ 2) auto-navigates, so PlayMode
             // tests that load Boot mid-run keep their own scenes. Replace with an explicit boot flag if it bites.
-            if (Launcher != null && Time.frameCount <= 2)
+            if (Launcher == null || Time.frameCount > 2) return;
+            var args = Environment.GetCommandLineArgs();
+            var startRule = LevelLauncher.ReadStartRule(args);
+            if (startRule.HasValue) Settings.Rule = startRule.Value;
+            var startLevel = LevelLauncher.ReadStartLevel(args);
+            if (startLevel > 0)
+                Launcher.StartSinglePlayer(startLevel);
+            else
                 SceneManager.LoadScene(setup.MainMenuScene, LoadSceneMode.Single);
         }
 
