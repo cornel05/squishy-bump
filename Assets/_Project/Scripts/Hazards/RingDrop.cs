@@ -10,14 +10,58 @@ namespace SquishyBump.Hazards
     /// <summary>
     /// H01 Ring drop (GDD 7.1). Bands are ordered outermost first. The host calls <see cref="StepOnHost"/>
     /// once per playing tick: 3 s before a drop it publishes a reliable warning, at the drop tick the band's
-    /// collider turns off so a fruit on it falls with it. Telegraph and fall visuals run on every peer from
+    /// collider turns off so a fruit on it falls through the flooded surface. Visuals run on every peer from
     /// <see cref="BeginWarning"/>, which App wires to the <see cref="HazardEventKind.RingDropWarning"/> event.
     /// </summary>
     public sealed class RingDrop : MonoBehaviour, IHazard, IBotHazardHints
     {
-        public const float InitialWaterY = -0.25f;
-        public const float SubmergedWaterY = 0.35f;
-        public const float WaterRiseDropDepth = 1.2f;
+        public const float InitialWaterY = -0.025f;
+        public const float SubmergedWaterY = 1.25f;
+        private const float FloodDuration = 1.2f;
+        private const float FloodSurfaceY = 0.045f;
+        private const float PropSinkDuration = 0.45f;
+        private const float PalmSinkDuration = 0.65f;
+        private const float PalmFallAngle = 80f;
+        private const float FoamLeadSeconds = 0.25f;
+        private const int Segments = 120; // Matches the angular samples of the TrainingRingFloor collider meshes.
+        private static readonly int ShorelineProperty = Shader.PropertyToID("_Shoreline");
+
+        private readonly struct BandArt
+        {
+            public readonly MeshRenderer Renderer;
+            public readonly Vector3 StartPosition;
+            public readonly float SinkStart;
+            public readonly float SinkDepth;
+            public readonly Quaternion StartRotation;
+            public readonly Vector3 FallPivot;
+            public readonly Vector3 FallAxis;
+
+            public bool IsPalm => FallAxis != Vector3.zero;
+
+            public BandArt(MeshRenderer renderer, Bounds bounds, CapsuleCollider trunk,
+                Transform band, Vector3 origin, float outerRadius, float width)
+            {
+                Renderer = renderer;
+                StartPosition = renderer.transform.position;
+                StartRotation = renderer.transform.rotation;
+                FallPivot = Vector3.zero;
+                FallAxis = Vector3.zero;
+                if (trunk != null)
+                {
+                    var foot = trunk.center - Vector3.up * (trunk.height * 0.5f - trunk.radius);
+                    FallPivot = trunk.transform.TransformPoint(foot);
+                    var inward = Vector3.ProjectOnPlane(origin - FallPivot, Vector3.up);
+                    if (inward.sqrMagnitude < 0.0001f) inward = Vector3.forward;
+                    FallAxis = Vector3.Cross(Vector3.up, inward.normalized);
+                }
+                var nearest = bounds.ClosestPoint(new Vector3(origin.x, bounds.center.y, origin.z)) - origin;
+                var distance = new Vector2(nearest.x, nearest.z).magnitude;
+                SinkStart = Mathf.Clamp01((outerRadius - distance) / width);
+                SinkDepth = renderer.transform.parent == band
+                    ? Mathf.Max(0.25f, bounds.max.y - origin.y - FloodSurfaceY + 0.2f)
+                    : 0f;
+            }
+        }
 
         [SerializeField] private BalanceProfile balance;
         [SerializeField] private HazardProfile hazards;
@@ -31,8 +75,19 @@ namespace SquishyBump.Hazards
         private bool[] warned;
         private bool[] dropped;
         private float[] warningStartedAt;
-        private float[] fallSpeed;
-        private float[] initialBandY;
+        private float[] floodedAt;
+        private bool[] submerged;
+        private BandArt[][] bandArt;
+        private Mesh floodMesh;
+        private MeshRenderer floodRenderer;
+        private Renderer baseWaterRenderer;
+        private MaterialPropertyBlock waterProperties;
+        private float shownShoreRadius = -1f;
+        private LineRenderer floodEdge;
+        private LineRenderer shoreFoam;
+        private readonly Vector3[] shoreFoamPositions = new Vector3[Segments];
+        private Vector3[] floodVertices;
+        private float shownProgress = -1f;
         private LineRenderer[] seams;
         private float currentWaterY = InitialWaterY;
 
@@ -52,13 +107,19 @@ namespace SquishyBump.Hazards
             var n = bands.Length;
             warned = new bool[n];
             dropped = new bool[n];
-            fallSpeed = new float[n];
-            initialBandY = new float[n];
+            floodedAt = new float[n];
+            submerged = new bool[n];
+            bandArt = new BandArt[n][];
             warningStartedAt = new float[n];
             for (var i = 0; i < n; i++)
             {
                 warningStartedAt[i] = float.NaN;
-                initialBandY[i] = bands[i] != null ? bands[i].transform.position.y : 0f;
+                floodedAt[i] = float.NaN;
+                var band = bands[i].transform;
+                var width = balance.RingWidthMeters;
+                var renderers = band.GetComponentsInChildren<MeshRenderer>(true);
+                bandArt[i] = Array.ConvertAll(renderers,
+                    renderer => CreateBandArt(renderer, renderers, band, transform.position, (n - i) * width, width));
             }
             seams = new LineRenderer[n];
             for (var i = 0; i < n; i++) seams[i] = CreateSeam(i);
@@ -74,6 +135,38 @@ namespace SquishyBump.Hazards
             }
             currentWaterY = InitialWaterY;
             ApplyWaterHeight(currentWaterY);
+        }
+
+        private static BandArt CreateBandArt(MeshRenderer renderer, MeshRenderer[] bandRenderers,
+            Transform band, Vector3 origin, float outerRadius, float width)
+        {
+            // Map1.glb exports each palm's trunk and canopy as two separate meshes.
+            var (pair, isCanopy) = renderer.name switch
+            {
+                "Low Poly Palm Tree" => ("Low Poly Palm Tree.001", false),
+                "Low Poly Palm Tree.001" => ("Low Poly Palm Tree", true),
+                "Low Poly Palm Tree.002" => ("Low Poly Palm Tree.003", false),
+                "Low Poly Palm Tree.003" => ("Low Poly Palm Tree.002", true),
+                "Low Poly Palm Tree.004" => ("Low Poly Palm Tree.005", false),
+                "Low Poly Palm Tree.005" => ("Low Poly Palm Tree.004", true),
+                "Low Poly Palm Tree.006" => ("Low Poly Palm Tree.007", false),
+                "Low Poly Palm Tree.007" => ("Low Poly Palm Tree.006", true),
+                _ => ((string)null, false)
+            };
+            var bounds = renderer.bounds;
+            CapsuleCollider trunk = null;
+            if (pair != null)
+            {
+                var sibling = Array.Find(bandRenderers, candidate => candidate.name == pair);
+                if (sibling != null) bounds.Encapsulate(sibling.bounds);
+                var trunkRenderer = isCanopy ? sibling : renderer;
+                if (trunkRenderer != null)
+                {
+                    var collider = trunkRenderer.transform.Find("Trunk Collider");
+                    if (collider != null) trunk = collider.GetComponent<CapsuleCollider>();
+                }
+            }
+            return new BandArt(renderer, bounds, trunk, band, origin, outerRadius, width);
         }
 
         /// <summary>Host only: where warnings are published.</summary>
@@ -139,41 +232,227 @@ namespace SquishyBump.Hazards
         private void Drop(int band)
         {
             dropped[band] = true;
-            bands[band].enabled = false;
+            floodedAt[band] = Time.time;
+            foreach (var collider in bands[band].GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
             BandDropped?.Invoke(band);
         }
 
         private void Update()
         {
-            var totalDropProgress = 0f;
+            var floodProgress = 0f;
+            var activeBands = 0;
+            var previewBand = -1;
+            var preview = 0f;
+            var finalFloodAge = 0f;
             for (var i = 0; i < bands.Length; i++)
             {
-                var started = warningStartedAt[i];
-                var elapsed = float.IsNaN(started) ? -1f : Time.time - started;
-                var stage = dropped[i] ? BandStage.Dropped : StageAt(elapsed, balance, hazards);
-                // Clients have no collider to turn off: their visual falls when the warning runs out.
-                if (stage == BandStage.Dropped)
+                var elapsed = Time.time - warningStartedAt[i];
+                var stage = float.IsNaN(elapsed) ? BandStage.Solid : StageAt(elapsed, balance, hazards);
+                if (dropped[i] || stage == BandStage.Dropped)
                 {
-                    Fall(i);
-                    var t = bands[i].transform;
-                    totalDropProgress += !t.gameObject.activeSelf
-                        ? 1f
-                        : Mathf.Clamp01((initialBandY[i] - t.position.y) / WaterRiseDropDepth);
+                    var sinceFlood = dropped[i] ? Time.time - floodedAt[i] : elapsed - balance.RingDropWarningSeconds;
+                    var progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(sinceFlood / FloodDuration));
+                    floodProgress = Mathf.Max(floodProgress, i + progress);
+                    activeBands = i + 1;
+                    if (activeBands == bands.Length) finalFloodAge = sinceFlood;
+                    stage = BandStage.Dropped;
+                    if (waterSurface == null) bands[i].gameObject.SetActive(false);
+                    else if (!submerged[i]) SubmergeBandArt(i, progress, sinceFlood);
+                }
+                else if (stage == BandStage.FinalWarning &&
+                    elapsed >= balance.RingDropWarningSeconds - FoamLeadSeconds)
+                {
+                    previewBand = i;
+                    preview = Mathf.InverseLerp(balance.RingDropWarningSeconds - FoamLeadSeconds,
+                        balance.RingDropWarningSeconds, elapsed);
                 }
                 UpdateSeam(i, stage, elapsed);
             }
-            UpdateWater(totalDropProgress);
+            ShowFlood(activeBands, floodProgress, previewBand, preview, finalFloodAge);
         }
 
-        private void UpdateWater(float totalDropProgress)
+        private void SubmergeBandArt(int band, float progress, float sinceFlood)
+        {
+            // Once the wave reaches the inner seam, props already under it can finish sinking.
+            var animationProgress = progress + Mathf.Max(0f, sinceFlood - FloodDuration) / FloodDuration;
+            var complete = progress >= 1f;
+            foreach (var art in bandArt[band])
+            {
+                if (!art.Renderer.enabled) continue;
+                if (art.SinkDepth == 0f)
+                {
+                    if (progress >= 1f) art.Renderer.enabled = false;
+                    continue;
+                }
+
+                var duration = art.IsPalm ? PalmSinkDuration : PropSinkDuration;
+                var sink = Mathf.Clamp01((animationProgress - art.SinkStart) * FloodDuration / duration);
+                if (sink > 0f)
+                {
+                    if (art.IsPalm)
+                    {
+                        var tilt = Mathf.SmoothStep(0f, PalmFallAngle, Mathf.Clamp01(sink / 0.7f));
+                        var rotation = Quaternion.AngleAxis(tilt, art.FallAxis);
+                        var depth = Mathf.SmoothStep(0f, art.SinkDepth, Mathf.InverseLerp(0.3f, 1f, sink));
+                        var position = art.FallPivot + rotation * (art.StartPosition - art.FallPivot) +
+                            Vector3.down * depth;
+                        art.Renderer.transform.SetPositionAndRotation(position, rotation * art.StartRotation);
+                    }
+                    else
+                    {
+                        art.Renderer.transform.position = art.StartPosition + Vector3.down * (art.SinkDepth * sink * sink);
+                    }
+                }
+                if (sink >= 1f) art.Renderer.enabled = false;
+                else complete = false;
+            }
+            submerged[band] = complete;
+        }
+
+        private void ShowFlood(int activeBands, float progress, int previewBand, float preview, float finalFloodAge)
         {
             if (waterSurface == null || bands.Length == 0) return;
-            var low = Mathf.Clamp(Mathf.FloorToInt(totalDropProgress), 0, bands.Length);
-            var frac = totalDropProgress - low;
-            var targetY = Mathf.Lerp(TargetWaterY(low, bands.Length), TargetWaterY(low + 1, bands.Length), frac);
-            if (targetY <= currentWaterY) return;
-            currentWaterY = targetY;
-            ApplyWaterHeight(currentWaterY);
+            if (floodMesh == null) CreateFlood();
+
+            var width = balance.RingWidthMeters;
+            var outerRadius = bands.Length * width;
+            var restRadius = (bands.Length - activeBands) * width;
+            var waveRadius = outerRadius - progress * width;
+            var waveMoving = progress < activeBands;
+            var wavePhase = Mathf.Clamp01(progress - (activeBands - 1));
+            var rippleStrength = Mathf.Sin(wavePhase * Mathf.PI) * 0.13f;
+            if (progress != shownProgress)
+            {
+                shownProgress = progress;
+                for (var i = 0; i < Segments; i++)
+                {
+                    var angle = i * Mathf.PI * 2f / Segments;
+                    var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                    var ripple = Mathf.Sin(angle * 9f + progress * 10f) * rippleStrength;
+                    var edge = Mathf.Clamp(waveRadius + ripple + rippleStrength * 0.25f,
+                        restRadius, Mathf.Min(outerRadius, restRadius + width));
+                    floodVertices[2 * i] = direction * outerRadius;
+                    floodVertices[2 * i + 1] = direction * edge;
+                }
+                floodMesh.vertices = floodVertices;
+                floodMesh.RecalculateBounds();
+            }
+
+            var finalRise = Mathf.InverseLerp(FloodDuration, FloodDuration + 0.25f, finalFloodAge);
+            var waterY = Mathf.Lerp(InitialWaterY, SubmergedWaterY, finalRise);
+            if (waterY != currentWaterY)
+            {
+                currentWaterY = waterY;
+                ApplyWaterHeight(waterY);
+            }
+            floodRenderer.enabled = progress > 0f && waterY < FloodSurfaceY;
+            SetWaterShoreline(waveMoving ? waveRadius : restRadius);
+            ShowShoreFoam(waveMoving ? 0f : restRadius, floodRenderer.enabled ? FloodSurfaceY : waterY);
+
+            var previewing = previewBand >= 0 && !waveMoving;
+            var foamRadius = previewing ? (bands.Length - previewBand) * width : waveRadius;
+            floodEdge.enabled = (previewing || waveMoving) && foamRadius > 0.03f;
+            if (!floodEdge.enabled) return;
+
+            floodEdge.widthMultiplier = previewing ? Mathf.Lerp(0.035f, 0.085f, preview) : 0.19f;
+            var color = new Color(0.87f, 0.98f, 1f, previewing ? Mathf.Lerp(0.15f, 0.85f, preview) : 1f);
+            floodEdge.startColor = floodEdge.endColor = color;
+            for (var i = 0; i < Segments; i++)
+            {
+                var angle = i * Mathf.PI * 2f / Segments;
+                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var ripple = previewing ? Mathf.Sin(angle * 9f + preview) * 0.055f
+                    : Mathf.Sin(angle * 9f + progress * 10f) * rippleStrength;
+                var edge = Mathf.Clamp(foamRadius + ripple, restRadius, outerRadius);
+                floodEdge.SetPosition(i, direction * edge + Vector3.up * 0.025f);
+            }
+        }
+
+        private void SetWaterShoreline(float radius)
+        {
+            if (radius == shownShoreRadius) return;
+            shownShoreRadius = radius;
+            var origin = transform.position;
+            var shoreline = new Vector4(origin.x, origin.z, radius, radius > 0.03f ? 1f : 0f);
+
+            baseWaterRenderer.GetPropertyBlock(waterProperties);
+            waterProperties.SetVector(ShorelineProperty, shoreline);
+            baseWaterRenderer.SetPropertyBlock(waterProperties);
+            floodRenderer.GetPropertyBlock(waterProperties);
+            waterProperties.SetVector(ShorelineProperty, shoreline);
+            floodRenderer.SetPropertyBlock(waterProperties);
+        }
+
+        private void ShowShoreFoam(float radius, float waterY)
+        {
+            shoreFoam.enabled = radius > 0f;
+            if (!shoreFoam.enabled) return;
+
+            var time = Time.time;
+            shoreFoam.widthMultiplier = 0.045f + Mathf.Sin(time * 2.1f) * 0.014f;
+            var color = new Color(0.86f, 0.97f, 1f, 0.32f + Mathf.Sin(time * 2.1f) * 0.09f);
+            shoreFoam.startColor = shoreFoam.endColor = color;
+            var height = waterY - FloodSurfaceY + 0.014f;
+            for (var i = 0; i < Segments; i++)
+            {
+                var angle = i * Mathf.PI * 2f / Segments;
+                var wetEdge = radius + 0.075f + Mathf.Sin(angle * 11f + time * 2.7f) * 0.038f;
+                shoreFoamPositions[i] = new Vector3(Mathf.Cos(angle) * wetEdge, height, Mathf.Sin(angle) * wetEdge);
+            }
+            shoreFoam.SetPositions(shoreFoamPositions);
+        }
+
+        private void CreateFlood()
+        {
+            var flood = new GameObject("Flood water");
+            flood.transform.SetParent(transform, false);
+            flood.transform.position += Vector3.up * FloodSurfaceY;
+            floodMesh = new Mesh { name = "Flood water" };
+            floodMesh.MarkDynamic();
+            floodVertices = new Vector3[2 * Segments];
+            var normals = new Vector3[floodVertices.Length];
+            var indices = new int[6 * Segments];
+            for (var i = 0; i < Segments; i++)
+            {
+                var a = 2 * i;
+                var b = 2 * ((i + 1) % Segments);
+                normals[a] = normals[a + 1] = Vector3.up;
+                var t = 6 * i;
+                indices[t] = a;
+                indices[t + 1] = a + 1;
+                indices[t + 2] = b;
+                indices[t + 3] = a + 1;
+                indices[t + 4] = b + 1;
+                indices[t + 5] = b;
+            }
+            floodMesh.vertices = floodVertices;
+            floodMesh.normals = normals;
+            floodMesh.triangles = indices;
+            flood.AddComponent<MeshFilter>().sharedMesh = floodMesh;
+            floodRenderer = flood.AddComponent<MeshRenderer>();
+            baseWaterRenderer = waterSurface.GetComponent<Renderer>();
+            floodRenderer.sharedMaterial = baseWaterRenderer.sharedMaterial;
+            waterProperties = new MaterialPropertyBlock();
+            floodEdge = CreateFoamLine("Flood foam", flood.transform);
+            shoreFoam = CreateFoamLine("Shore foam", flood.transform);
+        }
+
+        private LineRenderer CreateFoamLine(string name, Transform parent)
+        {
+            var foam = new GameObject(name);
+            foam.transform.SetParent(parent, false);
+            var line = foam.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.loop = true;
+            line.positionCount = Segments;
+            line.sharedMaterial = seams[0].sharedMaterial;
+            return line;
+        }
+
+        private void OnDestroy()
+        {
+            if (floodMesh != null) Destroy(floodMesh);
         }
 
         private void ApplyWaterHeight(float y)
@@ -190,15 +469,6 @@ namespace SquishyBump.Hazards
                 pos.y = y - InitialWaterY;
                 floatsRoot.position = pos;
             }
-        }
-
-        private void Fall(int band)
-        {
-            var t = bands[band].transform;
-            if (!t.gameObject.activeSelf) return;
-            fallSpeed[band] += balance.Gravity * Time.deltaTime;
-            t.position += Vector3.down * (fallSpeed[band] * Time.deltaTime);
-            if (t.position.y < balance.KillPlaneY) t.gameObject.SetActive(false);
         }
 
         private void UpdateSeam(int band, BandStage stage, float elapsed)
@@ -231,11 +501,10 @@ namespace SquishyBump.Hazards
             line.widthMultiplier = 0.15f;
             line.material = new Material(Shader.Find("Sprites/Default"));
             var radius = SeamRadius(band, bands.Length, balance.RingWidthMeters);
-            const int segments = 96;
-            line.positionCount = segments;
-            for (var s = 0; s < segments; s++)
+            line.positionCount = Segments;
+            for (var s = 0; s < Segments; s++)
             {
-                var a = s * Mathf.PI * 2f / segments;
+                var a = s * Mathf.PI * 2f / Segments;
                 line.SetPosition(s, new Vector3(Mathf.Cos(a) * radius, 0.02f, Mathf.Sin(a) * radius));
             }
             line.enabled = false;
@@ -266,13 +535,5 @@ namespace SquishyBump.Hazards
             return inner > 0f ? inner : width;
         }
 
-        /// <summary>Target water Y after <paramref name="droppedBands"/> of <paramref name="bandCount"/> bands have fallen.</summary>
-        public static float TargetWaterY(int droppedBands, int bandCount)
-        {
-            if (bandCount <= 0 || droppedBands <= 0) return InitialWaterY;
-            if (droppedBands >= bandCount) return SubmergedWaterY;
-            var step = (0.05f - InitialWaterY) / (bandCount - 1);
-            return InitialWaterY + droppedBands * step;
-        }
     }
 }

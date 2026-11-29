@@ -28,8 +28,10 @@ namespace SquishyBump.Editor
         private const string IceTileMeshPath = ArtRoot + "/L4/IceTile.asset";
         private const float L1IslandY = -6.636805f;
         private const float L1IslandScale = 2.6653836f;
+        private const float L1SandTopOffset = 0.02f;
+        private const float L1SandSkirtDepth = 0.39f;
         private const float L1WaterY = RingDrop.InitialWaterY;
-        private const float L1FloatOffsetY = -0.30f;
+        private static readonly Vector3 WaterPlaneScale = new Vector3(4.361233f, 1f, 7.202643f);
 
         private static readonly HashSet<string> L4StaticTileNames = CreateL4StaticTileNames();
 
@@ -61,9 +63,9 @@ namespace SquishyBump.Editor
             var balance = LoadBalance();
             var floorPrefab = LoadAsset<GameObject>($"{ProjectRoot}/Prefabs/Hazards/TrainingRingFloor.prefab");
             var bandMat = LoadAsset<Material>($"{ArtRoot}/L1/Band.mat");
-            var waterMat = LoadAsset<Material>($"{ArtRoot}/L1/Water.mat");
             var mapAsset = LoadAsset<GameObject>($"{ArtRoot}/L1/Map1.glb");
             ConfigureL1SandMaterial(bandMat, $"{ArtRoot}/L1/sand01_Normal.jpg");
+            var stoneMat = LoadOrCreateL1StoneMaterial();
             var woodMat = LoadOrCreateWoodMaterial($"{ArtRoot}/L1/WoodPlank.mat", $"{ArtRoot}/L1/WoodPlank.png");
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -77,14 +79,14 @@ namespace SquishyBump.Editor
                 var bandTransform = floor.transform.Find($"Band {i}")
                     ?? throw new InvalidOperationException($"Missing Band {i} on TrainingRingFloor.");
                 bandTransforms[i] = bandTransform;
-                var bandCollider = bandTransform.GetComponent<MeshCollider>();
-                bandOuterRadii[i] = bandCollider != null ? bandCollider.bounds.extents.x : 0f;
+                var bandCollider = bandTransform.GetComponent<MeshCollider>()
+                    ?? throw new InvalidOperationException($"Missing collider on Band {i}.");
+                bandOuterRadii[i] = bandCollider.bounds.extents.x;
                 var bandRenderer = bandTransform.GetComponent<MeshRenderer>();
                 if (bandRenderer != null) bandRenderer.enabled = false;
 
                 var vongAsset = LoadAsset<GameObject>($"{ArtRoot}/L1/Vong{i + 1}.glb");
                 var fixedMesh = LoadAsset<Mesh>($"{ArtRoot}/L1/Fixed_Vong{i + 1}.asset");
-                EnsurePlanarUvAndTangents(fixedMesh);
                 var pivot = new GameObject($"Vong{i + 1}Pivot");
                 pivot.transform.SetParent(bandTransform, false);
                 pivot.transform.localPosition = new Vector3(0f, L1IslandY, 0f);
@@ -97,13 +99,13 @@ namespace SquishyBump.Editor
                     ?? throw new InvalidOperationException($"Missing MeshFilter on Vong{i + 1}.");
                 var mr = vong.GetComponentInChildren<MeshRenderer>(true)
                     ?? throw new InvalidOperationException($"Missing MeshRenderer on Vong{i + 1}.");
+                FitL1SandToCollider(fixedMesh, bandCollider, mf.transform, i < 3);
                 mf.sharedMesh = fixedMesh;
                 mr.sharedMaterial = bandMat;
-                if (Mathf.Abs(mr.bounds.max.y) > 0.05f || mr.bounds.extents.x < 5f)
-                    throw new InvalidOperationException($"Unexpected Vong{i + 1} bounds {mr.bounds}.");
             }
 
             var artRoot = new GameObject("Creative L1 Art");
+            L1ToyStoreBuilder.Instantiate(artRoot.transform, WaterPlaneScale * 10f);
             var island = (GameObject)PrefabUtility.InstantiatePrefab(mapAsset, artRoot.transform);
             island.name = "Creative_Map1";
             island.transform.localPosition = new Vector3(0f, L1IslandY, 0f);
@@ -135,6 +137,11 @@ namespace SquishyBump.Editor
                         child.localScale = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
                     mr.sharedMaterial = woodMat;
                 }
+                else if (child.name.StartsWith("Roundcube.", StringComparison.Ordinal))
+                {
+                    // The support meshes have no authored glTF material.
+                    mr.sharedMaterial = stoneMat;
+                }
 
                 var center = mr.bounds.center;
                 var r = Mathf.Sqrt(center.x * center.x + center.z * center.z);
@@ -144,6 +151,7 @@ namespace SquishyBump.Editor
                     if (r <= bandOuterRadii[b]) { targetBand = b; break; }
                 }
                 child.SetParent(bandTransforms[targetBand], true);
+                AddL1PropCollider(mr, bandOuterRadii[0]);
             }
 
             if (island.GetComponentsInChildren<Renderer>(true).Length != 0)
@@ -152,7 +160,7 @@ namespace SquishyBump.Editor
 
             var floatsRoot = new GameObject("CreativeFloats");
             floatsRoot.transform.SetParent(artRoot.transform, false);
-            var floatY = L1WaterY + L1FloatOffsetY;
+            var floatY = L1WaterY;
             var floatPlacements = new[]
             {
                 ("PhaoTron1.glb", "PhaoTron1", new Vector3(-17.180616f, floatY, -23.788546f), Quaternion.identity, 0f),
@@ -169,16 +177,14 @@ namespace SquishyBump.Editor
                 go.name = name;
                 go.transform.SetLocalPositionAndRotation(pos, rot);
                 StripNonVisuals(go);
-                go.AddComponent<FloatBob>().Configure(0.15f, 1.2f, 8f, phase);
+                var bounds = BoundsOf(go.GetComponentsInChildren<Renderer>());
+                var draft = Mathf.Min(0.16f, bounds.size.y * 0.25f);
+                go.transform.position += Vector3.up * (floatY - bounds.min.y - draft);
+                go.AddComponent<FloatBob>().Configure(Mathf.Min(0.12f, draft * 0.8f), 1.2f, 8f, phase);
             }
 
-            var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            water.name = "Water";
-            Object.DestroyImmediate(water.GetComponent<Collider>());
-            water.transform.SetParent(artRoot.transform, false);
-            water.transform.localPosition = new Vector3(0f, L1WaterY, 0f);
-            water.transform.localScale = new Vector3(4.361233f, 1f, 7.202643f);
-            water.GetComponent<Renderer>().sharedMaterial = waterMat;
+            var water = CreateWaterPlane(L1WaterY, artRoot.transform);
+            water.GetComponent<Renderer>().sharedMaterial = LoadOrCreateL1WaterMaterial();
 
             var ringDrop = floor.GetComponent<RingDrop>();
             if (ringDrop != null)
@@ -436,6 +442,34 @@ namespace SquishyBump.Editor
             EditorUtility.SetDirty(bandMat);
         }
 
+        private static Material LoadOrCreateL1WaterMaterial()
+        {
+            const string path = ArtRoot + "/L1/ActiveWater.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            var shader = LoadAsset<Shader>($"{ArtRoot}/L1/ActiveWater.shader");
+            var material = new Material(shader) { name = "ActiveWater" };
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        private static Material LoadOrCreateL1StoneMaterial()
+        {
+            const string path = ArtRoot + "/L1/SupportStone.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            var shader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? throw new InvalidOperationException("Missing Universal Render Pipeline/Lit shader.");
+            var stone = new Material(shader) { name = "SupportStone" };
+            stone.SetColor("_BaseColor", new Color(0.8f, 0.8f, 0.8f).gamma);
+            stone.SetFloat("_Metallic", 0f);
+            stone.SetFloat("_Smoothness", 0.14f);
+            AssetDatabase.CreateAsset(stone, path);
+            return stone;
+        }
+
         private static Material LoadOrCreateWoodMaterial(string matPath, string texturePath)
         {
             var woodTex = LoadAsset<Texture2D>(texturePath);
@@ -455,20 +489,111 @@ namespace SquishyBump.Editor
             return mat;
         }
 
-        private static void EnsurePlanarUvAndTangents(Mesh mesh)
+        private static void FitL1SandToCollider(Mesh sand, MeshCollider collider, Transform visual, bool hasInnerEdge)
         {
-            var dirty = false;
-            if (mesh.uv == null || mesh.uv.Length != mesh.vertexCount)
+            var surface = collider.sharedMesh;
+            var top = surface.vertices;
+            var triangles = new List<int>(surface.triangles);
+            var vertices = new List<Vector3>(top.Length * 3);
+            foreach (var vertex in top)
+                vertices.Add(collider.transform.TransformPoint(vertex) + Vector3.up * L1SandTopOffset);
+
+            var uvs = vertices.Select(vertex => new Vector2(vertex.x, vertex.z) * 0.02f).ToList();
+
+            // Collider contours use alternating outer and inner vertices with matching angular samples.
+            AppendSandSkirt(vertices, uvs, triangles, top.Length / 2, 0);
+            if (hasInnerEdge) AppendSandSkirt(vertices, uvs, triangles, top.Length / 2, 1);
+
+            sand.Clear();
+            sand.SetVertices(vertices.Select(visual.InverseTransformPoint).ToList());
+            sand.SetTriangles(triangles, 0);
+            sand.SetUVs(0, uvs);
+            sand.RecalculateNormals();
+            sand.RecalculateTangents();
+            sand.RecalculateBounds();
+            EditorUtility.SetDirty(sand);
+        }
+
+        private static void AppendSandSkirt(List<Vector3> vertices, List<Vector2> uvs, List<int> triangles, int count, int edge)
+        {
+            var first = vertices.Count;
+            for (var i = 0; i < count; i++)
             {
-                mesh.uv = mesh.vertices.Select(v => new Vector2(v.x, v.z) * 0.25f).ToArray();
-                dirty = true;
+                var top = vertices[i * 2 + edge];
+                vertices.Add(top);
+                vertices.Add(top - Vector3.up * L1SandSkirtDepth);
+                uvs.Add(new Vector2((float)i / count, 0f));
+                uvs.Add(new Vector2((float)i / count, 0.08f));
             }
-            if (dirty || mesh.tangents == null || mesh.tangents.Length != mesh.vertexCount)
+            for (var i = 0; i < count; i++)
             {
-                mesh.RecalculateTangents();
-                dirty = true;
+                var a = first + i * 2;
+                var b = first + (i + 1) % count * 2;
+                if (edge == 1) (a, b) = (b, a);
+                triangles.Add(a);
+                triangles.Add(b);
+                triangles.Add(a + 1);
+                triangles.Add(b);
+                triangles.Add(b + 1);
+                triangles.Add(a + 1);
             }
-            if (dirty) EditorUtility.SetDirty(mesh);
+        }
+
+        private static void AddL1PropCollider(MeshRenderer prop, float arenaRadius)
+        {
+            if (prop.name.StartsWith("Icosphere", StringComparison.Ordinal) ||
+                prop.name.StartsWith("Sphere", StringComparison.Ordinal))
+            {
+                var bounds = prop.bounds;
+                var nearest = bounds.ClosestPoint(new Vector3(0f, bounds.center.y, 0f));
+                if (bounds.max.y > 0.05f && nearest.x * nearest.x + nearest.z * nearest.z < arenaRadius * arenaRadius)
+                {
+                    var rock = prop.gameObject.AddComponent<MeshCollider>();
+                    rock.convex = true;
+                    rock.sharedMesh = prop.GetComponent<MeshFilter>().sharedMesh;
+                }
+                return;
+            }
+
+            switch (prop.name)
+            {
+                case "Object_14":
+                case "Object_14.001":
+                    var bounds = prop.localBounds;
+                    var chest = prop.gameObject.AddComponent<BoxCollider>();
+                    // Use the chest body below its open lid.
+                    var bodyHeight = bounds.size.y * 0.6f;
+                    chest.size = new Vector3(bounds.size.x, bodyHeight, bounds.size.z);
+                    chest.center = new Vector3(bounds.center.x, bounds.min.y + bodyHeight * 0.5f, bounds.center.z);
+                    break;
+                case "Low Poly Palm Tree":
+                case "Low Poly Palm Tree.002":
+                case "Low Poly Palm Tree.004":
+                case "Low Poly Palm Tree.006":
+                    // Endpoints measured on the trunk mesh in Unity local axes (glTF X mirrored).
+                    var foot = new Vector3(6.75f, -21.68f, 0f);
+                    var crown = new Vector3(-0.44f, 0.14f, 1.86f);
+                    var trunk = new GameObject("Trunk Collider");
+                    trunk.transform.SetParent(prop.transform, false);
+                    trunk.transform.SetLocalPositionAndRotation((foot + crown) * 0.5f,
+                        Quaternion.FromToRotation(Vector3.up, crown - foot));
+                    var capsule = trunk.AddComponent<CapsuleCollider>();
+                    capsule.radius = 1.75f;
+                    capsule.height = Vector3.Distance(foot, crown) + 2f * capsule.radius;
+                    break;
+            }
+        }
+
+        private static GameObject CreateWaterPlane(float height, Transform parent = null)
+        {
+            var water = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            water.name = "Water";
+            Object.DestroyImmediate(water.GetComponent<Collider>());
+            water.transform.SetParent(parent, false);
+            water.transform.localPosition = new Vector3(0f, height, 0f);
+            water.transform.localScale = WaterPlaneScale;
+            water.GetComponent<Renderer>().sharedMaterial = LoadAsset<Material>($"{ArtRoot}/L1/Water.mat");
+            return water;
         }
 
         private static (GameObject Root, GameObject Model) SpawnArt(string assetPath, string rootName)

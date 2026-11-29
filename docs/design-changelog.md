@@ -55,3 +55,25 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D39 · 23/11/2026** · 6 fruit fighters replaced by 6 animals (Bear, Pig, Cat, Penguin, Chick, Frog; same slots and classes) and the lobby becomes a claw machine; fighters stay upright, face movement and squash instead of rolling. GDD text update pending until the MVP works. Reason: team delivered new character and lobby art. · Scope: GDD 2, 6.2, 12 · Issue: #113
 
 **D40 · 23/11/2026** · Lobby gets the team's console UI kit and LAN room options: capacity (2–6), private/public, password and a LAN room list. LAN only; Relay stays cut (D36). Reason: Team Creative delivered the lobby/Find Server mockups with these controls. · Scope: GDD 3.1, 3.5, 10.2, 11 · Issue: #115
+
+**D41 · 29/11/2026** · Thân rương và thân cây cọ trên đảo L1 có collider. Khi H01 làm rụng một vành, collider của vật thể trên vành đó tắt cùng sàn. Tán lá, phao và nước vẫn là phần trang trí. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D42 · 29/11/2026** · L1 thêm collider cho đá nhô trên đảo, căn phao theo mặt nước và thay hình ảnh rụng vành bằng nước tràn có viền bọt. Vành giữ nguyên vị trí, collider ngắt theo lịch H01 cũ và đợt cuối nhấn chìm mặt sàn. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D43 · 29/11/2026** · H01 ẩn chướng ngại khi mép nước phủ qua và ẩn phần hình ảnh còn lại khi vành ngập hết. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D44 · 29/11/2026** · Chướng ngại L1 hạ dần xuống dưới mặt nước khi mép tràn phủ qua rồi khuất. Sàn giữ nguyên vị trí và collider tắt ngay khi đợt tràn bắt đầu. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D45 · 29/11/2026** · H01 báo trước bằng viền bọt, phủ cả vành đúng khi collider ngắt, sau đó quét sóng vào trong. Thân và tán cây chìm đồng bộ theo mép sóng. · Phạm vi: GDD 7.1, H01 · Nguồn: đề xuất được người dùng duyệt ngày 29/11/2026.
+
+**D46 · 29/11/2026** · Khi sóng H01 chạm cây cọ, thân và tán xoay quanh gốc theo hướng sóng vào tâm đảo rồi chìm xuống cùng nhau. · Phạm vi: GDD 7.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D47 · 29/11/2026** · Căn bốn mesh cát L1 theo biên collider và mặt nước tràn. Mép cát trên các vành ở bán kính 12, 9, 6 và 3 m; chân thành cát không xòe sang vùng nước cạnh vành. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D48 · 29/11/2026** · Nâng mặt nước nền sát mép cát L1 và thêm viền bọt nhấp nhô tại ranh giới cát–nước. Phao được nâng tương ứng với mực nước mới. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D49 · 29/11/2026** · L1 cho nước phủ phía sau mép sóng và dời mực nước dâng cuối trận về sau khi sóng tới tâm. Thêm shader URP sinh gợn nước và phản sáng chuyển động tại L1. · Phạm vi: GDD 7.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D50 · 29/11/2026** · Nước L1 có dải màu nước nông ven cát, sóng nhỏ tiến vào bờ và bọt vỡ thành từng mảng. Ranh giới nước nông thu theo phần đảo còn khô. · Phạm vi: GDD 7.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D51 · 29/11/2026** · Thêm viền bể đồ chơi và hậu cảnh cửa hàng pastel cho L1. Thành bể, tường và kệ được dựng ngoài đảo và chỉ để hiển thị. · Phạm vi: GDD 9.2.1, 12 · Nguồn: hướng mỹ thuật được người dùng chọn ngày 29/11/2026.

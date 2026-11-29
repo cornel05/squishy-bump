@@ -751,8 +751,8 @@ namespace SquishyBump.App
                     c.ApplyAim(e.Index, e.Aim, (int)(e.HostTick - go.GoTick));
             PlayHazardSound(e);
             if (e.Kind != HazardEventKind.RingDropWarning || ringDrop == null) return;
-            // B07 on L1: one banner per ring drop, under the clock.
-            if (overlay != null) overlay.ShowBanner($"Ring drop in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
+            // B07 on L1: one banner per flood, under the clock.
+            if (overlay != null) overlay.ShowBanner($"Flood in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
             // A client hears the event one trip late: start the telegraph as far in as the host time it renders.
             var elapsed = clientView?.Buffer.Newest != null
                 ? RingDrop.TelegraphElapsed(e.HostTick, balance.RingDropWarningSeconds,
