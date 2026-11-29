@@ -234,3 +234,7 @@ Yêu cầu tạo: triển khai issue SB-50 theo GDD 3.7/9.3; không có prompt i
 seed hình ảnh. Hình học không ngẫu nhiên. Không bổ sung nguồn/giấy phép bên ngoài;
 shader, primitive và font builtin theo thành phần Unity hiện hữu. Cập nhật ledger
 tổng hợp SB-61 sau tích hợp và xác minh build; chưa gắn trạng thái approved.
+
+SB-71 dùng lại UI kit hiện hữu cho storyboard B01/B09. Xem CUT-STORY-001
+trong danh mục asset. Kịch bản và phụ đề phỏng theo B.2/B.4, chuyển cảnh
+và chuyển động chân dung dựng trong uGUI. Không dùng seed hoặc tạo ảnh mới.

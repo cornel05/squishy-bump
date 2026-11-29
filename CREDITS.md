@@ -149,3 +149,11 @@ nguồn ghi tại `docs/asset-ledger.csv` với ID TUT-CFG-001, TUT-PROC-001 và
 SB-50 dùng lại MapDefault.mat từ PR #133 để 19 prop Roundcube tải
 được material mặc định. Nguồn là glTFast 6.20.0 (Apache-2.0), lưu qua
 Unity Editor API. Chi tiết trong dòng MAT-L1-DEFAULT của danh mục asset.
+
+SB-71 tái dùng các sprite bg_start, avatar_0–5, medal_1 và banner_round_1 từ UI kit
+đã khai báo ở trên. Storyboard, phụ đề và chuyển cảnh được dựng trong Unity
+6000.3.28f1 bằng C# và uGUI với hỗ trợ Codex, theo kịch bản Phụ lục B.
+Không có ảnh hoặc âm thanh mới. Mục CUT-STORY-001 trong danh mục asset.
+
+Bản sửa material L1 tái dùng từ PR #133. MapDefault.mat là bản lưu material mặc
+định glTFast 6.20.0 (Apache-2.0) qua Editor API, dùng cho 19 prop Roundcube.
