@@ -29,6 +29,12 @@ This ledger lists only the active assets used in version 1.4 (Creative's 3D/UX-U
 | SB78-L3 | L3 Cannon Court: `Assets/_Project/Art/Levels/L3/Map3.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.60×` |
 | SB78-L4 | L4 Frost Ring: `Assets/_Project/Art/Levels/L4/map 4.glb` and ice tile `cuc bang 2.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.90×` |
 | SB78-L5 | L5 Chaos Core: `Assets/_Project/Art/Levels/L5/L5.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.85×` |
+| SB80-WOOD | `Assets/_Project/Art/Levels/L1/WoodPlank.mat` và `WoodPlank.png` | Unity URP, nguồn SB-80 | Vật liệu dùng cho các tấm ván L1. |
+| L1-TOY-STORE | `Assets/_Project/Art/Levels/L1/ToyStore/` | Unity 6000.3.28f1 / Editor API và URP Lit | Prefab bể và cửa hàng pastel, cùng bảy material; dùng khối hình Unity, dựng procedural bằng `L1ToyStoreBuilder.cs` có Codex hỗ trợ. Không có texture ngoài hoặc seed. |
+| L1-ALIGNED-SAND | `Assets/_Project/Art/Levels/L1/Fixed_Vong1.asset` đến `Fixed_Vong4.asset` | Unity 6000.3.28f1 / Editor API | Mesh mặt cát sinh từ collider TrainingRingFloor và thành cát procedural có Codex hỗ trợ. Dùng material cát có sẵn, không dùng seed. |
+| L1-SUPPORT-STONE | `Assets/_Project/Art/Levels/L1/SupportStone.mat` | Unity 6000.3.28f1 / URP Lit | Màu đá xám sáng lấy theo màu gốc của đá lớn trong Map1.glb, dùng cho 19 khối đỡ Roundcube. Vật liệu procedural tạo bằng Editor API có Codex hỗ trợ. Không dùng seed hoặc texture bên ngoài. |
+| L1-ROUND-FLOAT | `PhaoTron1.glb`, `PhaoTron2.glb`, `PhaoTron3.glb` trong `Assets/_Project/Art/Levels/L1/` | Blender / glTF của Team Creative, chỉnh bằng Python có Codex hỗ trợ | Giữ vỏ ngoài và viền của các phao SB-79. Thân phao dùng nhựa bóng đục với màu gốc. Không dùng texture mới hoặc seed. |
+| L1-ACTIVE-WATER | `Assets/_Project/Art/Levels/L1/ActiveWater.mat` và `ActiveWater.shader` | Unity 6000.3.28f1 / URP HLSL | Gợn, phản sáng, màu nước nông và mảng bọt ven bờ procedural trên mặt nước và lớp ngập L1. Codex hỗ trợ code. Không dùng texture bên ngoài hay seed. |
 | A06 | Top-down physics layouts ×5 (L1–L5) | SVG (Python) | Procedural; dimensions from Chapters 6–7 |
 | A11 | Screen flow diagram | SVG (Python) | Procedural |
 | A14 | SFX placeholders ×12 (`Assets/_Project/Audio/SFX/*.wav`) | numpy (44.1 kHz mono WAV) | Procedural; wired in Unity |
