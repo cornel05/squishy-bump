@@ -36,6 +36,8 @@ namespace SquishyBump.Tests.PlayMode
                 .First(b => b.gameObject.scene.name == "DontDestroyOnLoad" && b.Launcher != null);
             app.Store = new LocalSave(System.IO.Path.Combine(Application.temporaryCachePath, "sb-tests"));
 
+            app.Saved.TutorialCompleted = true;
+
             app.Launcher.StartSinglePlayer(level);
             var sceneName = $"L{level}";
             yield return WaitFor(() =>

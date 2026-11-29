@@ -222,3 +222,15 @@ Codex hỗ trợ mã C# lưu material bền vững; hash asset trong `docs/asset
 Cập nhật kiểm chứng 25/11/2026: metadata hạng cân được bộ T13 tự động xác nhận;
 xem `docs/testing/sb47-bot-difficulty.md`. Trạng thái WIP22/11 ở trên là mốc lịch sử;
 feature hiện chờ PR review/merge, không thay thế bằng chứng LAN/playtest người thật.
+
+## Tutorial procedural đang triển khai — SB-50, 21/11/2026
+
+| Asset ID | Nguồn, công cụ và vị trí | Sử dụng/trạng thái |
+|---|---|---|
+| TUT-PROC-001 | Nhóm 18, code có hỗ trợ AI Codex; Unity primitive sphere/cylinder và material URP runtime trong `App/TutorialSession.cs` | Marker và bóng tập L1; chưa nghiệm thu build/hiển thị |
+| TUT-UI-001 | Nhóm 18, code có hỗ trợ AI Codex; uGUI/LegacyRuntime.ttf hiện hữu trong `UI/TutorialPanel.cs` | Lời nhắc và badge hình/ký tự, không dùng font/ảnh tải ngoài; chưa kiểm tra glyph trong build |
+
+Yêu cầu tạo: triển khai issue SB-50 theo GDD 3.7/9.3; không có prompt imagegen hoặc
+seed hình ảnh. Hình học không ngẫu nhiên. Không bổ sung nguồn/giấy phép bên ngoài;
+shader, primitive và font builtin theo thành phần Unity hiện hữu. Cập nhật ledger
+tổng hợp SB-61 sau tích hợp và xác minh build; chưa gắn trạng thái approved.
