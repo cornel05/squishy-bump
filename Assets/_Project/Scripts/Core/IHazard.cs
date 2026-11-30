@@ -33,10 +33,6 @@ namespace SquishyBump.Core
         bool TryGetFighter(Collider collider, out ulong fighterId);
         /// <summary>Adds an impulse in N·s (Δv = J / m).</summary>
         void AddImpulse(ulong fighterId, Vector3 impulse);
-        /// <summary>Cancels active Squish-Charge without launching and applies 1.0 s recovery cooldown.</summary>
-        void CancelCharge(ulong fighterId);
-        /// <summary>Marks the fighter as inside a burning patch this tick (blocks Squish-Charge).</summary>
-        void MarkInBurningPatch(ulong fighterId);
         /// <summary>Applies a burning-patch hot-foot hop (vertical speed + horizontal nudge).</summary>
         void ApplyHotFootHop(ulong fighterId, Vector3 horizontalNudge, float verticalSpeed);
     }

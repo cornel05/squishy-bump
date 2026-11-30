@@ -12,10 +12,10 @@ namespace SquishyBump.Hazards
     /// 30°/s and fires every period (5 s -> 3.5 s Overdrive on L3 with stagger 1.25 -> 0.875 s; 4 s -> 3.0 s Overdrive on L5).
     /// 1.0 s before a shot it locks its aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim
     /// point and the fire tick, so clients pose every shot from (fire tick, aim).
-    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L), cancels Squish-Charge once the gust's J reaches the hit threshold.
+    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L).
     /// Fire: lobbed at 45° to the fruit nearest its sweep line at 10–16 m (else a floor point 13 m out), integrated
-    /// with fixed-step gravity; blast R 3 m, J = J₀(1 − d/R) outward with 30% up, cancels Squish-Charge; burning patch
-    /// 2 m for 3 s, hot-foot hop every 0.5 s + cancels/blocks Squish-Charge while inside.
+    /// with fixed-step gravity; blast R 3 m, J = J₀(1 − d/R) outward with 30% up; burning patch
+    /// 2 m for 3 s, hot-foot hop every 0.5 s.
     /// </summary>
     public sealed class Cannons : MonoBehaviour, IHazard, IHazardZones, IBotHazardHints
     {
@@ -49,7 +49,6 @@ namespace SquishyBump.Hazards
             public bool OverdriveStarted;
             public Vector3 Aim;            // floor point (fire) or end of the cone axis (air)
             // Host simulation of the current shot.
-            public readonly Dictionary<ulong, float> Gust = new();
             public bool Flying;
             public Vector3 BallPosition, BallVelocity;
             public int PatchUntilTick = -1;
@@ -272,8 +271,7 @@ namespace SquishyBump.Hazards
                         c.NextFireTick = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
                     }
                     sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
-                    if (c.Mount.Kind == CannonKind.Air) c.Gust.Clear();
-                    else Launch(c);
+                    if (c.Mount.Kind == CannonKind.Fire) Launch(c);
                 }
 
                 if (fighters != null)
@@ -303,13 +301,7 @@ namespace SquishyBump.Hazards
                 var to = Flat(fighters.GetPosition(id) - c.Muzzle);
                 var d = to.magnitude;
                 if (d > hazards.AirRange || Vector3.Angle(axis, to) > hazards.AirConeHalfAngle) continue;
-                var j = GustForce(d, hazards) * dt;
-                fighters.AddImpulse(id, axis * j);
-                c.Gust.TryGetValue(id, out var total);
-                var prev = total;
-                total += j;
-                if (prev < balance.HitThreshold && total >= balance.HitThreshold) fighters.CancelCharge(id);
-                c.Gust[id] = total;
+                fighters.AddImpulse(id, axis * (GustForce(d, hazards) * dt));
             }
         }
 
@@ -345,8 +337,6 @@ namespace SquishyBump.Hazards
                     c.PatchTicks.Remove(id);
                     continue;
                 }
-                fighters.MarkInBurningPatch(id);
-                fighters.CancelCharge(id);
                 c.PatchTicks.TryGetValue(id, out var inside);
                 c.PatchTicks[id] = ++inside;
                 if (inside % hopTicks == 0)
@@ -354,7 +344,6 @@ namespace SquishyBump.Hazards
                     var angle = (float)(rng.NextDouble() * Math.PI * 2.0);
                     var nudge = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * hazards.PatchHopHorizontalSpeed;
                     fighters.ApplyHotFootHop(id, nudge, hazards.PatchHopVerticalSpeed);
-                    fighters.CancelCharge(id);
                 }
             }
         }
@@ -367,7 +356,6 @@ namespace SquishyBump.Hazards
                 var d = offset.magnitude;
                 if (d > hazards.BlastRadius) continue;
                 fighters.AddImpulse(id, BlastImpulse(offset, hazards));
-                fighters.CancelCharge(id);
             }
         }
 

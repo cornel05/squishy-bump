@@ -15,20 +15,18 @@ namespace SquishyBump.Net.Sync
         Out = 4,
         Invulnerable = 8,
         Respawning = 16,
-        Charging = 32,
     }
 
-    /// <summary>One fighter in a world snapshot (GDD 10.4, v1.5).</summary>
+    /// <summary>One fighter in a world snapshot (GDD 10.4, v1.6).</summary>
     public readonly struct FighterSnapshot
     {
-        public FighterSnapshot(ushort id, byte fruit, Vector3 position, Vector3 velocity, byte chargeRatio, byte lives,
+        public FighterSnapshot(ushort id, byte fruit, Vector3 position, Vector3 velocity, byte lives,
             FighterFlags flags, uint lastInput, ushort dashCooldownTicks = 0)
         {
             Id = id;
             Fruit = fruit;
             Position = position;
             Velocity = velocity;
-            ChargeRatio = chargeRatio;
             Lives = lives;
             Flags = flags;
             LastInput = lastInput;
@@ -41,9 +39,6 @@ namespace SquishyBump.Net.Sync
         public byte Fruit { get; }
         public Vector3 Position { get; }
         public Vector3 Velocity { get; }
-        /// <summary>Squish-Charge ratio q ∈ [0,1] quantized to 0–255.</summary>
-        public byte ChargeRatio { get; }
-        public float ChargeNormalized => ChargeRatio / 255f;
         public byte Lives { get; }
         public FighterFlags Flags { get; }
         /// <summary>Last InputCommand.Sequence the host applied for this fighter.</summary>
@@ -78,7 +73,7 @@ namespace SquishyBump.Net.Sync
         public const int MaxFighters = 8;
         const int CommandBytes = 4 + 4 + 4 + 1 + 4;
         const int SnapshotHeader = 4 + 4 + 1;
-        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 1 + 4 + 2;
+        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 4 + 2;
 
         public static byte[] WriteInput(IReadOnlyList<InputCommand> commands)
         {
@@ -92,7 +87,7 @@ namespace SquishyBump.Net.Sync
                 w.Write(c.Sequence);
                 w.Write(c.Move.x);
                 w.Write(c.Move.y);
-                w.Write((byte)((c.Jump ? 1 : 0) | (c.DashHeld ? 2 : 0) | (c.DashReleased ? 4 : 0)));
+                w.Write((byte)((c.Jump ? 1 : 0) | (c.Dash ? 2 : 0)));
                 w.Write(c.YawDegrees);
             }
             return stream.ToArray();
@@ -112,9 +107,9 @@ namespace SquishyBump.Net.Sync
                 var move = new Vector2(r.ReadSingle(), r.ReadSingle());
                 var buttons = r.ReadByte();
                 var yaw = r.ReadSingle();
-                if ((buttons & ~7) != 0) { into.Clear(); return false; }
+                if ((buttons & ~3) != 0) { into.Clear(); return false; }
                 // The constructor clamps move to length 1 and yaw to [0, 360).
-                into.Add(new InputCommand(sequence, move, (buttons & 1) != 0, (buttons & 2) != 0, (buttons & 4) != 0, yaw));
+                into.Add(new InputCommand(sequence, move, (buttons & 1) != 0, (buttons & 2) != 0, yaw));
             }
             return true;
         }
@@ -134,7 +129,6 @@ namespace SquishyBump.Net.Sync
                 w.Write(f.Fruit);
                 Write(w, f.Position);
                 Write(w, f.Velocity);
-                w.Write(f.ChargeRatio);
                 w.Write(f.Lives);
                 w.Write((byte)f.Flags);
                 w.Write(f.LastInput);
@@ -155,7 +149,7 @@ namespace SquishyBump.Net.Sync
             r.ReadByte();
             var fighters = new FighterSnapshot[count];
             for (var i = 0; i < count; i++)
-                fighters[i] = new FighterSnapshot(r.ReadUInt16(), r.ReadByte(), Read(r), Read(r), r.ReadByte(),
+                fighters[i] = new FighterSnapshot(r.ReadUInt16(), r.ReadByte(), Read(r), Read(r),
                     r.ReadByte(), (FighterFlags)r.ReadByte(), r.ReadUInt32(), r.ReadUInt16());
             snapshot = new WorldSnapshot(tick, go, fighters);
             return true;

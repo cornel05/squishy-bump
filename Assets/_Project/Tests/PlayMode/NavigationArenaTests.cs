@@ -22,8 +22,6 @@ namespace SquishyBump.Tests.PlayMode
             public Vector3 GetPosition(ulong id) => Vector3.zero;
             public bool TryGetFighter(Collider c, out ulong id) { id = 0; return false; }
             public void AddImpulse(ulong id, Vector3 impulse) { }
-            public void CancelCharge(ulong id) { }
-            public void MarkInBurningPatch(ulong id) { }
             public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) { }
         }
 

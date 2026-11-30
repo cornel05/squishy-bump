@@ -21,21 +21,14 @@ namespace SquishyBump.Core
         [Header("Jump")]
         [SerializeField] private float jumpApexMeters;
 
-        [Header("Dash & Squish-Charge")]
-        [SerializeField] private float dashImpulse = 80f;
+        [Header("Dash")]
+        [SerializeField] private float dashImpulse = 50f;
         [SerializeField] private float dashCooldownSeconds = 2.5f;
         [SerializeField] private float dashStateSeconds = 0.35f;
-        [SerializeField] private float dashBonus = 1.25f;
-        [SerializeField] private float squishChargeTapSeconds = 0.15f;
-        [SerializeField] private float squishChargeMaxSeconds = 0.80f;
-        [SerializeField] private float squishChargeImpulseBonus = 40f;
-        [SerializeField] private float squishChargeImpactBonus = 0.25f;
-        [SerializeField] private float squishChargeCooldownBonusSeconds = 1.5f;
-        [SerializeField] private float squishChargeSpeedMultiplier = 0.35f;
-        [SerializeField] private float chargeInterruptCooldownSeconds = 1.0f;
+        [SerializeField] private float dashBonus = 1f;
 
         [Header("Collision")]
-        [SerializeField] private float restitution = 0.6f;
+        [SerializeField] private float restitution = 1f;
         [SerializeField] private float hitThreshold = 30f;
         [Tooltip("Share of the overlap beyond the slop that is removed per tick (GDD 6.3).")]
         [SerializeField] private float penetrationCorrection = 0.8f;
@@ -84,13 +77,6 @@ namespace SquishyBump.Core
         public float DashCooldownSeconds => dashCooldownSeconds;
         public float DashStateSeconds => dashStateSeconds;
         public float DashBonus => dashBonus;
-        public float SquishChargeTapSeconds => squishChargeTapSeconds;
-        public float SquishChargeMaxSeconds => squishChargeMaxSeconds;
-        public float SquishChargeImpulseBonus => squishChargeImpulseBonus;
-        public float SquishChargeImpactBonus => squishChargeImpactBonus;
-        public float SquishChargeCooldownBonusSeconds => squishChargeCooldownBonusSeconds;
-        public float SquishChargeSpeedMultiplier => squishChargeSpeedMultiplier;
-        public float ChargeInterruptCooldownSeconds => chargeInterruptCooldownSeconds;
         public float Restitution => restitution;
         public float HitThreshold => hitThreshold;
         public float PenetrationCorrection => penetrationCorrection;
@@ -125,14 +111,7 @@ namespace SquishyBump.Core
 
         /// <summary>a_max = c·μ·g (GDD 6.2).</summary>
         public float MaxAcceleration(ClassProfile fighter, float friction) => fighter.Traction * friction * gravity;
-        public float SquishChargeRatio(float holdSeconds) => squishChargeMaxSeconds > squishChargeTapSeconds
-            ? Mathf.Clamp01((holdSeconds - squishChargeTapSeconds) / (squishChargeMaxSeconds - squishChargeTapSeconds))
-            : 0f;
-        public float DashImpulseFor(float chargeRatio) => dashImpulse + squishChargeImpulseBonus * Mathf.Clamp01(chargeRatio);
-        public float DashDeltaV(ClassProfile fighter, float chargeRatio = 0f) => DashImpulseFor(chargeRatio) / fighter.Mass;
-        public float DashImpactBonus(float chargeRatio) => dashBonus + squishChargeImpactBonus * Mathf.Clamp01(chargeRatio);
-        public float DashCooldownFor(float chargeRatio) => dashCooldownSeconds + squishChargeCooldownBonusSeconds * Mathf.Clamp01(chargeRatio);
-        public float MaxDashCooldownSeconds => dashCooldownSeconds + squishChargeCooldownBonusSeconds;
+        public float DashDeltaV(ClassProfile fighter) => dashImpulse / fighter.Mass;
         /// <summary>Velocity-scaled stun duration (v1.5): clamp(0.10 + 0.014 · Δv, 0.15, 0.38).</summary>
         public float StunSeconds(float impulse, float mass) =>
             Mathf.Clamp(stunBaseSeconds + stunVelocitySlopeSeconds * (impulse / Mathf.Max(0.001f, mass)), stunMinSeconds, stunMaxSeconds);

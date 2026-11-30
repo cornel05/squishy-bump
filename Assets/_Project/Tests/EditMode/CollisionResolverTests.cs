@@ -16,7 +16,7 @@ namespace SquishyBump.Tests.EditMode
         static readonly BalanceProfile Balance =
             AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Data}/Balance/BalanceProfile.asset");
 
-        static FighterBody Body(string fighter, float x, float velocityX, float chargeRatio = 0f, bool dashing = false)
+        static FighterBody Body(string fighter, float x, float velocityX, bool dashing = false)
         {
             var c = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/{fighter}.asset");
             return new FighterBody
@@ -25,7 +25,6 @@ namespace SquishyBump.Tests.EditMode
                 Velocity = new Vector3(velocityX, 0f, 0f),
                 Mass = c.Mass,
                 Radius = c.Radius,
-                ChargeRatio = chargeRatio,
                 Dashing = dashing,
             };
         }
@@ -36,30 +35,28 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void HeadOn_KnownSpeeds_MatchesImpulseFormula()
         {
-            // Two Normal fruits (10 kg), +5 and −3 m/s: j = 1.6 × 8 / 0.2 = 64 N·s.
+            // Two Normal fruits (10 kg), +5 and −3 m/s: j = 2.0 × 8 / 0.2 = 80 N·s.
             var a = Body("Normal", 0f, 5f);
             var b = Body("Normal", 0.9f, -3f);
 
             var touching = CollisionResolver.Resolve(ref a, ref b, Balance, out var impulseA, out var impulseB);
 
             Assert.That(touching, Is.True);
-            AssertWithinPercent(impulseA, 64f);
-            AssertWithinPercent(impulseB, 64f);
-            AssertWithinPercent(a.Velocity.x, -1.4f);
-            AssertWithinPercent(b.Velocity.x, 3.4f);
+            AssertWithinPercent(impulseA, 80f);
+            AssertWithinPercent(impulseB, 80f);
+            AssertWithinPercent(a.Velocity.x, -3.0f);
+            AssertWithinPercent(b.Velocity.x, 5.0f);
         }
 
-        // T02 worked examples: Quick Dash (v_rel = 10, b = 1.25) and Full Squish-Charge (v_rel = 14, b = 1.50).
-        [TestCase("Heavy", 10f, 0f, 120.0f, 8.0f, 9.6f, 0.21f)]
-        [TestCase("Normal", 10f, 0f, 100.0f, 10.0f, 8.0f, 0.24f)]
-        [TestCase("Light", 10f, 0f, 82.4f, 11.8f, 6.6f, 0.27f)]
-        [TestCase("Heavy", 14f, 1f, 201.6f, 13.44f, 13.44f, 0.29f)]
-        [TestCase("Normal", 14f, 1f, 168.0f, 16.8f, 11.2f, 0.34f)]
-        [TestCase("Light", 14f, 1f, 138.4f, 19.76f, 9.22f, 0.38f)]
-        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target, float speed, float chargeRatio,
+        // T02 worked examples (v1.6): Normal 10 kg dashing at 10 m/s vs stationary target, b = 1.0, e = 1.0.
+        [TestCase("Heavy", 120.0f, 8.0f, 12.0f, 0.21f)]
+        [TestCase("Normal", 100.0f, 10.0f, 10.0f, 0.24f)]
+        [TestCase("Light", 82.4f, 11.8f, 8.24f, 0.27f)]
+        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target,
             float receivedImpulse, float targetDeltaV, float attackerRecoil, float expectedStun)
         {
-            var attacker = Body("Normal", 0f, speed, chargeRatio: chargeRatio, dashing: true);
+            const float speed = 10f;
+            var attacker = Body("Normal", 0f, speed, dashing: true);
             var victim = Body(target, 0.9f, 0f);
 
             CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);

@@ -9,7 +9,7 @@ namespace SquishyBump.Hazards
     /// docks at x = ±9.5 m. Block A starts west, B east. A block waits ≥ 2 s at its dock and departs (first at 5 s)
     /// only if the host predicts no H07 box meets it during the pass; its dock light turns amber 1 s before, and a
     /// <see cref="HazardEventKind.PusherDeparture"/> event carries the departure tick. 3 m/s (3.6 m/s Overdrive) with a 0.3 s ease at
-    /// each end. A touched fruit gets 60 N·s along the lane and cancels Squish-Charge, once per 0.5 s.
+    /// each end. A touched fruit gets 60 N·s along the lane, once per 0.5 s.
     /// </summary>
     public sealed class PusherBlocks : MonoBehaviour, IHazard, IBotHazardHints
     {
@@ -231,7 +231,6 @@ namespace SquishyBump.Hazards
                     if (lastHit.TryGetValue((i, id), out var at) && tick - at < lockout) continue;
                     lastHit[(i, id)] = tick;
                     fighters.AddImpulse(id, BlockImpulse(-b.Side, hazards));
-                    fighters.CancelCharge(id);
                 }
             }
         }

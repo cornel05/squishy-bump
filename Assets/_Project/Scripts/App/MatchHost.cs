@@ -62,11 +62,9 @@ namespace SquishyBump.App
         private uint? introStartTick;
         private AudioDirector sfxPlayer;
         private readonly HashSet<ulong> dashing = new();
-        private readonly HashSet<ulong> chargingSfx = new();
         private readonly HashSet<Collider> nearBoxes = new();
         private GameObject goldenRingObject;
         private Material goldenRingMaterial;
-        private float clientDashCooldownTotal, prevClientDashCooldown;
         private bool hitStopping;
         private bool pausesGame;
         private readonly HashSet<ulong> pendingDisconnects = new();
@@ -316,8 +314,6 @@ namespace SquishyBump.App
             foreach (var f in fighters)
             {
                 if (f.Visual != null) f.Visual.TookOff += OnTookOff;
-                var fighterRef = f;
-                f.Motor.ChargeInterrupted += () => Sound(Sfx.ChargeInterrupt, fighterRef.Motor.transform.position);
             }
             Director.ResultConfirmed += _ =>
             {
@@ -469,7 +465,7 @@ namespace SquishyBump.App
             var local = localInput.Sample();
             var sensedFighters = fighters.Select(f => new BotFighter(f.Id, f.Motor.transform.position,
                 f.Motor.GetComponent<Rigidbody>().linearVelocity, !f.Out,
-                f.Motor.GetComponent<Rigidbody>().mass, f.FacingYaw, f.Motor.IsDashing, f.Motor.IsCharging)).ToArray();
+                f.Motor.GetComponent<Rigidbody>().mass, f.FacingYaw, f.Motor.IsDashing)).ToArray();
             var radius = bounds.OuterRadius;
             if (ringDrop != null && goTick != 0)
             {
@@ -499,13 +495,13 @@ namespace SquishyBump.App
                     input = brain.Step(bootstrap.Session.CanSimulateGameplay, playing, !f.Out,
                         f.Motor.IsDashing, f.Motor.DashReady, f.Motor.transform.position,
                         f.FacingYaw, bounds.transform.position, radius, sensedFighters, dt, BotNavigation,
-                        balance.TimeLimitSeconds - Director.ElapsedTicks * dt, finalWarningSeconds, Director.ElapsedTicks * dt, f.Motor.IsCharging);
+                        balance.TimeLimitSeconds - Director.ElapsedTicks * dt, finalWarningSeconds, Director.ElapsedTicks * dt);
                 // Countdown and idle slots send an empty command; motors still integrate gravity and traction.
                 if (!playing || (f.Id >= FirstBotId && !bots.ContainsKey(f.Id)))
-                    input = new InputCommand(input.Sequence, Vector2.zero, false, false, false, input.YawDegrees);
+                    input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
                 f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
-                if (f.Visual != null) f.Visual.SetChargeState(f.Motor.IsCharging, f.Motor.ChargeRatio, f.Motor.IsDashing);
+                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
             }
             resolver.Step(dt);
             if (playing)
@@ -532,7 +528,7 @@ namespace SquishyBump.App
 
             Hud.SetClock(Director.ElapsedTicks * dt);
             Hud.SetRemaining(Director.AliveFighters.Count, fighters.Count);
-            Hud.SetDash(fighters[0].Motor.DashCooldownTicks * dt, fighters[0].Motor.LastDashCooldownTotalTicks * dt);
+            Hud.SetDash(fighters[0].Motor.DashCooldownTicks * dt);
 
             if (tick % snapshotEveryTicks == 0) bootstrap.Sync.BroadcastSnapshot(Snapshot(tick));
         }
@@ -542,11 +538,9 @@ namespace SquishyBump.App
             var body = f.Motor.GetComponent<Rigidbody>();
             var flags = (f.Motor.IsDashing ? FighterFlags.Dashing : 0) | (f.Motor.IsStunned ? FighterFlags.Stunned : 0)
                 | (f.Out ? FighterFlags.Out : 0) | (Director.IsRespawning(f.Id) ? FighterFlags.Respawning : 0)
-                | (Director.IsInvulnerable(f.Id) ? FighterFlags.Invulnerable : 0)
-                | (f.Motor.IsCharging ? FighterFlags.Charging : 0);
-            var chargeRatio = (byte)Mathf.Clamp(Mathf.RoundToInt(f.Motor.ChargeRatio * 255f), 0, byte.MaxValue);
+                | (Director.IsInvulnerable(f.Id) ? FighterFlags.Invulnerable : 0);
             var lastInput = inboxes.TryGetValue(f.Id, out var inbox) ? inbox.LastProcessed : 0u;
-            return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, chargeRatio, (byte)Director.Lives(f.Id),
+            return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, (byte)Director.Lives(f.Id),
                 flags, lastInput, (ushort)f.Motor.DashCooldownTicks);
         }).ToArray());
 
@@ -598,11 +592,7 @@ namespace SquishyBump.App
             {
                 if (f.Id == (ushort)networkManager.LocalClientId)
                 {
-                    var cd = f.DashCooldownTicks / balance.FixedStepHz;
-                    if (cd <= 0f) clientDashCooldownTotal = balance.DashCooldownSeconds;
-                    else if (prevClientDashCooldown <= 0f || cd > clientDashCooldownTotal) clientDashCooldownTotal = cd;
-                    prevClientDashCooldown = cd;
-                    Hud.SetDash(cd, clientDashCooldownTotal);
+                    Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz);
                     overlay?.ShowHud(f.Lives, rule == MatchRule.Rank && !lanSurvival ? balance.Lives : 1);
                 }
             }
@@ -725,7 +715,7 @@ namespace SquishyBump.App
             return fighters.Count > 0 ? fighters[0].Motor.transform.position : Vector3.zero;
         }
 
-        // Host: dash/charge starts (motor flag rising edge). Every peer: whoosh when an H07 box comes within 2 m of the own fruit.
+        // Host: dash starts (motor flag rising edge). Every peer: whoosh when an H07 box comes within 2 m of the own fruit.
         private void UpdateSounds()
         {
             if (sfxPlayer == null) return;
@@ -734,8 +724,6 @@ namespace SquishyBump.App
                 if (f.Out) continue;
                 if (f.Motor.IsDashing && dashing.Add(f.Id)) Sound(Sfx.Dash, f.Motor.transform.position);
                 else if (!f.Motor.IsDashing) dashing.Remove(f.Id);
-                if (f.Motor.IsCharging && chargingSfx.Add(f.Id)) Sound(Sfx.ChargeStretch, f.Motor.transform.position);
-                else if (!f.Motor.IsCharging) chargingSfx.Remove(f.Id);
             }
             var me = LocalFighterPosition();
             foreach (var ground in hazardList.OfType<MovingGround>())

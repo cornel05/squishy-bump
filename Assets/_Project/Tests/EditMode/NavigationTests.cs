@@ -186,7 +186,7 @@ namespace SquishyBump.Tests.EditMode
                     new BotFighter(1, new Vector3(0, 0, 5), Vector3.zero, true, 1) };
                 var command = brain.Step(true, true, true, false, true, position, yaw,
                     Vector3.zero, 9, fighters, 1f / 60, world);
-                if (command.DashHeld || command.DashReleased) { charged = true; break; }
+                if (command.Dash) { charged = true; break; }
                 // Fixture chỉ tích phân input để kiểm tra hướng nhìn/ý định, không thay cho kiểm thử PlayerMotor.
                 position += Quaternion.Euler(0, command.YawDegrees, 0) *
                     new Vector3(command.Move.x, 0, command.Move.y) * (6f / 60);
@@ -199,10 +199,9 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void Utility_ExactGddTermsAndClassVulnerability()
         {
-            Assert.That(UtilityTargeting.Score(6, 3, false, 2, 4, 0.4f), Is.EqualTo(0.375f).Within(0.0001f));
-            Assert.That(UtilityTargeting.Score(6, 3, false, 4, 2, 0.4f), Is.EqualTo(0.225f).Within(0.0001f));
-            Assert.That(UtilityTargeting.Score(6, 3, false, 2, 2, 0.4f), Is.EqualTo(0.30f).Within(0.0001f));
-            Assert.That(UtilityTargeting.Score(6, 3, true, 2, 2, 0.4f), Is.EqualTo(0.45f).Within(0.0001f));
+            Assert.That(UtilityTargeting.Score(6, 3, 2, 4, 0.4f), Is.EqualTo(0.375f).Within(0.0001f));
+            Assert.That(UtilityTargeting.Score(6, 3, 4, 2, 0.4f), Is.EqualTo(0.225f).Within(0.0001f));
+            Assert.That(UtilityTargeting.Score(6, 3, 2, 2, 0.4f), Is.EqualTo(0.30f).Within(0.0001f));
         }
         [Test]
         public void Utility_Hysteresis015AndEngagementThreshold04()

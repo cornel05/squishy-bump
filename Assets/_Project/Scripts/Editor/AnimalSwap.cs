@@ -148,12 +148,12 @@ namespace SquishyBump.Editor
             return material.mainTexture;
         }
 
-        /// <summary>Turns the upright mode on. Values live in the asset; the Scaffold never overwrites them.</summary>
+        /// <summary>Turns the upright mode off so characters roll. Values live in the asset; the Scaffold never overwrites them.</summary>
         static void ConfigurePresentation()
         {
             var profile = AssetDatabase.LoadAssetAtPath<PresentationProfile>(PresentationProfilePath);
             var so = new SerializedObject(profile);
-            so.FindProperty("upright").boolValue = true;
+            so.FindProperty("upright").boolValue = false;
             so.FindProperty("turnDegreesPerSecond").floatValue = 720f;
             so.FindProperty("leanMaxDegrees").floatValue = 14f;
             so.FindProperty("leanFullSpeed").floatValue = 6f;

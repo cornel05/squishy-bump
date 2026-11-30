@@ -61,8 +61,8 @@ namespace SquishyBump.Tests.PlayMode
 
             resolver.Step(Time.fixedDeltaTime);
 
-            Assert.That(a.linearVelocity.x, Is.EqualTo(-1.4f).Within(1.4f * 0.02f));
-            Assert.That(b.linearVelocity.x, Is.EqualTo(3.4f).Within(3.4f * 0.02f));
+            Assert.That(a.linearVelocity.x, Is.EqualTo(-3.0f).Within(3.0f * 0.02f));
+            Assert.That(b.linearVelocity.x, Is.EqualTo(5.0f).Within(5.0f * 0.02f));
             Assert.That(hits, Has.Count.EqualTo(2));
             Assert.That(a.GetComponent<PlayerMotor>().IsStunned, Is.True);
         }
@@ -100,31 +100,6 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(a.position.x, Is.Zero.Within(1e-4f));
             Assert.That(b.position.x, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(a.linearVelocity, Is.EqualTo(Vector3.zero));
-        }
-
-        [UnityTest]
-        public IEnumerator HitOverThreshold_CancelsActiveSquishChargeAndSetsRecoveryCooldown()
-        {
-            var a = Spawn(1, "Cat", 0f, 0f);
-            var radius = a.GetComponent<SphereCollider>().radius;
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            floor.transform.position = new Vector3(0f, 5f - radius - 0.5f, 0f);
-            floor.transform.localScale = new Vector3(6f, 1f, 6f);
-            spawned.Add(floor);
-            UnityEngine.Physics.SyncTransforms();
-
-            var motorA = a.GetComponent<PlayerMotor>();
-            // Charge A past tap threshold (0.15 s = 9 ticks -> 12 ticks).
-            var hold = new InputCommand(0, Vector2.zero, false, true, false, 0f);
-            for (var i = 0; i < 12; i++) motorA.Step(hold, Time.fixedDeltaTime);
-            Assert.That(motorA.IsCharging, Is.True);
-
-            var b = Spawn(2, "Penguin", 0.9f, -6f);
-            yield return null;
-            resolver.Step(Time.fixedDeltaTime);
-
-            Assert.That(motorA.IsCharging, Is.False);
-            Assert.That(motorA.DashCooldownTicks, Is.EqualTo(Mathf.RoundToInt(Balance.ChargeInterruptCooldownSeconds / Time.fixedDeltaTime)));
         }
     }
 }

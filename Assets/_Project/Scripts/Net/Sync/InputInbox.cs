@@ -44,7 +44,7 @@ namespace SquishyBump.Net.Sync
                 LastProcessed = last.Sequence;
                 return last;
             }
-            return new InputCommand(last.Sequence, Vector2.zero, last.Jump, last.DashHeld, false, last.YawDegrees);
+            return new InputCommand(last.Sequence, Vector2.zero, last.Jump, last.Dash, last.YawDegrees);
         }
     }
 }

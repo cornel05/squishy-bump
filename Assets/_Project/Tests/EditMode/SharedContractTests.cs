@@ -13,7 +13,7 @@ namespace SquishyBump.Tests.EditMode
             for (var degrees = 0; degrees < 360; degrees++)
             {
                 var radians = degrees * Mathf.Deg2Rad;
-                var command = new InputCommand(1, new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)), false, false, false, 0f);
+                var command = new InputCommand(1, new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)), false, false, 0f);
                 Assert.That(command.HasValidValues, Is.True, $"góc {degrees}");
             }
         }
@@ -21,7 +21,7 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void OversizedMove_ClampedToLengthOne()
         {
-            var command = new InputCommand(1, new Vector2(3f, 4f), false, false, false, 0f);
+            var command = new InputCommand(1, new Vector2(3f, 4f), false, false, 0f);
 
             Assert.That(command.HasValidValues, Is.True);
             Assert.That(command.Move.magnitude, Is.EqualTo(1f).Within(0.0001f));
@@ -31,17 +31,17 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void NonFiniteInput_IsInvalid()
         {
-            Assert.That(new InputCommand(1, new Vector2(float.NaN, 0f), false, false, false, 0f).HasValidValues, Is.False);
-            Assert.That(new InputCommand(1, new Vector2(0f, float.PositiveInfinity), false, false, false, 0f).HasValidValues, Is.False);
-            Assert.That(new InputCommand(1, Vector2.zero, false, false, false, float.NaN).HasValidValues, Is.False);
-            Assert.That(new InputCommand(1, Vector2.zero, false, false, false, float.NegativeInfinity).HasValidValues, Is.False);
+            Assert.That(new InputCommand(1, new Vector2(float.NaN, 0f), false, false, 0f).HasValidValues, Is.False);
+            Assert.That(new InputCommand(1, new Vector2(0f, float.PositiveInfinity), false, false, 0f).HasValidValues, Is.False);
+            Assert.That(new InputCommand(1, Vector2.zero, false, false, float.NaN).HasValidValues, Is.False);
+            Assert.That(new InputCommand(1, Vector2.zero, false, false, float.NegativeInfinity).HasValidValues, Is.False);
         }
 
         [Test]
         public void Yaw_WrappedTo0To360()
         {
-            Assert.That(new InputCommand(1, Vector2.zero, false, false, false, -90f).YawDegrees, Is.EqualTo(270f).Within(0.0001f));
-            Assert.That(new InputCommand(1, Vector2.zero, false, false, false, 725f).YawDegrees, Is.EqualTo(5f).Within(0.0001f));
+            Assert.That(new InputCommand(1, Vector2.zero, false, false, -90f).YawDegrees, Is.EqualTo(270f).Within(0.0001f));
+            Assert.That(new InputCommand(1, Vector2.zero, false, false, 725f).YawDegrees, Is.EqualTo(5f).Within(0.0001f));
         }
 
         [Test]

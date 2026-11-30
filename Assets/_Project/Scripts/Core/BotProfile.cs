@@ -40,9 +40,6 @@ namespace SquishyBump.Core
         [SerializeField] private BotIceHandling iceHandling;
         [SerializeField] private float iceEdgeMarginMultiplier;
         [SerializeField] private BotClassTactics classTactics;
-        [SerializeField] private bool canSquishCharge;
-        [SerializeField] private float squishChargeMinSeconds = 0.4f;
-        [SerializeField] private float squishChargeMaxSeconds = 0.8f;
         [SerializeField] private bool contestCenterInEndgame;
 
         public int Tier => tier;
@@ -58,9 +55,6 @@ namespace SquishyBump.Core
         public BotIceHandling IceHandling => iceHandling;
         public float IceEdgeMarginMultiplier => iceEdgeMarginMultiplier;
         public BotClassTactics ClassTactics => classTactics;
-        public bool CanSquishCharge => canSquishCharge;
-        public float SquishChargeMinSeconds => squishChargeMinSeconds;
-        public float SquishChargeMaxSeconds => squishChargeMaxSeconds;
         public bool ContestCenterInEndgame => contestCenterInEndgame;
     }
 }

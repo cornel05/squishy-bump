@@ -49,7 +49,7 @@ namespace SquishyBump.Tests.PlayMode
             hud.SetFruit(definition);
             Assert.That(hud.FruitText, Is.EqualTo(definition.DisplayName));
             Assert.That(hud.ClassText, Does.Contain(definition.Class.name).And.Contain($"{definition.Class.Mass:0.#} kg"));
-            hud.SetDash(2.0f, 4.0f);
+            hud.SetDash(1.25f);
             Assert.That(hud.DashFill, Is.EqualTo(0.5f).Within(0.001f));
             hud.SetDash(0);
             Assert.That(hud.DashText, Does.Contain("READY"));

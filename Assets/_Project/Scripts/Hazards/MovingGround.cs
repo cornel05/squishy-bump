@@ -9,7 +9,7 @@ namespace SquishyBump.Hazards
     /// amber arrows 2 s before) and H07 obstacle ring (4–6.5 m, turning against it at 15°/s -> 19.5°/s, three boxes at 5.9 m).
     /// Builds its own floor from <see cref="HazardProfile"/>. Both rings are kinematic and report
     /// v_surface = ω × r_c so the motor's traction rule carries fruits. A box touching a fruit gives
-    /// J_b = 60 N·s · normalize(t̂ + 0.5 r̂) and cancels Squish-Charge, once per 0.5 s per fruit and box.
+    /// J_b = 60 N·s · normalize(t̂ + 0.5 r̂), once per 0.5 s per fruit and box.
     /// </summary>
     public sealed class MovingGround : MonoBehaviour, IHazard, IBotHazardHints
     {
@@ -204,7 +204,6 @@ namespace SquishyBump.Hazards
                     var radial = t.position - transform.position;
                     var j = BoxImpulse(radial, omega, hazards);
                     fighters.AddImpulse(id, j);
-                    fighters.CancelCharge(id);
                 }
             }
         }

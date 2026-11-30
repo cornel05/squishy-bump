@@ -12,7 +12,7 @@ namespace SquishyBump.Net.Sync
     /// <item>"SB.Input" client → host, <b>unreliable</b>, 60 Hz, last 3 commands per packet. Input only: a client
     /// never sends a position or a result. The sender id comes from the transport, never from the packet.</item>
     /// <item>"SB.Snapshot" host → all clients, <b>unreliable</b>, 30 Hz: tick + per fighter position, velocity,
-    /// charge ratio, lives, flags, last processed input.</item>
+    /// lives, flags, last processed input, dash cooldown.</item>
     /// </list>
     /// Hazard and match events are reliable and travel separately (SB-23).
     /// Handlers register once the NetworkManager is listening; call <see cref="Poll"/> every frame.

@@ -14,10 +14,10 @@ namespace SquishyBump.Tests.EditMode
             AssetDatabase.LoadAssetAtPath<PresentationProfile>("Assets/_Project/Data/Presentation/PresentationProfile.asset");
 
         [Test]
-        public void Profile_HasAllFifteenMonoPlaceholders()
+        public void Profile_HasAllThirteenMonoPlaceholders()
         {
             var ids = (Sfx[])Enum.GetValues(typeof(Sfx));
-            Assert.That(ids, Has.Length.EqualTo(15));
+            Assert.That(ids, Has.Length.EqualTo(13));
             foreach (var id in ids)
             {
                 var clip = P.Clip(id);

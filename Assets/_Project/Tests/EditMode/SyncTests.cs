@@ -92,7 +92,7 @@ namespace SquishyBump.Tests.EditMode
         public void LanRejection_MapsHostReasonToStableCode(string text, SessionEndReason expected) =>
             Assert.That(SquishyBump.Net.Session.StubSessionService.ReadRejection(text), Is.EqualTo(expected));
 
-        static InputCommand Cmd(uint seq, float x = 0f) => new(seq, new Vector2(x, 0f), seq % 2 == 0, false, seq % 3 == 0, 90f);
+        static InputCommand Cmd(uint seq, float x = 0f) => new(seq, new Vector2(x, 0f), seq % 2 == 0, seq % 3 == 0, 90f);
 
         [Test]
         public void InputPacket_RoundTripsLastThreeCommands()
@@ -104,7 +104,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(read, Has.Count.EqualTo(3));
             Assert.That(read[0].Sequence, Is.EqualTo(2u));
             Assert.That(read[0].Move.x, Is.EqualTo(0.5f));
-            Assert.That(read[1].DashReleased, Is.True);
+            Assert.That(read[1].Dash, Is.True);
             Assert.That(read[2].Jump, Is.True);
             Assert.That(read[2].YawDegrees, Is.EqualTo(90f));
         }
@@ -131,7 +131,7 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void InputPacket_OutOfRangeMove_IsClampedOnRead()
         {
-            var raw = SyncCodec.WriteInput(new[] { new InputCommand(1, Vector2.zero, false, false, false, 0f) });
+            var raw = SyncCodec.WriteInput(new[] { new InputCommand(1, Vector2.zero, false, false, 0f) });
             System.BitConverter.GetBytes(50f).CopyTo(raw, 1 + 4);
             System.BitConverter.GetBytes(720f + 30f).CopyTo(raw, 1 + 13);
             var read = new List<InputCommand>();
@@ -158,7 +158,7 @@ namespace SquishyBump.Tests.EditMode
         public void Inbox_DropsNaNAndCapsFloods()
         {
             var inbox = new InputInbox();
-            inbox.Offer(new[] { new InputCommand(1, new Vector2(float.NaN, 0f), false, false, false, 0f) });
+            inbox.Offer(new[] { new InputCommand(1, new Vector2(float.NaN, 0f), false, false, 0f) });
             Assert.That(inbox.Pending, Is.Zero);
 
             var flood = new List<InputCommand>();
@@ -172,7 +172,7 @@ namespace SquishyBump.Tests.EditMode
         public void Inbox_Starved_RepeatsButtonsWithoutSteering()
         {
             var inbox = new InputInbox();
-            inbox.Offer(new[] { new InputCommand(7, Vector2.up, true, false, false, 45f) });
+            inbox.Offer(new[] { new InputCommand(7, Vector2.up, true, false, 45f) });
             inbox.Take();
             var idle = inbox.Take();
 
@@ -184,8 +184,8 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void Snapshot_RoundTripsAndRejectsBadLength()
         {
-            var f = new FighterSnapshot(3, 2, new Vector3(1, 2, 3), new Vector3(-4, 0, 5), 128, 1,
-                FighterFlags.Dashing | FighterFlags.Stunned | FighterFlags.Charging, 99, 137);
+            var f = new FighterSnapshot(3, 2, new Vector3(1, 2, 3), new Vector3(-4, 0, 5), 1,
+                FighterFlags.Dashing | FighterFlags.Stunned, 99, 137);
             var bytes = SyncCodec.WriteSnapshot(new WorldSnapshot(1234, 600, new[] { f, f }));
 
             Assert.That(SyncCodec.TryReadSnapshot(bytes, out var s), Is.True);
@@ -194,14 +194,14 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(s.Fighters.Count, Is.EqualTo(2));
             var r = s.Fighters[1];
             Assert.That(r.DashCooldownTicks, Is.EqualTo(137));
-            Assert.That((r.Id, r.Fruit, r.Position, r.Velocity, r.ChargeRatio, r.Lives, r.Flags, r.LastInput),
-                Is.EqualTo(((ushort)3, (byte)2, f.Position, f.Velocity, (byte)128, (byte)1,
-                    FighterFlags.Dashing | FighterFlags.Stunned | FighterFlags.Charging, 99u)));
+            Assert.That((r.Id, r.Fruit, r.Position, r.Velocity, r.Lives, r.Flags, r.LastInput),
+                Is.EqualTo(((ushort)3, (byte)2, f.Position, f.Velocity, (byte)1,
+                    FighterFlags.Dashing | FighterFlags.Stunned, 99u)));
             Assert.That(SyncCodec.TryReadSnapshot(bytes[..^1], out _), Is.False);
         }
 
         static WorldSnapshot At(uint tick, float x) =>
-            new(tick, 0, new[] { new FighterSnapshot(1, 0, new Vector3(x, 0, 0), Vector3.zero, 0, 1, 0, 0) });
+            new(tick, 0, new[] { new FighterSnapshot(1, 0, new Vector3(x, 0, 0), Vector3.zero, 1, 0, 0) });
 
         [Test]
         public void Buffer_RendersHundredMillisecondsBehindAndInterpolates()
