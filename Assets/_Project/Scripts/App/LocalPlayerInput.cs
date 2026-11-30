@@ -16,8 +16,6 @@ namespace SquishyBump.App
         private readonly SquishyControls controls = new();
         private readonly CameraRig camera;
         private uint sequence;
-        private bool prevDashHeld;
-        private bool pendingTap;
 
         public LocalPlayerInput(CameraRig cameraRig, string bindingOverrides = null)
         {
@@ -39,35 +37,20 @@ namespace SquishyBump.App
             (Keyboard.current.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
             (Keyboard.current.leftArrowKey.wasPressedThisFrame ? 1 : 0);
 
-        /// <summary>Per rendered frame: orbit the camera and catch sub-tick Dash taps.</summary>
+        /// <summary>Per rendered frame: orbit the camera.</summary>
         public void UpdateLook()
         {
             if (camera != null && !Suspended) camera.Orbit(controls.Gameplay.Look.ReadValue<Vector2>());
-            if (!Suspended && controls.Gameplay.Dash.WasPressedThisFrame() && !controls.Gameplay.Dash.IsPressed())
-                pendingTap = true;
         }
 
         /// <summary>Per host tick: the held state of every input.</summary>
-        public InputCommand Sample()
-        {
-            if (Suspended)
-            {
-                prevDashHeld = false;
-                pendingTap = false;
-                return new InputCommand(++sequence, Vector2.zero, false, false, false, camera != null ? camera.Yaw : 0f);
-            }
-            var held = controls.Gameplay.Dash.IsPressed();
-            var released = (prevDashHeld && !held) || (!held && pendingTap);
-            if (!held && pendingTap) held = true;
-            pendingTap = false;
-            prevDashHeld = controls.Gameplay.Dash.IsPressed();
-            return new InputCommand(++sequence,
+        public InputCommand Sample() => Suspended
+            ? new InputCommand(++sequence, Vector2.zero, false, false, camera != null ? camera.Yaw : 0f)
+            : new InputCommand(++sequence,
                 controls.Gameplay.Move.ReadValue<Vector2>(),
                 controls.Gameplay.Jump.IsPressed(),
-                held,
-                released,
+                controls.Gameplay.Dash.IsPressed(),
                 camera != null ? camera.Yaw : 0f);
-        }
 
         public void Dispose()
         {

@@ -66,9 +66,6 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(bot.IceHandling, Is.EqualTo(ice));
             Assert.That(bot.IceEdgeMarginMultiplier, Is.EqualTo(iceMargin));
             Assert.That(bot.ClassTactics, Is.EqualTo(tactics));
-            Assert.That(bot.CanSquishCharge, Is.EqualTo(tier >= 3));
-            Assert.That(bot.SquishChargeMinSeconds, Is.EqualTo(0.4f));
-            Assert.That(bot.SquishChargeMaxSeconds, Is.EqualTo(0.8f));
             Assert.That(bot.ContestCenterInEndgame, Is.EqualTo(tier == 5));
         }
     }

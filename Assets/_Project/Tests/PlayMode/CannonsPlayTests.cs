@@ -29,7 +29,6 @@ namespace SquishyBump.Tests.PlayMode
         sealed class Fighters : IFighterPhysics
         {
             public readonly Dictionary<ulong, Vector3> Positions = new();
-            public readonly Dictionary<ulong, int> Cancelled = new();
             public readonly Dictionary<ulong, int> PatchHops = new();
             public readonly Dictionary<ulong, List<Vector3>> Impulses = new();
             public IReadOnlyCollection<ulong> FighterIds => Positions.Keys;
@@ -40,8 +39,6 @@ namespace SquishyBump.Tests.PlayMode
                 if (!Impulses.TryGetValue(id, out var list)) Impulses[id] = list = new List<Vector3>();
                 list.Add(j);
             }
-            public void CancelCharge(ulong id) => Cancelled[id] = Cancelled.TryGetValue(id, out var n) ? n + 1 : 1;
-            public void MarkInBurningPatch(ulong id) { }
             public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) =>
                 PatchHops[id] = PatchHops.TryGetValue(id, out var n) ? n + 1 : 1;
             public float Total(ulong id) => Impulses.TryGetValue(id, out var l) ? l.ConvertAll(v => v.magnitude).Sum() : 0f;
@@ -108,11 +105,9 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(landing.HasValue, "fireball landed");
             Assert.That(Vector2.Distance(new Vector2(landing.Value.x, landing.Value.z), new Vector2(a.x, a.z)), Is.LessThan(0.4f));
             Assert.That(fighters.Total(1), Is.GreaterThan(0f).And.LessThanOrEqualTo(115f), "blast J <= J0");
-            Assert.That(fighters.Cancelled[1], Is.GreaterThanOrEqualTo(1));
             Assert.That(fighters.PatchHops[1], Is.GreaterThanOrEqualTo(2));
 
             Assert.That(fighters.Total(2), Is.InRange(54f, 60f), "0.6 s at 92.5 N ~= 55.5 N*s");
-            Assert.That(fighters.Cancelled[2], Is.EqualTo(1), "CancelCharge once J >= 30 N*s");
         }
     }
 }

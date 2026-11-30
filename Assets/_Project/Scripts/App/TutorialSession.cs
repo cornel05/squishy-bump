@@ -77,7 +77,7 @@ namespace SquishyBump.App
             var beforeGrounded = player.Grounded; var beforeDash = player.IsDashing;
             var command = sample();
             // Thẻ class không nhận input gameplay; nút UI phát yêu cầu xác nhận riêng.
-            if (Flow.Step == TutorialStep.ClassCard) command = new InputCommand(command.Sequence, Vector2.zero, false, false, false, command.YawDegrees);
+            if (Flow.Step == TutorialStep.ClassCard) command = new InputCommand(command.Sequence, Vector2.zero, false, false, command.YawDegrees);
             app.TrySimulate(player, command);
             if (toy.gameObject.activeSelf)
             {
@@ -91,12 +91,10 @@ namespace SquishyBump.App
             if (toyOut && !touchedToy) ResetToy();
             var target = arena.transform.TransformPoint(profile.MoveMarker);
             var offset = player.transform.position - target; offset.y = 0;
-            var dashStarted = !beforeDash && player.IsDashing;
             Flow.Observe(offset.sqrMagnitude <= profile.MarkerRadius * profile.MarkerRadius,
                 beforeGrounded && command.Jump && player.GetComponent<Rigidbody>().linearVelocity.y > 0,
                 player.Grounded,
-                dashStarted && !player.LastDashWasCharged,
-                dashStarted && player.LastDashWasCharged,
+                !beforeDash && player.IsDashing,
                 toyOut && touchedToy);
             if (!disposed) panel.Show(Flow.Step, player.DashReady, player.DashCooldownTicks * Time.fixedDeltaTime);
         }

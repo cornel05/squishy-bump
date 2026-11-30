@@ -225,12 +225,11 @@ namespace SquishyBump.UI
             if (definition != null) fruit.color = definition.Color;
         }
 
-        public void SetDash(float seconds, float totalSeconds = 0f)
+        public void SetDash(float seconds)
         {
-            var max = totalSeconds > 0f ? totalSeconds : Mathf.Max(balance.DashCooldownSeconds, seconds);
-            seconds = Mathf.Clamp(seconds, 0f, max);
+            seconds = Mathf.Clamp(seconds, 0f, balance.DashCooldownSeconds);
             dash.text = seconds > 0f ? $"Dash {seconds:0.0} s" : "Dash READY";
-            dashRing.fillAmount = max > 0f ? 1f - seconds / max : 1f;
+            dashRing.fillAmount = balance.DashCooldownSeconds > 0f ? 1f - seconds / balance.DashCooldownSeconds : 1f;
             dashRing.color = seconds > 0f ? Color.white : Color.green;
         }
 

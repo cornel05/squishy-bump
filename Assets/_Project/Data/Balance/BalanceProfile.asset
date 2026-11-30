@@ -18,18 +18,11 @@ MonoBehaviour:
   iceFriction: 0.3
   airControl: 0.3
   jumpApexMeters: 1.2
-  dashImpulse: 80
+  dashImpulse: 50
   dashCooldownSeconds: 2.5
   dashStateSeconds: 0.35
-  dashBonus: 1.25
-  squishChargeTapSeconds: 0.15
-  squishChargeMaxSeconds: 0.8
-  squishChargeImpulseBonus: 40
-  squishChargeImpactBonus: 0.25
-  squishChargeCooldownBonusSeconds: 1.5
-  squishChargeSpeedMultiplier: 0.35
-  chargeInterruptCooldownSeconds: 1
-  restitution: 0.6
+  dashBonus: 1
+  restitution: 1
   hitThreshold: 30
   penetrationCorrection: 0.8
   penetrationSlopMeters: 0.01

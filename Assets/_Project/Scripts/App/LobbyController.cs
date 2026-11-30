@@ -110,7 +110,7 @@ namespace SquishyBump.App
                 var fruit = slot.Value.Fruit ?? -1;
                 var avatar = EnsureAvatar(slot.Key, fruit, true);
                 var cmd = slot.Key == 0 ? input.Sample() : inboxes[slot.Key].Take();
-                app.TrySimulate(avatar.Motor, new InputCommand(cmd.Sequence, cmd.Move, false, false, false, cmd.YawDegrees));
+                app.TrySimulate(avatar.Motor, new InputCommand(cmd.Sequence, cmd.Move, false, false, cmd.YawDegrees));
                 var p = avatar.Body.position;
                 p.x = Mathf.Clamp(p.x, floor.min.x + avatar.Radius, floor.max.x - avatar.Radius);
                 p.z = Mathf.Clamp(p.z, floor.min.z + avatar.Radius, floor.max.z - avatar.Radius);
@@ -122,7 +122,7 @@ namespace SquishyBump.App
             var every = Mathf.Max(1, Mathf.RoundToInt(setup.Balance.InputRateHz / setup.Balance.SnapshotRateHz));
             if (tick % every == 0)
                 app.Sync.BroadcastSnapshot(new WorldSnapshot(tick, 0, avatars.Select(p => new FighterSnapshot((ushort)p.Key,
-                    p.Value.Fruit < 0 ? byte.MaxValue : (byte)p.Value.Fruit, p.Value.Body.position, p.Value.Body.linearVelocity, 0, 1, 0,
+                    p.Value.Fruit < 0 ? byte.MaxValue : (byte)p.Value.Fruit, p.Value.Body.position, p.Value.Body.linearVelocity, 1, 0,
                     inboxes.TryGetValue(p.Key, out var box) ? box.LastProcessed : 0)).ToArray()));
         }
         private Vector3 Spawn(ulong id, float radius)
@@ -170,7 +170,7 @@ namespace SquishyBump.App
         private void FixedUpdate()
         {
             if (input == null || app == null || app.Session.CanSimulateGameplay || app.Session.State != SessionState.Joined) return;
-            var cmd = input.Sample(); recent.Add(new InputCommand(cmd.Sequence, cmd.Move, false, false, false, cmd.YawDegrees));
+            var cmd = input.Sample(); recent.Add(new InputCommand(cmd.Sequence, cmd.Move, false, false, cmd.YawDegrees));
             if (recent.Count > SyncCodec.CommandsPerPacket) recent.RemoveAt(0);
             app.Sync.SendInput(recent);
         }

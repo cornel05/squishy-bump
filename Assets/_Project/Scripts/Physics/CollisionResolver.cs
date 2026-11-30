@@ -12,7 +12,6 @@ namespace SquishyBump.Physics
         public Vector3 Velocity;
         public float Mass;
         public float Radius;
-        public float ChargeRatio;
         public bool Dashing;
     }
 
@@ -72,7 +71,7 @@ namespace SquishyBump.Physics
 
         public static int FighterLayer => LayerMask.NameToLayer(FighterLayerName);
 
-        /// <summary>Raised on the host for every hit, after charge cancel and stun were applied.</summary>
+        /// <summary>Raised on the host for every hit, after stun was applied.</summary>
         public event Action<FighterHit> Hit;
         /// <summary>Mọi tiếp xúc quả-quả, kể cả xung lực dưới ngưỡng hit, cho luật chạm cuối.</summary>
         public event Action<ulong, ulong> Contact;
@@ -120,7 +119,6 @@ namespace SquishyBump.Physics
                     Velocity = fighter.Body.linearVelocity,
                     Mass = fighter.Body.mass,
                     Radius = fighter.Sphere.radius,
-                    ChargeRatio = fighter.Motor.ChargeRatio,
                     Dashing = fighter.Motor.IsDashing,
                 };
             }
@@ -137,7 +135,6 @@ namespace SquishyBump.Physics
             foreach (var hit in hits)
             {
                 var receiver = active[hit.Receiver];
-                receiver.Motor.CancelCharge();
                 receiver.Motor.Stun(balance.StunSeconds(hit.Impulse, receiver.Body.mass));
                 Hit?.Invoke(new FighterHit(receiver.Id, active[hit.Other].Id, hit.Impulse));
             }
@@ -156,8 +153,8 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>
-        /// One pair (v1.5): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
-        /// j · b_i where b_i = 1.25 + 0.25 · q_other when dashing (else 1.0), then 80% of overlap beyond slop is removed.
+        /// One pair (v1.6): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
+        /// j · b_i where b_i = 1.30 when dashing (else 1.0), then 80% of overlap beyond slop is removed.
         /// Returns false when the spheres do not touch.
         /// </summary>
         public static bool Resolve(ref FighterBody a, ref FighterBody b, BalanceProfile balance,
@@ -179,8 +176,8 @@ namespace SquishyBump.Physics
             if (approach < 0f)
             {
                 var impulse = -(1f + balance.Restitution) * approach / inverseSum;
-                var bonusA = b.Dashing ? balance.DashImpactBonus(b.ChargeRatio) : 1f;
-                var bonusB = a.Dashing ? balance.DashImpactBonus(a.ChargeRatio) : 1f;
+                var bonusA = b.Dashing ? balance.DashBonus : 1f;
+                var bonusB = a.Dashing ? balance.DashBonus : 1f;
                 impulseA = impulse * bonusA;
                 impulseB = impulse * bonusB;
                 a.Velocity -= impulseA * inverseA * normal;

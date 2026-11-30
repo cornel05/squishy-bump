@@ -1,4 +1,3 @@
-using System;
 using SquishyBump.Core;
 using UnityEngine;
 
@@ -9,16 +8,10 @@ namespace SquishyBump.Physics
     {
         public Vector3 Velocity;
         public int DashCooldownTicks;
-        public int LastDashCooldownTotalTicks;
         public int DashStateTicks;
-        public float DashChargeRatio;
-        public bool LastDashWasCharged;
         public int StunTicks;
         public int JumpBufferTicks;
         public int DashBufferTicks;
-        public int DashHoldTicks;
-        public bool IsCharging;
-        public bool InBurningPatch;
         public bool AirDashUsed;
         public bool JumpHeld;
         public bool DashHeld;
@@ -58,19 +51,13 @@ namespace SquishyBump.Physics
         private MotorState state;
 
         public bool IsDashing => state.DashStateTicks > 0;
-        public bool IsCharging => state.IsCharging;
-        public float ChargeRatio => state.DashChargeRatio;
-        public bool LastDashWasCharged => state.LastDashWasCharged;
         public bool IsStunned => state.StunTicks > 0;
         public bool DashReady => state.DashCooldownTicks == 0;
         public int DashCooldownTicks => state.DashCooldownTicks;
-        public int LastDashCooldownTotalTicks => state.LastDashCooldownTotalTicks;
         public bool Grounded => ProbeGround().Grounded;
         public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
-
-        public event Action ChargeInterrupted;
 
         public void ResetForRespawn(Vector3 position)
         {
@@ -83,27 +70,6 @@ namespace SquishyBump.Physics
             body.angularVelocity = Vector3.zero;
         }
         public ClassProfile FighterClass => fighterClass;
-
-        public void MarkInBurningPatch() => state.InBurningPatch = true;
-
-        public bool CancelCharge()
-        {
-            if (!CancelCharge(ref state, balance, Time.fixedDeltaTime)) return false;
-            ChargeInterrupted?.Invoke();
-            return true;
-        }
-
-        public static bool CancelCharge(ref MotorState s, BalanceProfile balance, float dt)
-        {
-            if (!s.IsCharging) return false;
-            s.IsCharging = false;
-            s.DashHoldTicks = 0;
-            s.DashChargeRatio = 0f;
-            var recovery = Mathf.RoundToInt(balance.ChargeInterruptCooldownSeconds / dt);
-            s.DashCooldownTicks = Mathf.Max(s.DashCooldownTicks, recovery);
-            s.LastDashCooldownTotalTicks = s.DashCooldownTicks;
-            return true;
-        }
 
         private void Awake()
         {
@@ -136,7 +102,7 @@ namespace SquishyBump.Physics
         {
             // A corrupt command steers nothing and presses nothing; held buttons stay held.
             if (!command.HasValidValues)
-                command = new InputCommand(command.Sequence, Vector2.zero, state.JumpHeld, state.DashHeld, false, 0f);
+                command = new InputCommand(command.Sequence, Vector2.zero, state.JumpHeld, state.DashHeld, 0f);
 
             state.Velocity = body.linearVelocity;
             Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime);
@@ -162,144 +128,52 @@ namespace SquishyBump.Physics
             return new GroundInfo(friction, surface);
         }
 
-        /// <summary>One host tick: jump, dash / squish-charge, then movement (GDD 4.4, v1.5). Pure, so EditMode tests can drive it.</summary>
+        /// <summary>One host tick: jump, dash, then movement (GDD 4.4). Pure, so EditMode tests can drive it.</summary>
         public static void Tick(ref MotorState s, InputCommand command, GroundInfo ground,
             BalanceProfile balance, ClassProfile fighter, float dt)
         {
             var stunned = s.StunTicks > 0;
-            if (stunned)
-            {
-                CancelCharge(ref s, balance, dt);
-                s.DashHoldTicks = 0;
-            }
             // A press counts on its own tick, or for the buffer window when it arrives during stun.
             var pressLife = stunned ? Mathf.RoundToInt(balance.StunInputBufferSeconds / dt) : 1;
             if (command.Jump && !s.JumpHeld) s.JumpBufferTicks = pressLife;
-            var dashPressedThisTick = command.DashHeld && !s.DashHeld;
-            if (dashPressedThisTick && stunned) s.DashBufferTicks = pressLife;
+            if (command.Dash && !s.DashHeld) s.DashBufferTicks = pressLife;
             s.JumpHeld = command.Jump;
-            s.DashHeld = command.DashHeld && !command.DashReleased;
+            s.DashHeld = command.Dash;
             if (ground.Grounded) s.AirDashUsed = false;
 
             var yaw = Quaternion.Euler(0f, command.YawDegrees, 0f);
             var steer = stunned ? Vector3.zero : yaw * new Vector3(command.Move.x, 0f, command.Move.y);
 
-            if (!stunned && !s.IsCharging && s.JumpBufferTicks > 0 && ground.Grounded)
+            if (!stunned && s.JumpBufferTicks > 0 && ground.Grounded)
             {
                 s.Velocity.y = balance.JumpSpeed;
                 s.JumpBufferTicks = 0;
             }
 
-            // Host-side hold/cooldown validation: tap (< 0.15 s) = Quick Dash; hold (0.15–0.80 s) = Squish-Charge.
-            if (!stunned)
+            // Host-side cooldown check: extra dash commands inside the cooldown are dropped.
+            if (!stunned && s.DashBufferTicks > 0 && s.DashCooldownTicks == 0 && (ground.Grounded || !s.AirDashUsed))
             {
-                if (s.DashBufferTicks > 0 && s.DashCooldownTicks == 0 && (ground.Grounded || !s.AirDashUsed))
-                {
-                    s.DashBufferTicks = 0;
-                    if (!command.DashHeld || command.DashReleased || !ground.Grounded)
-                    {
-                        LaunchDash(ref s, steer, yaw, 0f, false, ground.Grounded, balance, fighter, dt);
-                    }
-                    else
-                    {
-                        s.DashHoldTicks = 1;
-                        s.IsCharging = false;
-                        s.DashChargeRatio = 0f;
-                    }
-                }
-                else if (dashPressedThisTick && s.DashCooldownTicks == 0)
-                {
-                    if (!ground.Grounded)
-                    {
-                        if (!s.AirDashUsed)
-                            LaunchDash(ref s, steer, yaw, 0f, false, false, balance, fighter, dt);
-                    }
-                    else
-                    {
-                        s.DashHoldTicks = 1;
-                        s.IsCharging = false;
-                        s.DashChargeRatio = 0f;
-                    }
-                }
-                else if (!dashPressedThisTick && command.DashHeld && s.DashHoldTicks > 0)
-                {
-                    if (s.InBurningPatch)
-                    {
-                        CancelCharge(ref s, balance, dt);
-                    }
-                    else if (!ground.Grounded)
-                    {
-                        if (s.IsCharging)
-                            LaunchDash(ref s, steer, yaw, s.DashChargeRatio, true, false, balance, fighter, dt);
-                        else if (!s.AirDashUsed && s.DashCooldownTicks == 0)
-                            LaunchDash(ref s, steer, yaw, 0f, false, false, balance, fighter, dt);
-                    }
-                    else
-                    {
-                        s.DashHoldTicks++;
-                        var holdSeconds = s.DashHoldTicks * dt;
-                        if (holdSeconds >= balance.SquishChargeTapSeconds - dt * 0.1f)
-                        {
-                            s.IsCharging = true;
-                            s.DashChargeRatio = balance.SquishChargeRatio(holdSeconds);
-                        }
-                    }
-                }
-
-                if (s.DashHoldTicks > 0 && (!command.DashHeld || command.DashReleased))
-                {
-                    if (s.IsCharging)
-                    {
-                        LaunchDash(ref s, steer, yaw, s.DashChargeRatio, true, ground.Grounded, balance, fighter, dt);
-                    }
-                    else if (s.DashCooldownTicks == 0 && (ground.Grounded || !s.AirDashUsed))
-                    {
-                        LaunchDash(ref s, steer, yaw, 0f, false, ground.Grounded, balance, fighter, dt);
-                    }
-                    else
-                    {
-                        s.DashHoldTicks = 0;
-                        s.IsCharging = false;
-                        if (s.DashStateTicks == 0) s.DashChargeRatio = 0f;
-                    }
-                }
+                var direction = steer.sqrMagnitude > 0f ? steer.normalized : yaw * Vector3.forward;
+                s.Velocity += direction * balance.DashDeltaV(fighter);
+                s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownSeconds / dt);
+                s.DashStateTicks = Mathf.RoundToInt(balance.DashStateSeconds / dt);
+                s.AirDashUsed = !ground.Grounded;
+                s.DashBufferTicks = 0;
             }
 
             var maxAcceleration = ground.Grounded
                 ? balance.MaxAcceleration(fighter, ground.Friction)
                 : balance.MaxAcceleration(fighter, balance.FloorFriction) * balance.AirControl;
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
-            var maxSpeed = s.IsCharging ? fighter.MaxSpeed * balance.SquishChargeSpeedMultiplier : fighter.MaxSpeed;
-            var target = new Vector3(surface.x, 0f, surface.z) + maxSpeed * steer;
+            var target = new Vector3(surface.x, 0f, surface.z) + fighter.MaxSpeed * steer;
             var horizontal = Traction(new Vector3(s.Velocity.x, 0f, s.Velocity.z), target, maxAcceleration * dt);
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 
             if (s.DashCooldownTicks > 0) s.DashCooldownTicks--;
-            if (s.DashStateTicks > 0)
-            {
-                s.DashStateTicks--;
-                if (s.DashStateTicks == 0 && !s.IsCharging) s.DashChargeRatio = 0f;
-            }
+            if (s.DashStateTicks > 0) s.DashStateTicks--;
             if (s.StunTicks > 0) s.StunTicks--;
             if (s.JumpBufferTicks > 0) s.JumpBufferTicks--;
             if (s.DashBufferTicks > 0) s.DashBufferTicks--;
-            s.InBurningPatch = false;
-        }
-
-        private static void LaunchDash(ref MotorState s, Vector3 steer, Quaternion yaw, float chargeRatio, bool charged,
-            bool grounded, BalanceProfile balance, ClassProfile fighter, float dt)
-        {
-            var direction = steer.sqrMagnitude > 0f ? steer.normalized : yaw * Vector3.forward;
-            s.Velocity += direction * balance.DashDeltaV(fighter, chargeRatio);
-            s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(chargeRatio) / dt);
-            s.LastDashCooldownTotalTicks = s.DashCooldownTicks;
-            s.DashStateTicks = Mathf.RoundToInt(balance.DashStateSeconds / dt);
-            s.DashChargeRatio = chargeRatio;
-            s.LastDashWasCharged = charged;
-            s.AirDashUsed = !grounded;
-            s.DashHoldTicks = 0;
-            s.IsCharging = false;
-            s.DashBufferTicks = 0;
         }
 
         /// <summary>v ← v + clampLength(v_target − v, a_max·Δt) (GDD 6.2).</summary>

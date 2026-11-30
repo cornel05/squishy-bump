@@ -15,14 +15,13 @@ namespace SquishyBump.AI
             public ushort Id { get; }
             public float Utility { get; }
         }
-        public static float Score(float distance, float targetEdgeDistance, bool targetCharging,
+        public static float Score(float distance, float targetEdgeDistance,
             float targetMass, float ownMass, float pathDanger)
         {
             var vulnerability = targetMass < ownMass ? 1f : targetMass == ownMass ? 0.5f : 0f;
-            var chargeBonus = targetCharging ? 1f : 0f;
             return 0.45f * (1f - Mathf.Clamp01(distance / 12f)) +
                 0.40f * (1f - Mathf.Clamp01(targetEdgeDistance / 6f)) +
-                0.15f * vulnerability + 0.15f * chargeBonus - 0.5f * Mathf.Clamp01(pathDanger);
+                0.15f * vulnerability - 0.5f * Mathf.Clamp01(pathDanger);
         }
         public static ushort? Select(IReadOnlyList<Candidate> candidates, ushort? current, System.Random random)
         {

@@ -1,5 +1,12 @@
 # Testing
 
+## Lượt thử SB-85 ngày 30/11/2026 — v1.6 Single-Press Newtonian Dash, Rolling Movement & Interim Dash/Push Tuning (WIP)
+
+Nhánh `feat/SB-85-newtonian-dash-rolling-tuning` (Đình Duy `cornel05`, base `7f1f1a2`): `tools/verify.ps1` → **VERIFY: PASS** (`Compile: OK (0 warnings)`, **EditMode 461/461**), `python tools/check_repo.py` → **PASS (0 problems)**, `tools/build-windows.ps1` → **BUILD: PASS** (`0 errors, 3845 MB`).
+
+- **NOTE (Chưa chốt cuối / WIP):** Bộ thông số **Dash** (`dashImpulse = 50 N·s`, `dashBonus = 1.0`), **Push** (`restitution = 1.0`), và việc gỡ bỏ **Elastic Charging Logic (Squish-Charge)** chỉ là trạng thái thử nghiệm tạm thời, **không phải giá trị chốt cuối** và sẽ còn tiếp tục chỉnh sửa trong thời gian tới.
+- **Physics / Sync / Rolling / Arena Overdrive / Golden Centre Ring:** `BalanceProfileTests`, `PlayerMotorTests`, `CollisionResolverTests`, `SyncTests`, `PresentationTests` (`Upright == false`, rolling qua `AngularVelocity`) và toàn bộ 461 ca EditMode đạt. Trong lượt chạy `tools/verify.ps1 -PlayMode` trước khi sửa byte snapshot ở `MatchHostTests.cs:56` (`225 -> 219`, 9 header + 6 × 35 B), 94/101 ca runnable + 2 ca WindowsPlayer-only skipped đạt; 6 ca Monte-Carlo `BotAcceptanceTests` (`AI3`: 6/20 thắng + 6 hòa, `AI4` D2–D1: 17/20, D3–D2: 8/20 + 8 hòa, D4–D3: 6/20 + 6 hòa, D5–D4: 0/20 + 14 hòa, `AI6` D4 `MovingGround`: 11/16) chưa đạt ngưỡng GDD A.7 do lực Dash/Push và Elastic Charging Logic đang ở mức tạm thời chưa chốt.
+
 ## Lượt thử SB-84 ngày 30/11/2026 — v1.5 Squish-Charge, Overdrive & Golden Centre Ring
 
 Nhánh `feat/SB-84-squish-charge-overdrive` (Đình Duy `cornel05`, base `63913e6`): `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (`Compile: OK (0 warnings)`, **EditMode 472/472**, **PlayMode 102 passed / 0 failed / 2 skipped**), `python tools/check_repo.py` → **PASS (0 problems)**.

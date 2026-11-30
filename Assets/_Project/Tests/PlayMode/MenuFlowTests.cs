@@ -168,9 +168,9 @@ namespace SquishyBump.Tests.PlayMode
             var remote = match.Fighters.Single(f => f.Id == remoteId);
             var initialZ = remote.Motor.transform.position.z;
             host.Sync.SendInput(new[] {
-                new Core.InputCommand(1, Vector2.up, false, false, false, 0),
-                new Core.InputCommand(2, Vector2.up, false, false, false, 0),
-                new Core.InputCommand(3, Vector2.up, false, false, false, 0) });
+                new Core.InputCommand(1, Vector2.up, false, false, 0),
+                new Core.InputCommand(2, Vector2.up, false, false, 0),
+                new Core.InputCommand(3, Vector2.up, false, false, 0) });
             yield return WaitFor(() => remote.Motor.transform.position.z > initialZ + 0.01f);
             uint? eventTick = null;
             app.Events.MatchRaised += e =>

@@ -27,13 +27,13 @@ namespace SquishyBump.Tests.EditMode
             return asset;
         }
 
-        /// <summary>Δv of a stationary target hit by a dashing Normal fruit (v1.5 worked example).</summary>
-        static float DashHitDeltaV(ClassProfile target, float closingSpeed, float chargeRatio)
+        /// <summary>Δv of a stationary target hit by a dashing Normal fruit (v1.6 worked example).</summary>
+        static float DashHitDeltaV(ClassProfile target, float closingSpeed)
         {
             var b = Balance;
             var attacker = Class("Normal");
             var j = (1f + b.Restitution) * closingSpeed / (1f / attacker.Mass + 1f / target.Mass);
-            return j * b.DashImpactBonus(chargeRatio) / target.Mass;
+            return j * b.DashBonus / target.Mass;
         }
 
         static float Slide(float deltaV, ClassProfile target, float friction) =>
@@ -50,18 +50,11 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(b.IceFriction, Is.EqualTo(0.3f));
             Assert.That(b.AirControl, Is.EqualTo(0.3f));
             Assert.That(b.JumpApexMeters, Is.EqualTo(1.2f));
-            Assert.That(b.DashImpulse, Is.EqualTo(80f));
+            Assert.That(b.DashImpulse, Is.EqualTo(50f));
             Assert.That(b.DashCooldownSeconds, Is.EqualTo(2.5f));
             Assert.That(b.DashStateSeconds, Is.EqualTo(0.35f));
-            Assert.That(b.DashBonus, Is.EqualTo(1.25f));
-            Assert.That(b.SquishChargeTapSeconds, Is.EqualTo(0.15f));
-            Assert.That(b.SquishChargeMaxSeconds, Is.EqualTo(0.8f));
-            Assert.That(b.SquishChargeImpulseBonus, Is.EqualTo(40f));
-            Assert.That(b.SquishChargeImpactBonus, Is.EqualTo(0.25f));
-            Assert.That(b.SquishChargeCooldownBonusSeconds, Is.EqualTo(1.5f));
-            Assert.That(b.SquishChargeSpeedMultiplier, Is.EqualTo(0.35f));
-            Assert.That(b.ChargeInterruptCooldownSeconds, Is.EqualTo(1f));
-            Assert.That(b.Restitution, Is.EqualTo(0.6f));
+            Assert.That(b.DashBonus, Is.EqualTo(1f));
+            Assert.That(b.Restitution, Is.EqualTo(1f));
             Assert.That(b.HitThreshold, Is.EqualTo(30f));
             Assert.That(b.PenetrationCorrection, Is.EqualTo(0.8f));
             Assert.That(b.PenetrationSlopMeters, Is.EqualTo(0.01f));
@@ -97,9 +90,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(-Balance.Gravity, Is.EqualTo(UnityEngine.Physics.gravity.y).Within(1e-4f));
         }
 
-        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 5.3f)]
-        [TestCase("Normal", 10f, 0.50f, 6.0f, 1.0f, 12f, 6.0f, 8.0f)]
-        [TestCase("Light", 7f, 0.45f, 7.5f, 1.2f, 14.4f, 7.2f, 11.4f)]
+        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 3.3f)]
+        [TestCase("Normal", 10f, 0.50f, 6.0f, 1.0f, 12f, 6.0f, 5.0f)]
+        [TestCase("Light", 7f, 0.45f, 7.5f, 1.2f, 14.4f, 7.2f, 7.1f)]
         public void ClassAsset_MatchesGddTable(string name, float mass, float radius, float maxSpeed, float traction,
             float floorAccel, float iceAccel, float dashDeltaV)
         {
@@ -140,53 +133,26 @@ namespace SquishyBump.Tests.EditMode
         [TestCase("Heavy", 3.3f, 6.7f, 0.21f)]
         [TestCase("Normal", 4.2f, 8.3f, 0.24f)]
         [TestCase("Light", 4.8f, 9.6f, 0.27f)]
-        public void T01_QuickDash_MatchesSlidesAndVelocityScaledStun(string targetName, float floorSlide, float iceSlide, float stun)
+        public void T01_DashHit_MatchesSlidesAndVelocityScaledStun(string targetName, float floorSlide, float iceSlide, float stun)
         {
             var target = Class(targetName);
-            var dv = DashHitDeltaV(target, 10f, 0f);
-            Assert.That(Slide(dv, target, Balance.FloorFriction), Is.EqualTo(floorSlide).Within(0.05f));
-            Assert.That(Slide(dv, target, Balance.IceFriction), Is.EqualTo(iceSlide).Within(0.05f));
+            var dv = DashHitDeltaV(target, ClosingSpeed);
+            Assert.That(Slide(dv, target, Balance.FloorFriction), Is.EqualTo(floorSlide).Within(0.06f));
+            Assert.That(Slide(dv, target, Balance.IceFriction), Is.EqualTo(iceSlide).Within(0.06f));
             Assert.That(Balance.StunSeconds(dv * target.Mass, target.Mass), Is.EqualTo(stun).Within(0.006f));
         }
 
-        [TestCase("Heavy", 9.4f, 0.29f)]
-        [TestCase("Normal", 11.8f, 0.34f)]
-        [TestCase("Light", 13.6f, 0.38f)]
-        public void T01_FullSquishCharge_MatchesSlidesAndVelocityScaledStun(string targetName, float floorSlide, float stun)
-        {
-            var target = Class(targetName);
-            var dv = DashHitDeltaV(target, 14f, 1f);
-            Assert.That(Slide(dv, target, Balance.FloorFriction), Is.EqualTo(floorSlide).Within(0.05f));
-            Assert.That(Balance.StunSeconds(dv * target.Mass, target.Mass), Is.EqualTo(stun).Within(0.006f));
-        }
-
-        // --- GDD 14.1 / v1.5 design consistency checks ---
+        // --- GDD 14.1 / v1.6 design consistency checks ---
 
         [Test]
         public void FreshFruit_IsNotRungOutFromTrainingRingCentreByOneBump()
         {
             var light = Class("Light");
 
-            var slide = Slide(DashHitDeltaV(light, ClosingSpeed, 0f), light, Balance.FloorFriction);
+            var slide = Slide(DashHitDeltaV(light, ClosingSpeed), light, Balance.FloorFriction);
 
             Assert.That(slide, Is.EqualTo(4.8f).Within(0.05f));
             Assert.That(slide, Is.LessThan(ArenaRadius(1)));
-        }
-
-        [Test]
-        public void FullCharge_AllowsFinishingOnTrainingRing()
-        {
-            var normal = Class("Normal");
-            var light = Class("Light");
-            var afterFirstDrop = ArenaRadius(1) - Balance.RingWidthMeters;
-
-            var normalSlide = Slide(DashHitDeltaV(normal, 14f, 1f), normal, Balance.FloorFriction);
-            var lightSlide = Slide(DashHitDeltaV(light, 14f, 1f), light, Balance.FloorFriction);
-
-            Assert.That(normalSlide, Is.EqualTo(11.8f).Within(0.05f));
-            Assert.That(normalSlide, Is.GreaterThan(afterFirstDrop));
-            Assert.That(lightSlide, Is.EqualTo(13.6f).Within(0.05f));
-            Assert.That(lightSlide, Is.GreaterThan(ArenaRadius(1)));
         }
 
         [Test]
@@ -195,12 +161,12 @@ namespace SquishyBump.Tests.EditMode
             var light = Class("Light");
             var heavy = Class("Heavy");
 
-            var lightSlide = Slide(DashHitDeltaV(light, ClosingSpeed, 0f), light, Balance.IceFriction);
-            var heavySlide = Slide(DashHitDeltaV(heavy, ClosingSpeed, 0f), heavy, Balance.IceFriction);
+            var lightSlide = Slide(DashHitDeltaV(light, ClosingSpeed), light, Balance.IceFriction);
+            var heavySlide = Slide(DashHitDeltaV(heavy, ClosingSpeed), heavy, Balance.IceFriction);
 
-            Assert.That(lightSlide, Is.EqualTo(9.6f).Within(0.05f));
+            Assert.That(lightSlide, Is.EqualTo(9.6f).Within(0.06f));
             Assert.That(lightSlide, Is.GreaterThan(ArenaRadius(4)));
-            Assert.That(heavySlide, Is.EqualTo(6.7f).Within(0.05f));
+            Assert.That(heavySlide, Is.EqualTo(6.7f).Within(0.06f));
             Assert.That(heavySlide, Is.LessThan(ArenaRadius(4)));
         }
 

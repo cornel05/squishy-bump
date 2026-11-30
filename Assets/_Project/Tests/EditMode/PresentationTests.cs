@@ -24,7 +24,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(p.PitchDefaultDegrees, Is.EqualTo(35f));
             Assert.That(p.LandingSpeed, Is.GreaterThan(0f));
             Assert.That(p.ShakePerImpulse, Is.GreaterThan(0f));
-            Assert.That(p.Upright, Is.True, "animals stay upright");
+            Assert.That(p.Upright, Is.False, "fighters roll");
             Assert.That(p.TurnDegreesPerSecond, Is.GreaterThan(0f));
             Assert.That(p.LeanMaxDegrees, Is.GreaterThan(0f));
             Assert.That(p.LeanFullSpeed, Is.GreaterThan(0f));

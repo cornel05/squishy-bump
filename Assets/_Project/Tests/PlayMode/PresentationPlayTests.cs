@@ -41,26 +41,30 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Upright_FacesVelocityWithoutRolling()
+        public IEnumerator Rolling_TurnsBodyButNotCollider()
         {
             var motor = SpawnFighter(new Vector3(0f, 0.5f, 0f));
             var roll = fighter.GetComponentInChildren<RollVisual>();
             Assert.That(roll, Is.Not.Null);
-            Assert.That(Profile.Upright, Is.True);
+            Assert.That(Profile.Upright, Is.False);
+            var start = roll.Body.rotation;
 
-            // Run +x: the body must turn from +z to face +x.
-            for (var i = 0; i < 90; i++)
+            var previous = start;
+            var minAxisX = 1f;
+            for (var i = 0; i < 40; i++)
             {
                 yield return new WaitForFixedUpdate();
-                motor.Step(new InputCommand((uint)i, Vector2.right, false, false, false, 0f), Time.fixedDeltaTime);
+                motor.Step(new InputCommand((uint)i, Vector2.up, false, false, 0f), Time.fixedDeltaTime);
                 yield return null;
+                // Moving +z rolls about +x: every frame's turn has that axis.
+                (roll.Body.rotation * Quaternion.Inverse(previous)).ToAngleAxis(out var angle, out var axis);
+                if (angle > 0.01f && angle < 180f) minAxisX = Mathf.Min(minAxisX, axis.x);
+                previous = roll.Body.rotation;
             }
 
-            var facing = roll.Body.rotation * Vector3.forward;
-            var flatFacing = new Vector3(facing.x, 0f, facing.z).normalized;
-            Assert.That(Vector3.Angle(flatFacing, Vector3.right), Is.LessThan(10f), "faces the direction of movement");
-            Assert.That(Vector3.Dot(roll.Body.rotation * Vector3.up, Vector3.up), Is.GreaterThan(0.9f), "no roll: still upright");
             Assert.That(fighter.transform.rotation, Is.EqualTo(Quaternion.identity), "collider never rotates");
+            Assert.That(Quaternion.Angle(start, roll.Body.rotation), Is.GreaterThan(10f));
+            Assert.That(minAxisX, Is.GreaterThan(0.99f));
         }
 
         [UnityTest]

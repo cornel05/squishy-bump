@@ -87,8 +87,7 @@ namespace SquishyBump.App
                 {
                     view.transform.position = position;
                     if (visuals.TryGetValue(f.Id, out var visual) && visual != null)
-                        visual.SetChargeState((sampled.Flags & FighterFlags.Charging) != 0, sampled.ChargeNormalized,
-                            (sampled.Flags & FighterFlags.Dashing) != 0);
+                        visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0);
                 }
                 view.SetActive((f.Flags & (FighterFlags.Out | FighterFlags.Respawning)) == 0 &&
                     !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id));

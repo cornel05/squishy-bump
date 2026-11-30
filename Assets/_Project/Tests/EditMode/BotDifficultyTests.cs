@@ -52,7 +52,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var command = brain.Step(true, true, true, false, true, Vector3.zero, 0,
                     Vector3.zero, 9, fighters, 1f / 60, new Floor());
-                dashed |= command.DashHeld || command.DashReleased;
+                dashed |= command.Dash;
             }
             Assert.That(brain.Target, Is.EqualTo(1001), "Vẫn chọn đối thủ, không giả vờ loại khỏi cảm nhận.");
             Assert.That(dashed, Is.EqualTo(expectedDash));
@@ -246,7 +246,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var command = brain.Step(true, true, true, false, true, position, 90,
                     Vector3.zero, 9, fighters, 1f / 60, new Floor(), 5, 10);
-                dashed |= command.DashHeld || command.DashReleased;
+                dashed |= command.Dash;
             }
             Assert.That(dashed, Is.EqualTo(attacksOutside));
             if (!attacksOutside)
@@ -255,40 +255,6 @@ namespace SquishyBump.Tests.EditMode
                 var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
                 Assert.That(end.magnitude, Is.LessThanOrEqualTo(2.5f));
             }
-        }
-
-        [Test]
-        public void MidfieldTarget_D3HoldsSquishCharge_AndQuickDashesToInterruptChargingTarget()
-        {
-            var own = Load<ClassProfile>("Classes/Normal");
-            var balance = Load<BalanceProfile>("Balance/BalanceProfile");
-            var d3 = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, balance);
-            var idleTarget = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.forward * 2.5f, Vector3.zero, true, own.Mass) };
-            var holdTicks = 0;
-            for (var i = 0; i < 90; i++)
-            {
-                var c = d3.Step(true, true, true, false, true, Vector3.zero, 0,
-                    Vector3.zero, 9, idleTarget, 1f / 60, new Floor());
-                if (c.DashHeld) holdTicks++;
-                if (c.DashReleased) break;
-            }
-            Assert.That(holdTicks, Is.GreaterThanOrEqualTo(20), "D3 midfield should hold Squish-Charge (0.4-0.8s).");
-
-            var interruptBot = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, balance);
-            var chargingTarget = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.forward * 2.5f, Vector3.zero, true, own.Mass, isCharging: true) };
-            var interruptHoldTicks = 0;
-            var released = false;
-            for (var i = 0; i < 90; i++)
-            {
-                var c = interruptBot.Step(true, true, true, false, true, Vector3.zero, 0,
-                    Vector3.zero, 9, chargingTarget, 1f / 60, new Floor());
-                if (c.DashHeld) interruptHoldTicks++;
-                if (c.DashReleased) { released = true; break; }
-            }
-            Assert.That(released, Is.True);
-            Assert.That(interruptHoldTicks, Is.LessThan(5), "D3 should use Quick Dash to interrupt charging target.");
         }
 
         [TestCase(4, true)] [TestCase(5, false)]
@@ -304,7 +270,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var command = brain.Step(true, true, true, false, true, position, 90,
                     Vector3.zero, 9, fighters, 1f / 60, new Floor());
-                dashed |= command.DashHeld || command.DashReleased;
+                dashed |= command.Dash;
             }
             Assert.That(dashed, Is.EqualTo(attacks));
         }
@@ -360,7 +326,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var command = brain.Step(true, true, true, false, true, position, 90,
                     Vector3.zero, 9, fighters, 1f / 60, new Floor());
-                if (!command.DashHeld && !command.DashReleased) continue;
+                if (!command.Dash) continue;
                 sawDash = true;
                 Assert.That(Vector3.Dot(Quaternion.Euler(0, command.YawDegrees, 0) * Vector3.forward, Vector3.forward), Is.GreaterThan(0.9f));
                 break;

@@ -15,7 +15,6 @@ namespace SquishyBump.Presentation
         [Tooltip("Rolling radius in metres (the class radius).")]
         [SerializeField] private float radius;
 
-        private const int ChargeRingSegments = 36;
         private const float StretchSeconds = 0.15f;
 
         private Vector3 baseScale;
@@ -26,12 +25,7 @@ namespace SquishyBump.Presentation
         private float squashElapsed = float.PositiveInfinity;
         private float stretchElapsed = float.PositiveInfinity;
         private float yaw;
-        private bool isCharging;
-        private float chargeRatio;
-        private float visualChargeRatio;
         private bool wasDashing;
-        private LineRenderer chargeRing;
-        private Material chargeRingMaterial;
 
         public Transform Body => body;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
@@ -49,11 +43,6 @@ namespace SquishyBump.Presentation
             }
         }
 
-        private void OnDestroy()
-        {
-            if (chargeRingMaterial != null) Destroy(chargeRingMaterial);
-        }
-
         public void Configure(PresentationProfile presentationProfile, float rollRadius)
         {
             profile = presentationProfile;
@@ -63,12 +52,10 @@ namespace SquishyBump.Presentation
         /// <summary>Starts the jelly squash; called on host-confirmed hits and on landings.</summary>
         public void PlaySquash() => squashElapsed = 0f;
 
-        /// <summary>Diegetic Squish-Charge & dash stretch state (host & interpolated clients).</summary>
-        public void SetChargeState(bool charging, float ratio, bool dashing)
+        /// <summary>Triggers jelly stretch on dash start (host & interpolated clients).</summary>
+        public void SetDashing(bool dashing)
         {
-            if (!charging && dashing && !wasDashing) stretchElapsed = 0f;
-            isCharging = charging;
-            chargeRatio = Mathf.Clamp01(ratio);
+            if (dashing && !wasDashing) stretchElapsed = 0f;
             wasDashing = dashing;
         }
 
@@ -105,68 +92,15 @@ namespace SquishyBump.Presentation
             var factor = SquashFactor(squashElapsed, profile.SquashScale, profile.SquashSeconds);
             squashElapsed += dt;
 
-            visualChargeRatio = isCharging
-                ? Mathf.MoveTowards(visualChargeRatio, chargeRatio, dt * 6f)
-                : 0f;
-            if (isCharging)
-            {
-                var chargeFactor = ChargeFlattenFactor(visualChargeRatio);
-                factor = Vector3.Scale(factor, chargeFactor);
-            }
-
-            var jitter = isCharging
-                ? new Vector3(Mathf.Sin(Time.time * 55f), 0f, Mathf.Cos(Time.time * 63f)) * (0.025f * visualChargeRatio)
-                : Vector3.zero;
-
             transform.localScale = Vector3.Scale(baseScale, factor);
             // Keep the bottom on the floor while the height shrinks.
-            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * radius) + jitter;
+            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * radius);
 
             var stretch = StretchFactor(stretchElapsed, StretchSeconds);
             stretchElapsed += dt;
             if (body != null) body.localScale = Vector3.Scale(bodyBaseScale, stretch);
-            else if (!isCharging) transform.localScale = Vector3.Scale(transform.localScale, stretch);
-
-            UpdateChargeRing(position);
+            else transform.localScale = Vector3.Scale(transform.localScale, stretch);
         }
-
-        private void UpdateChargeRing(Vector3 rootPosition)
-        {
-            if (!isCharging)
-            {
-                if (chargeRing != null) chargeRing.enabled = false;
-                return;
-            }
-            if (chargeRing == null)
-            {
-                var go = new GameObject("Charge Ring");
-                go.transform.SetParent(transform, false);
-                chargeRing = go.AddComponent<LineRenderer>();
-                chargeRing.useWorldSpace = true;
-                chargeRing.loop = true;
-                chargeRing.widthMultiplier = 0.08f;
-                chargeRing.positionCount = ChargeRingSegments;
-                var shader = Shader.Find("Sprites/Default");
-                if (shader != null)
-                {
-                    chargeRingMaterial = new Material(shader);
-                    chargeRing.sharedMaterial = chargeRingMaterial;
-                }
-            }
-            chargeRing.enabled = true;
-            var r = Mathf.Max(0.25f, radius) * Mathf.Lerp(1.1f, 2.2f, visualChargeRatio);
-            var y = rootPosition.y - radius + 0.02f;
-            var color = Color.Lerp(new Color(1f, 0.718f, 0.012f, 0.85f), new Color(1f, 0.25f, 0.1f, 1f), visualChargeRatio);
-            chargeRing.startColor = chargeRing.endColor = color;
-            for (var i = 0; i < ChargeRingSegments; i++)
-            {
-                var a = i * Mathf.PI * 2f / ChargeRingSegments;
-                chargeRing.SetPosition(i, new Vector3(rootPosition.x + Mathf.Cos(a) * r, y, rootPosition.z + Mathf.Sin(a) * r));
-            }
-        }
-
-        public static Vector3 ChargeFlattenFactor(float q) =>
-            Vector3.Lerp(Vector3.one, new Vector3(1.35f, 0.45f, 1.35f), Mathf.Clamp01(q));
 
         public static Vector3 StretchFactor(float elapsed, float seconds)
         {

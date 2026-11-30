@@ -71,7 +71,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(body.mass, Is.EqualTo(definition.Class.Mass));
 
             // v_max of the class is reached and not exceeded on the floor.
-            yield return Steps(motor, 120, new InputCommand(0, Vector2.up, false, false, false, 0f));
+            yield return Steps(motor, 120, new InputCommand(0, Vector2.up, false, false, 0f));
             Assert.That(body.linearVelocity.magnitude, Is.EqualTo(definition.Class.MaxSpeed).Within(0.05f));
         }
 
@@ -85,7 +85,7 @@ namespace SquishyBump.Tests.PlayMode
 
             var apex = restY;
             var airTicks = 0;
-            yield return Steps(motor, 1, new InputCommand(0, Vector2.zero, true, false, false, 0f));
+            yield return Steps(motor, 1, new InputCommand(0, Vector2.zero, true, false, 0f));
             for (var i = 0; i < 90; i++)
             {
                 yield return Steps(motor, 1, default);
@@ -104,7 +104,7 @@ namespace SquishyBump.Tests.PlayMode
         {
             var motor = Spawn("Cat");
             var body = fighter.GetComponent<Rigidbody>();
-            var dash = new InputCommand(0, Vector2.zero, false, true, true, 0f);
+            var dash = new InputCommand(0, Vector2.zero, false, true, 0f);
             yield return Steps(motor, 60, default);
 
             yield return Steps(motor, 1, dash);

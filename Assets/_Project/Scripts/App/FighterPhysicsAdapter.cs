@@ -41,18 +41,6 @@ namespace SquishyBump.App
                 body.linearVelocity += impulse / body.mass;
         }
 
-        public void CancelCharge(ulong fighterId)
-        {
-            if (motors.TryGetValue(fighterId, out var motor) && !motor.Invulnerable)
-                motor.CancelCharge();
-        }
-
-        public void MarkInBurningPatch(ulong fighterId)
-        {
-            if (motors.TryGetValue(fighterId, out var motor) && !motor.Invulnerable)
-                motor.MarkInBurningPatch();
-        }
-
         public void ApplyHotFootHop(ulong fighterId, Vector3 horizontalNudge, float verticalSpeed)
         {
             if (bodies.TryGetValue(fighterId, out var body) && !motors[fighterId].Invulnerable)

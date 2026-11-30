@@ -43,33 +43,27 @@ namespace SquishyBump.Tests.PlayMode
             var balance = AssetDatabase.LoadAssetAtPath<BalanceProfile>(Root + "/Data/Balance/BalanceProfile.asset");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/Prefabs/Fighters/Cat.prefab");
             var bounds = Object.FindFirstObjectByType<TrainingRingBounds>();
-            var command = new InputCommand(1, Vector2.up, false, false, false, 0);
+            var command = new InputCommand(1, Vector2.up, false, false, 0);
             var finished = false; var skipped = false;
             session = new TutorialSession(app, profile, balance, bounds, prefab, null, app.transform,
                 () => command, wasSkipped => { finished = true; skipped = wasSkipped; session.Dispose(); });
             Time.timeScale = 4;
             yield return WaitFor(() => session.Flow.Step == TutorialStep.Jump);
-            command = new InputCommand(2, Vector2.zero, false, false, false, 0);
+            command = new InputCommand(2, Vector2.zero, false, false, 0);
             session.Player.GetComponent<Rigidbody>().position = Vector3.down * 10;
             yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
             Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.Jump));
             Assert.That(session.Player.transform.position.y, Is.GreaterThan(0));
-            command = new InputCommand(3, Vector2.zero, true, false, false, 0);
+            command = new InputCommand(3, Vector2.zero, true, false, 0);
             yield return WaitFor(() => session.Flow.Step == TutorialStep.Dash);
-            command = new InputCommand(4, Vector2.up, false, true, true, 0);
-            yield return WaitFor(() => session.Flow.QuickDashDone);
-            command = new InputCommand(5, Vector2.zero, false, false, false, 0);
-            yield return WaitFor(() => session.Player.DashReady);
-            command = new InputCommand(6, Vector2.up, false, true, false, 0);
-            yield return WaitFor(() => session.Player.IsCharging);
-            command = new InputCommand(7, Vector2.up, false, false, true, 0);
+            command = new InputCommand(4, Vector2.up, false, true, 0);
             yield return WaitFor(() => session.Flow.Step == TutorialStep.ClassCard);
             Assert.That(session.Player.DashReady, Is.False);
-            command = new InputCommand(8, Vector2.zero, false, false, false, 0);
+            command = new InputCommand(5, Vector2.zero, false, false, 0);
             session.Flow.DismissClassCard();
             Assert.That(session.Toy.gameObject.activeSelf, Is.True);
             Assert.That(session.Player.DashReady, Is.True, "Chuẩn bị bài đẩy không giữ cooldown của bài dash.");
-            command = new InputCommand(9, Vector2.up, false, true, true, 0);
+            command = new InputCommand(6, Vector2.up, false, true, 0);
             yield return WaitFor(() => finished);
             Assert.That(skipped, Is.False);
             foreach (var ring in Object.FindObjectsByType<RingDrop>(FindObjectsSortMode.None))
@@ -106,7 +100,6 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(match.Director.ElapsedTicks, Is.EqualTo(0));
             foreach (var f in match.Fighters)
             { Assert.That(f.Motor.DashReady, Is.True); Assert.That(f.Motor.IsStunned, Is.False); }
-            Assert.That(match.Snapshot(app.Tick).Fighters.All(f => f.ChargeRatio == 0 && (f.Flags & FighterFlags.Charging) == 0), Is.True);
             app.Launcher.LoadLevel(1);
             yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match != match && app.Launcher.Match.Started);
             Assert.That(app.Launcher.Match.Tutorial, Is.Null, "Lựa chọn bỏ qua không hiện lại khi retry.");
