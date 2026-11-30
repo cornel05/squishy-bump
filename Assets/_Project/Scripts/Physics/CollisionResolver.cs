@@ -154,7 +154,7 @@ namespace SquishyBump.Physics
 
         /// <summary>
         /// One pair (v1.6): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
-        /// j · b_i where b_i = 1.30 when dashing (else 1.0), then 80% of overlap beyond slop is removed.
+        /// j · b_i where b_i = balance.DashBonus when the other fighter is dashing (else 1.0), then 80% of overlap beyond slop is removed.
         /// Returns false when the spheres do not touch.
         /// </summary>
         public static bool Resolve(ref FighterBody a, ref FighterBody b, BalanceProfile balance,
