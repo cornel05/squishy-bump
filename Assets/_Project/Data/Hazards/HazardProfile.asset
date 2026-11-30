@@ -17,10 +17,13 @@ MonoBehaviour:
   turntableRadius: 4
   turntableDegreesPerSecond: 20
   turntableReversalSeconds: 15
+  overdriveTurntableDegreesPerSecond: 26
+  overdriveTurntableReversalSeconds: 11
   turntableRampSeconds: 2
   turntableWarningSeconds: 2
   obstacleRingOuterRadius: 6.5
   obstacleRingDegreesPerSecond: 15
+  overdriveObstacleRingDegreesPerSecond: 19.5
   obstacleBoxCount: 3
   obstacleBoxRadius: 5.9
   obstacleBoxSize: {x: 1.2, y: 0.8, z: 1}
@@ -28,13 +31,13 @@ MonoBehaviour:
   pusherDockX: 9.5
   pusherSize: {x: 1.5, y: 0.8, z: 1}
   pusherSpeed: 3
+  overdrivePusherSpeed: 3.6
   pusherEaseSeconds: 0.3
   pusherDockWaitSeconds: 2
   pusherFirstDepartureSeconds: 5
   pusherLightSeconds: 1
-  obstacleImpulse: 50
+  obstacleImpulse: 60
   obstacleRadialShare: 0.5
-  obstacleWobble: 1
   obstacleRehitSeconds: 0.5
   cannonRimRadius: 9.9
   cannonMuzzleHeight: 0.5
@@ -43,18 +46,23 @@ MonoBehaviour:
   cannonPeriodSeconds: 5
   cannonChaosPeriodSeconds: 4
   cannonStaggerSeconds: 1.25
+  overdriveCannonPeriodSeconds: 3.5
+  overdriveCannonStaggerSeconds: 0.875
+  overdriveCannonChaosPeriodSeconds: 3
   cannonTelegraphSeconds: 1
   airConeHalfAngle: 15
   airRange: 10
   airGustSeconds: 0.6
-  airForce: 150
+  airForce: 185
   fireLaunchAngle: 45
   fireMinRange: 10
   fireMaxRange: 16
   fireFallbackRange: 13
   blastRadius: 3
-  blastImpulse: 90
+  blastImpulse: 115
   blastUpShare: 0.3
-  blastWobble: 2
   patchRadius: 2
   patchSeconds: 3
+  patchHopIntervalSeconds: 0.5
+  patchHopVerticalSpeed: 3.2
+  patchHopHorizontalSpeed: 1.5

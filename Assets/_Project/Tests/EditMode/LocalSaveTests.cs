@@ -72,7 +72,7 @@ namespace SquishyBump.Tests.EditMode
         public void Json_HoldsNoMatchState()
         {
             var json = JsonUtility.ToJson(new SaveData());
-            foreach (var key in new[] { "Wobble", "Position", "Tick", "Phase", "Lives" })
+            foreach (var key in new[] { "Charge", "BiggestBump", "Position", "Tick", "Phase", "Lives" })
                 Assert.That(json, Does.Not.Contain(key));
         }
     }

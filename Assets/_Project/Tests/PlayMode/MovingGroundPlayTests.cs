@@ -21,13 +21,14 @@ namespace SquishyBump.Tests.PlayMode
         {
             public Collider Fighter;
             public readonly List<Vector3> Impulses = new();
-            public int Wobble;
+            public int Cancelled;
             public IReadOnlyCollection<ulong> FighterIds => new ulong[] { 1 };
             public Vector3 GetPosition(ulong id) => Fighter.transform.position;
             public bool TryGetFighter(Collider c, out ulong id) { id = 1; return c == Fighter; }
-            public int GetWobble(ulong id) => Wobble;
             public void AddImpulse(ulong id, Vector3 j) => Impulses.Add(j);
-            public void AddWobble(ulong id, int amount) => Wobble += amount;
+            public void CancelCharge(ulong id) => Cancelled++;
+            public void MarkInBurningPatch(ulong id) { }
+            public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) { }
         }
 
         [UnityTearDown]
@@ -67,7 +68,7 @@ namespace SquishyBump.Tests.PlayMode
         {
             var ground = BuildGround();
             var motor = Fruit(new Vector3(0f, 0.5f, 3f));
-            var idle = new InputCommand(0, Vector2.zero, false, false, 0f);
+            var idle = new InputCommand(0, Vector2.zero, false, false, false, 0f);
             for (var tick = 1; tick <= 120; tick++)
             {
                 yield return new WaitForFixedUpdate();
@@ -103,8 +104,8 @@ namespace SquishyBump.Tests.PlayMode
                 if (tick == 20) Assert.That(fighters.Impulses, Has.Count.EqualTo(1), "re-hit within 0.5 s ignored");
             }
             Assert.That(fighters.Impulses, Has.Count.EqualTo(2), "hits again after 0.5 s");
-            Assert.That(fighters.Impulses[0].magnitude, Is.EqualTo(50f).Within(0.01f));
-            Assert.That(fighters.Wobble, Is.EqualTo(2));
+            Assert.That(fighters.Impulses[0].magnitude, Is.EqualTo(60f).Within(0.01f));
+            Assert.That(fighters.Cancelled, Is.EqualTo(2));
         }
     }
 }

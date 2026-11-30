@@ -21,9 +21,10 @@ namespace SquishyBump.Tests.PlayMode
             public IReadOnlyCollection<ulong> FighterIds { get; } = new ulong[0];
             public Vector3 GetPosition(ulong fighterId) => Vector3.zero;
             public bool TryGetFighter(Collider collider, out ulong fighterId) { fighterId = 0; return false; }
-            public int GetWobble(ulong fighterId) => 0;
             public void AddImpulse(ulong fighterId, Vector3 impulse) { }
-            public void AddWobble(ulong fighterId, int amount) { }
+            public void CancelCharge(ulong fighterId) { }
+            public void MarkInBurningPatch(ulong fighterId) { }
+            public void ApplyHotFootHop(ulong fighterId, Vector3 lateralVelocity, float upSpeed) { }
             public uint NextEventId() => ++id;
             public void Publish(HazardEvent e) => Events.Add((Tick, e));
             public void Publish(MatchEvent e) { }
@@ -62,7 +63,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator L5_150Seconds_IceWavesEvery210TicksAndCannonsEvery240Ticks()
+        public IEnumerator L5_150Seconds_AppliesOverdriveAt105SecondsAndKeepsConnectivity()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
             var ice = Object.FindFirstObjectByType<IceTiles>();
@@ -75,7 +76,8 @@ namespace SquishyBump.Tests.PlayMode
                 arena.Tick = (uint)tick;
                 ice.StepOnHost(tick, (uint)tick, 1f / 60);
                 cannons.StepOnHost(tick, (uint)tick, 1f / 60);
-                Assert.That(ice.Field.ReservedSolidCount, Is.GreaterThanOrEqualTo(37), $"tick {tick}");
+                var minSolid = tick < 6300 ? 37 : 28;
+                Assert.That(ice.Field.ReservedSolidCount, Is.GreaterThanOrEqualTo(minSolid), $"tick {tick}");
                 Assert.That(ice.Field.SolidConnected(true), Is.True, $"tick {tick}");
                 for (var i = 0; i < ice.TileCount; i++)
                     Assert.That(ice.TileCollider(i).enabled, Is.EqualTo(
@@ -84,10 +86,11 @@ namespace SquishyBump.Tests.PlayMode
             }
             var waves = arena.Events.Where(x => x.e.Kind == HazardEventKind.IceTileWarning)
                 .GroupBy(x => x.sentAt).OrderBy(x => x.Key).ToArray();
-            Assert.That(waves.Length, Is.EqualTo(42));
+            Assert.That(waves.Length, Is.EqualTo(48));
             for (var i = 0; i < waves.Length; i++)
             {
-                Assert.That(waves[i].Key, Is.EqualTo(210u * (i + 1)));
+                var expectedTick = i < 29 ? 210u * (i + 1) : 6300u + 150u * (uint)(i - 29);
+                Assert.That(waves[i].Key, Is.EqualTo(expectedTick));
                 Assert.That(waves[i].Count(), Is.EqualTo(waves[i].Key < 2700 ? 2 : 3));
                 Assert.That(waves[i].All(x => x.e.HostTick - x.sentAt == 90), Is.True);
             }
@@ -95,8 +98,13 @@ namespace SquishyBump.Tests.PlayMode
             {
                 var shots = arena.Events.Where(x => x.e.Kind == HazardEventKind.CannonFire && x.e.Index == index)
                     .Select(x => x.e.HostTick).ToArray();
-                Assert.That(shots.Length, Is.EqualTo(37));
-                for (var i = 1; i < shots.Length; i++) Assert.That(shots[i] - shots[i - 1], Is.EqualTo(240));
+                Assert.That(shots.Length, Is.EqualTo(index == 0 ? 41 : 40));
+                var preOverdriveCutoff = 6240u + (uint)(index * 75);
+                for (var i = 1; i < shots.Length; i++)
+                {
+                    var expectedGap = shots[i] <= preOverdriveCutoff ? 240u : 180u;
+                    Assert.That(shots[i] - shots[i - 1], Is.EqualTo(expectedGap));
+                }
                 foreach (var shot in shots)
                     Assert.That(arena.Events.Any(x => x.e.Kind == HazardEventKind.CannonAim &&
                         x.e.Index == index && x.e.HostTick == shot && shot - x.sentAt == 60), Is.True,

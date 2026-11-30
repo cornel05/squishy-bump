@@ -22,7 +22,10 @@ namespace SquishyBump.Tests.EditMode
         static GroundInfo Air => default;
 
         static InputCommand Command(Vector2 move = default, bool jump = false, bool dash = false, float yaw = 0f) =>
-            new InputCommand(0, move, jump, dash, yaw);
+            new InputCommand(0, move, jump, dash, dash, yaw);
+
+        static InputCommand HoldCommand(Vector2 move = default, bool dashHeld = false, bool dashReleased = false, bool jump = false, float yaw = 0f) =>
+            new InputCommand(0, move, jump, dashHeld, dashReleased, yaw);
 
         static void Tick(ref MotorState state, InputCommand command, GroundInfo ground, string fighter = "Normal") =>
             PlayerMotor.Tick(ref state, command, ground, Balance, Class(fighter), Dt);
@@ -144,7 +147,7 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void Dash_DuringCooldown_IsRejectedUntilThreeSeconds()
+        public void Dash_DuringCooldown_IsRejectedUntilTwoPointFiveSeconds()
         {
             var state = new MotorState();
             var cooldownTicks = Mathf.RoundToInt(Balance.DashCooldownSeconds / Dt);
@@ -161,6 +164,58 @@ namespace SquishyBump.Tests.EditMode
             Tick(ref state, Command(), Floor);
             Tick(ref state, Command(dash: true), Floor);
             Assert.That(state.Velocity.z, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void SquishCharge_FullHoldCapsSpeedAndLaunchesWithFourSecondCooldown()
+        {
+            var state = new MotorState();
+            var normal = Class("Normal");
+            // Hold 0.80 s (48 ticks) while moving forward.
+            Tick(ref state, HoldCommand(Vector2.up, dashHeld: true), Floor);
+            for (var i = 1; i < 48; i++)
+                Tick(ref state, HoldCommand(Vector2.up, dashHeld: true), Floor);
+
+            Assert.That(state.IsCharging, Is.True);
+            Assert.That(state.DashChargeRatio, Is.EqualTo(1f).Within(0.03f));
+            Assert.That(state.Velocity.z, Is.EqualTo(normal.MaxSpeed * Balance.SquishChargeSpeedMultiplier).Within(0.05f));
+
+            // Release -> launches with 120 N·s (Δv = 12 m/s), bonus 1.50, cooldown 4.0 s (240 ticks).
+            state.Velocity = Vector3.zero;
+            Tick(ref state, HoldCommand(Vector2.up, dashHeld: false, dashReleased: true), Floor);
+            Assert.That(state.IsCharging, Is.False);
+            Assert.That(state.DashStateTicks, Is.EqualTo(Mathf.RoundToInt(Balance.DashStateSeconds / Dt) - 1));
+            Assert.That(Balance.DashImpactBonus(state.DashChargeRatio), Is.EqualTo(1.50f).Within(0.01f));
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(Mathf.RoundToInt(4.0f / Dt) - 1));
+            Assert.That(state.Velocity.z, Is.EqualTo(12f).Within(0.25f));
+        }
+
+        [Test]
+        public void SquishCharge_InterruptedSetsOneSecondRecoveryCooldownWithoutLaunch()
+        {
+            var state = new MotorState();
+            for (var i = 0; i < 20; i++)
+                Tick(ref state, HoldCommand(dashHeld: true), Floor);
+            Assert.That(state.IsCharging, Is.True);
+
+            var cancelled = PlayerMotor.CancelCharge(ref state, Balance, Dt);
+            Assert.That(cancelled, Is.True);
+            Assert.That(state.IsCharging, Is.False);
+            Assert.That(state.DashStateTicks, Is.Zero);
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(Mathf.RoundToInt(Balance.ChargeInterruptCooldownSeconds / Dt)));
+            Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
+        }
+
+        [Test]
+        public void SquishCharge_BlockedInsideBurningPatch()
+        {
+            var state = new MotorState();
+            for (var i = 0; i < 15; i++)
+            {
+                state.InBurningPatch = true;
+                Tick(ref state, HoldCommand(dashHeld: true), Floor);
+            }
+            Assert.That(state.IsCharging, Is.False);
         }
 
         [Test]
@@ -228,7 +283,7 @@ namespace SquishyBump.Tests.EditMode
             var state = new MotorState { StunTicks = bufferTicks + 2 };
 
             Tick(ref state, Command(dash: true), Floor);
-            for (var i = 0; i < bufferTicks + 3; i++) Tick(ref state, Command(dash: true), Floor);
+            for (var i = 0; i < bufferTicks + 3; i++) Tick(ref state, Command(), Floor);
 
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(state.DashCooldownTicks, Is.Zero);

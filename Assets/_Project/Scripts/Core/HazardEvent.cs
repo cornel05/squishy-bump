@@ -12,6 +12,8 @@ namespace SquishyBump.Core
         CannonAim,
         IceTileFading,
         IceTileSolid,
+        OverdriveStart,
+        GoldenCentreRing,
     }
 
     /// <summary>Sự kiện hazard truyền tin cậy (GDD 10.4). HostTick là tick có hiệu lực.</summary>

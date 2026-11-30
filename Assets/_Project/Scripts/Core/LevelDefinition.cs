@@ -29,6 +29,9 @@ namespace SquishyBump.Core
         [SerializeField] private LevelEndTrigger endTrigger;
         [Tooltip("Seconds from GO to the configured end trigger.")]
         [SerializeField] private float endTriggerSeconds;
+        [SerializeField] private bool supportsOverdrive;
+        [SerializeField] private bool supportsGoldenCentreRing;
+        [SerializeField] private float goldenCentreRingRadius = 2.5f;
 
         public int LevelNumber => levelNumber;
         public string ArenaName => arenaName;
@@ -38,5 +41,8 @@ namespace SquishyBump.Core
         public IReadOnlyList<HazardId> Hazards => hazards;
         public LevelEndTrigger EndTrigger => endTrigger;
         public float EndTriggerSeconds => endTriggerSeconds;
+        public bool SupportsOverdrive => supportsOverdrive;
+        public bool SupportsGoldenCentreRing => supportsGoldenCentreRing;
+        public float GoldenCentreRingRadius => goldenCentreRingRadius;
     }
 }

@@ -25,8 +25,8 @@ namespace SquishyBump.Tests.PlayMode
             var motor = new StubMotor();
             var states = new List<SessionState>();
             app.Session.StateChanged += states.Add;
-            var command = new InputCommand(1, Vector2.up, true, true, 90f);
-            var invalid = new InputCommand(2, new Vector2(float.NaN, 0f), false, false, 0f);
+            var command = new InputCommand(1, Vector2.up, true, true, true, 90f);
+            var invalid = new InputCommand(2, new Vector2(float.NaN, 0f), false, false, false, 0f);
 
             Assert.That(app.TrySimulate(motor, command), Is.False);
             Assert.That(app.Session.Host(SessionMode.SinglePlayer), Is.True);
@@ -37,7 +37,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(app.TrySimulate(motor, invalid), Is.False);
             Assert.That(app.TrySimulate(motor, command), Is.True);
             Assert.That(motor.LastCommand.Sequence, Is.EqualTo(1u));
-            Assert.That(motor.LastCommand.Jump && motor.LastCommand.Dash, Is.True);
+            Assert.That(motor.LastCommand.Jump && motor.LastCommand.DashHeld && motor.LastCommand.DashReleased, Is.True);
             Assert.That(motor.Position.x, Is.EqualTo(Time.fixedDeltaTime).Within(0.0001f));
 
             app.Session.Leave();

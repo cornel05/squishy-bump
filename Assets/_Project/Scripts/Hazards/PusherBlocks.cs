@@ -5,11 +5,11 @@ using UnityEngine;
 namespace SquishyBump.Hazards
 {
     /// <summary>
-    /// H03 pusher blocks (GDD 7.2, 6.5): two 1.5 × 1.0 × 0.8 m kinematic blocks on east–west lanes at z = ±1.2 m,
+    /// H03 pusher blocks (GDD 7.2, 6.5, v1.5): two 1.5 × 1.0 × 0.8 m kinematic blocks on east–west lanes at z = ±1.2 m,
     /// docks at x = ±9.5 m. Block A starts west, B east. A block waits ≥ 2 s at its dock and departs (first at 5 s)
     /// only if the host predicts no H07 box meets it during the pass; its dock light turns amber 1 s before, and a
-    /// <see cref="HazardEventKind.PusherDeparture"/> event carries the departure tick. 3 m/s with a 0.3 s ease at
-    /// each end. A touched fruit gets 50 N·s · K(h) along the lane and +1 Wobble, once per 0.5 s.
+    /// <see cref="HazardEventKind.PusherDeparture"/> event carries the departure tick. 3 m/s (3.6 m/s Overdrive) with a 0.3 s ease at
+    /// each end. A touched fruit gets 60 N·s along the lane and cancels Squish-Charge, once per 0.5 s.
     /// </summary>
     public sealed class PusherBlocks : MonoBehaviour, IHazard, IBotHazardHints
     {
@@ -116,12 +116,15 @@ namespace SquishyBump.Hazards
             }
         }
 
+        private float OverdriveStartSeconds => balance != null ? balance.OverdriveStartSeconds : 105f;
+
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
             for (var i = 0; i < blocks.Count; i++)
             {
                 var b = blocks[i];
-                if (b.Moving && playingTicks - b.DepartTick >= Mathf.RoundToInt(PassSeconds(hazards) / dt))
+                var passOverdrive = b.DepartTick >= 0 && b.DepartTick * dt >= OverdriveStartSeconds;
+                if (b.Moving && playingTicks - b.DepartTick >= Mathf.RoundToInt(PassSeconds(hazards, passOverdrive) / dt))
                 {
                     b.Moving = false;
                     b.Side = -b.Side;
@@ -177,7 +180,10 @@ namespace SquishyBump.Hazards
             var dt = Time.fixedDeltaTime;
             var x = b.Side * hazards.PusherDockX;
             if (b.DepartTick >= 0 && t >= b.DepartTick * dt)
-                x = PassX(t - b.DepartTick * dt, b.Side, hazards);
+            {
+                var overdrive = b.DepartTick * dt >= OverdriveStartSeconds;
+                x = PassX(t - b.DepartTick * dt, b.Side, hazards, overdrive);
+            }
             Place(b, x, z);
             var warning = b.DepartTick >= 0 && t < b.DepartTick * dt;
             for (var s = 0; s < 2; s++)
@@ -187,15 +193,17 @@ namespace SquishyBump.Hazards
         private bool PassIsClear(int block, float departSeconds)
         {
             if (ground == null) return true;
+            var od = OverdriveStartSeconds;
+            var overdrive = departSeconds >= od;
             var z = block == 0 ? hazards.PusherLaneZ : -hazards.PusherLaneZ;
             var side = blocks[block].Side;
             var size = hazards.PusherSize;
             var box = hazards.ObstacleBoxSize;
             var reach = new Vector2(size.x, size.z).magnitude * 0.5f + new Vector2(box.x, box.z).magnitude * 0.5f;
-            for (var tau = 0f; tau <= PassSeconds(hazards); tau += PredictionStepSeconds)
+            for (var tau = 0f; tau <= PassSeconds(hazards, overdrive); tau += PredictionStepSeconds)
             {
-                var p = new Vector2(PassX(tau, side, hazards), z);
-                var ring = MovingGround.RingAngle(departSeconds + tau, hazards);
+                var p = new Vector2(PassX(tau, side, hazards, overdrive), z);
+                var ring = MovingGround.RingAngle(departSeconds + tau, hazards, od);
                 for (var k = 0; k < hazards.ObstacleBoxCount; k++)
                 {
                     var a = (ring + k * 360f / hazards.ObstacleBoxCount) * Mathf.Deg2Rad;
@@ -222,29 +230,30 @@ namespace SquishyBump.Hazards
                     if (!fighters.TryGetFighter(overlaps[c], out var id)) continue;
                     if (lastHit.TryGetValue((i, id), out var at) && tick - at < lockout) continue;
                     lastHit[(i, id)] = tick;
-                    fighters.AddImpulse(id, BlockImpulse(-b.Side, fighters.GetWobble(id), balance, hazards));
-                    fighters.AddWobble(id, hazards.ObstacleWobble);
+                    fighters.AddImpulse(id, BlockImpulse(-b.Side, hazards));
+                    fighters.CancelCharge(id);
                 }
             }
         }
 
-        /// <summary>J_b = 50 N·s · K(h) along the lane (GDD 6.5, H03: no radial term).</summary>
-        public static Vector3 BlockImpulse(int travelSign, int wobble, BalanceProfile balance, HazardProfile hazards) =>
-            Vector3.right * (travelSign * hazards.ObstacleImpulse * balance.Knockback(wobble));
+        /// <summary>J_b = 60 N·s along the lane (v1.5, H03: no radial term).</summary>
+        public static Vector3 BlockImpulse(int travelSign, HazardProfile hazards) =>
+            Vector3.right * (travelSign * hazards.ObstacleImpulse);
 
         /// <summary>Duration of one dock-to-dock pass: two eases plus cruising the rest.</summary>
-        public static float PassSeconds(HazardProfile h)
+        public static float PassSeconds(HazardProfile h, bool overdrive = false)
         {
-            var easeDistance = h.PusherSpeed * h.PusherEaseSeconds * 0.5f;
-            return 2f * h.PusherEaseSeconds + (2f * h.PusherDockX - 2f * easeDistance) / h.PusherSpeed;
+            var speed = overdrive ? h.OverdrivePusherSpeed : h.PusherSpeed;
+            var easeDistance = speed * h.PusherEaseSeconds * 0.5f;
+            return 2f * h.PusherEaseSeconds + (2f * h.PusherDockX - 2f * easeDistance) / speed;
         }
 
         /// <summary>x of a block <paramref name="tau"/> seconds into a pass that left the dock on <paramref name="fromSide"/>.</summary>
-        public static float PassX(float tau, int fromSide, HazardProfile h)
+        public static float PassX(float tau, int fromSide, HazardProfile h, bool overdrive = false)
         {
-            var total = PassSeconds(h);
+            var total = PassSeconds(h, overdrive);
             var ease = h.PusherEaseSeconds;
-            var v = h.PusherSpeed;
+            var v = overdrive ? h.OverdrivePusherSpeed : h.PusherSpeed;
             var length = 2f * h.PusherDockX;
             tau = Mathf.Clamp(tau, 0f, total);
             float s;

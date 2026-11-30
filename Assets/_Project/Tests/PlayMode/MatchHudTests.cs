@@ -29,13 +29,16 @@ namespace SquishyBump.Tests.PlayMode
             .Select(g => AssetDatabase.LoadAssetAtPath<BalanceProfile>(AssetDatabase.GUIDToAssetPath(g))).First();
 
         [UnityTest]
-        public IEnumerator Hud_ClockDashAndWobbleFollowConfirmedValues()
+        public IEnumerator Hud_ClockAndDynamicDashFollowConfirmedValues()
         {
             root = new GameObject("HUD test");
             var hud = root.AddComponent<MatchHud>();
             hud.Init(Balance(), 2);
-            hud.SetClock(139);
+            hud.SetClock(104);
             Assert.That(hud.ClockColor, Is.EqualTo(UiFactory.Teal));
+            hud.SetClock(105);
+            Assert.That(hud.ClockColor.r, Is.GreaterThan(0.5f));
+            Assert.That(hud.ClockColor.g, Is.GreaterThan(0.3f));
             hud.SetClock(140);
             Assert.That(hud.ClockColor, Is.EqualTo(Color.red));
             Assert.That(hud.ClockText, Is.EqualTo("00:10"));
@@ -46,20 +49,12 @@ namespace SquishyBump.Tests.PlayMode
             hud.SetFruit(definition);
             Assert.That(hud.FruitText, Is.EqualTo(definition.DisplayName));
             Assert.That(hud.ClassText, Does.Contain(definition.Class.name).And.Contain($"{definition.Class.Mass:0.#} kg"));
-            hud.SetDash(1.5f);
+            hud.SetDash(2.0f, 4.0f);
             Assert.That(hud.DashFill, Is.EqualTo(0.5f).Within(0.001f));
             hud.SetDash(0);
             Assert.That(hud.DashText, Does.Contain("READY"));
-            var target = new GameObject("Fruit");
-            target.transform.SetParent(root.transform);
-            hud.Register(1, target.transform, 1);
-            hud.SetWobble(1, 5, true);
-            // UI assembly types are read through Graphic to avoid depending on the layout implementation.
-            var tag = root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Single(t => t.name == "Wobble 1");
-            Assert.That(tag.text, Is.EqualTo("×5"));
-            Assert.That(tag.color, Is.EqualTo(Color.red));
             yield return null;
-            foreach (var label in root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Where(t => !t.name.StartsWith("Wobble")))
+            foreach (var label in root.GetComponentsInChildren<UnityEngine.UI.Text>(true))
                 Assert.That(label.rectTransform.anchorMin.y, Is.EqualTo(0).Or.EqualTo(1), "HUD nằm sát cạnh, giữ trống giữa màn hình");
         }
 

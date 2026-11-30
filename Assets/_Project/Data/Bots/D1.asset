@@ -25,3 +25,7 @@ MonoBehaviour:
   iceHandling: 0
   iceEdgeMarginMultiplier: 1
   classTactics: 0
+  canSquishCharge: 0
+  squishChargeMinSeconds: 0.4
+  squishChargeMaxSeconds: 0.8
+  contestCenterInEndgame: 0

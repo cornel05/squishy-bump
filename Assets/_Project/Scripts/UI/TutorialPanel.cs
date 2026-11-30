@@ -34,7 +34,7 @@ namespace SquishyBump.UI
             {
                 case TutorialStep.Move: prompt.text = "1/5 - MOVE\nWASD: roll to the glowing marker."; break;
                 case TutorialStep.Jump: prompt.text = "2/5 - JUMP\nSpace: jump and land."; break;
-                case TutorialStep.Dash: prompt.text = "3/5 - DASH\nShift: dash toward the marker. Wait for cooldown before dashing again."; break;
+                case TutorialStep.Dash: prompt.text = "3/5 - DASH & SQUISH-CHARGE\nTap Shift: Quick Dash. Hold Shift (0.15-0.8s) & release: Charged Dash."; break;
                 case TutorialStep.ClassCard: prompt.text = $"4/5 - {fruit}\n{badge} - {description}"; break;
                 case TutorialStep.Push: prompt.text = "5/5 - PUSH THE TOY\nPush the orange toy off the mat. If you fall, try again."; break;
             }

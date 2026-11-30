@@ -17,13 +17,14 @@ namespace SquishyBump.Core
     /// <summary>Một dòng của kết quả trận hoặc bảng điểm phiên.</summary>
     public readonly struct MatchStanding
     {
-        public MatchStanding(ulong fighterId, int rank, int points, int lives = 0, int survivalTicks = 0)
+        public MatchStanding(ulong fighterId, int rank, int points, int lives = 0, int survivalTicks = 0, float biggestBump = 0f)
         {
             FighterId = fighterId;
             Rank = rank;
             Points = points;
             Lives = lives;
             SurvivalTicks = survivalTicks;
+            BiggestBump = biggestBump;
         }
 
         public ulong FighterId { get; }
@@ -31,6 +32,7 @@ namespace SquishyBump.Core
         public int Points { get; }
         public int Lives { get; }
         public int SurvivalTicks { get; }
+        public float BiggestBump { get; }
     }
 
     /// <summary>

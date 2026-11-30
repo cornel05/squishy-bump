@@ -24,7 +24,8 @@ namespace SquishyBump.Tests.EditMode
             var bot = new BotBrain(D1, 1001, 19);
             Assert.That(Tick(bot, Vector3.zero, host: false).Move, Is.EqualTo(Vector2.zero));
             Assert.That(bot.State, Is.EqualTo(BotState.Countdown));
-            Assert.That(Tick(bot, Vector3.zero, playing: false).Dash, Is.False);
+            Assert.That(Tick(bot, Vector3.zero, playing: false).DashHeld, Is.False);
+            Assert.That(Tick(bot, Vector3.zero, playing: false).DashReleased, Is.False);
             Tick(bot, Vector3.zero, alive: false);
             Assert.That(bot.State, Is.EqualTo(BotState.Eliminated));
             Tick(bot, Vector3.zero);
@@ -49,7 +50,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var position = direction * (i * 0.01f);
                 var ca = Tick(a, position); var cb = Tick(b, position);
-                Assert.That((ca.Move, ca.Dash, ca.YawDegrees), Is.EqualTo((cb.Move, cb.Dash, cb.YawDegrees)));
+                Assert.That((ca.Move, ca.DashHeld, ca.DashReleased, ca.YawDegrees), Is.EqualTo((cb.Move, cb.DashHeld, cb.DashReleased, cb.YawDegrees)));
                 Assert.That(a.Target, Is.EqualTo(first));
             }
             Assert.That(a.TargetSelections, Is.EqualTo(1), "Chưa đủ 4 s từ lần chọn đầu");
@@ -57,7 +58,7 @@ namespace SquishyBump.Tests.EditMode
             {
                 var position = direction * (i * 0.01f);
                 var ca = Tick(a, position); var cb = Tick(b, position);
-                Assert.That((ca.Move, ca.Dash, ca.YawDegrees), Is.EqualTo((cb.Move, cb.Dash, cb.YawDegrees)));
+                Assert.That((ca.Move, ca.DashHeld, ca.DashReleased, ca.YawDegrees), Is.EqualTo((cb.Move, cb.DashHeld, cb.DashReleased, cb.YawDegrees)));
             }
             Assert.That(a.TargetSelections, Is.EqualTo(2), "Chọn lại sau chu kỳ 4 s ở nhịp quyết định D1");
         }
@@ -99,8 +100,8 @@ namespace SquishyBump.Tests.EditMode
             var bot = new BotBrain(D1, 1001, 19);
             var nearby = new[] { new BotFighter(2, Vector3.forward * 2, Vector3.zero, true) };
             InputCommand input = default;
-            for (var i = 0; i < 50 && !input.Dash; i++) input = Tick(bot, Vector3.zero, targets: nearby);
-            Assert.That(input.Dash, Is.True);
+            for (var i = 0; i < 50 && !input.DashHeld; i++) input = Tick(bot, Vector3.zero, targets: nearby);
+            Assert.That(input.DashHeld && input.DashReleased, Is.True);
             Assert.That(bot.State, Is.EqualTo(BotState.Charge));
             Tick(bot, Vector3.zero, dashing: true, targets: nearby);
             Tick(bot, Vector3.zero, targets: nearby);
