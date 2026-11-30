@@ -9,17 +9,17 @@ namespace SquishyBump.AI
 
     public readonly struct BotFighter
     {
-        public BotFighter(ushort id, Vector3 position, Vector3 velocity, bool alive, float mass = 1f, int wobble = 0,
-            float facingYaw = 0, bool isDashing = false)
-        { Id = id; Position = position; Velocity = velocity; Alive = alive; Mass = mass; Wobble = wobble; FacingYaw = facingYaw; IsDashing = isDashing; }
+        public BotFighter(ushort id, Vector3 position, Vector3 velocity, bool alive, float mass = 1f,
+            float facingYaw = 0, bool isDashing = false, bool isCharging = false)
+        { Id = id; Position = position; Velocity = velocity; Alive = alive; Mass = mass; FacingYaw = facingYaw; IsDashing = isDashing; IsCharging = isCharging; }
         public ushort Id { get; }
         public Vector3 Position { get; }
         public Vector3 Velocity { get; }
         public bool Alive { get; }
         public float Mass { get; }
-        public int Wobble { get; }
         public float FacingYaw { get; }
         public bool IsDashing { get; }
+        public bool IsCharging { get; }
     }
 
     /// <summary>FSM chạy trên host; D1 chọn ngẫu nhiên, bậc khác theo profile và utility.
@@ -54,7 +54,9 @@ namespace SquishyBump.AI
         private ushort? progressTarget;
         private Vector2 move;
         private float yaw;
-        private bool dash, jump;
+        private bool dashHeld, dashReleased, jump;
+        private bool chargeHolding;
+        private float chargeTargetSeconds;
         private IBotNavigationSnapshot previousNavigation, observedNavigation;
         private uint sequence;
         private bool chargeObserved;
@@ -96,20 +98,23 @@ namespace SquishyBump.AI
         public InputCommand Step(bool host, bool playing, bool alive, bool isDashing, bool dashReady,
             Vector3 position, float facingYaw, Vector3 center, float radius, IReadOnlyList<BotFighter> fighters, float dt,
             IBotNavigationSnapshot navigation = null, float secondsRemaining = float.PositiveInfinity,
-            float endgameWindowSeconds = 0, float playingSeconds = float.NaN)
+            float endgameWindowSeconds = 0, float playingSeconds = float.NaN, bool isCharging = false)
         {
             if (!host) return default;
             jump = false;
+            dashHeld = false;
+            dashReleased = false;
             actPosition = position;
             playingClock = playingSeconds;
             time += dt;
-            if (!alive) { Navigation = null; PlannedPath = default; Change(BotState.Eliminated); return Command(Vector2.zero, false); }
-            if (!playing) { Navigation = null; PlannedPath = default; Change(BotState.Countdown); return Command(Vector2.zero, false); }
+            if (!alive) { chargeHolding = false; Navigation = null; PlannedPath = default; Change(BotState.Eliminated); return Command(Vector2.zero, false, false); }
+            if (!playing) { chargeHolding = false; Navigation = null; PlannedPath = default; Change(BotState.Countdown); return Command(Vector2.zero, false, false); }
             if (State == BotState.Countdown || State == BotState.Eliminated)
             {
                 senses.Clear(); sensed = null;
                 goal = center; stuckAt = time; goalDistance = FlatDistance(position, goal);
                 nextDecision = time; nextTarget = time;
+                chargeHolding = false;
                 Change(BotState.Roam);
             }
             var copy = new BotFighter[fighters.Count];
@@ -125,12 +130,36 @@ namespace SquishyBump.AI
                 SecondsRemaining = secondsRemaining, EndgameWindow = endgameWindowSeconds });
             while (senses.Count > 0 && senses.Peek().Time <= time - profile.ReactionDelaySeconds + dt * 0.01f)
                 sensed = senses.Dequeue();
-            dash = false; jump = false;
             if (State == BotState.Charge)
             {
-                chargeObserved |= isDashing;
-                if (!isDashing && (chargeObserved || time > chargeAt + dt))
-                { recoverUntil = time + RecoverSeconds; move = Vector2.zero; Change(BotState.Recover); }
+                if (chargeHolding)
+                {
+                    if (!isCharging && !isDashing && !dashReady && time > chargeAt + 0.2f)
+                    {
+                        chargeHolding = false;
+                        recoverUntil = time + RecoverSeconds;
+                        move = Vector2.zero;
+                        Change(BotState.Recover);
+                    }
+                    else if (time - chargeAt >= chargeTargetSeconds)
+                    {
+                        chargeHolding = false;
+                        dashHeld = false;
+                        dashReleased = true;
+                        chargeObserved = false;
+                    }
+                    else
+                    {
+                        dashHeld = true;
+                        dashReleased = false;
+                    }
+                }
+                else
+                {
+                    chargeObserved |= isDashing;
+                    if (!isDashing && (chargeObserved || time > chargeAt + dt))
+                    { recoverUntil = time + RecoverSeconds; move = Vector2.zero; Change(BotState.Recover); }
+                }
             }
             if (sensed != null && time >= nextDecision)
             {
@@ -144,7 +173,7 @@ namespace SquishyBump.AI
             }
             if (Navigation != null && (State == BotState.Roam || State == BotState.Chase || State == BotState.Evade))
                 FollowPath();
-            return Command(move, dash);
+            return Command(move, dashHeld, dashReleased);
         }
 
         private void Decide(bool dashReady)
@@ -213,7 +242,17 @@ namespace SquishyBump.AI
                 goal = actPosition + InwardAt(actPosition) * (ownClass.MaxSpeed * balance.JumpSpeed * 2 / balance.Gravity);
                 Change(BotState.Evade); Steer(goal); return;
             }
-            if (danger >= 0.5f) { goal = urgentEscape ? predictedEscape : SafeGoal(false); Change(BotState.Evade); }
+            if (danger >= 0.5f)
+            {
+                if (State == BotState.Charge && chargeHolding)
+                {
+                    chargeHolding = false;
+                    dashHeld = false;
+                    dashReleased = true;
+                }
+                goal = urgentEscape ? predictedEscape : SafeGoal(false);
+                Change(BotState.Evade);
+            }
             else if (State == BotState.Evade && danger < 0.2f) Change(BotState.Roam);
             if (State == BotState.Evade) { Steer(goal); return; }
             if (State == BotState.Recover)
@@ -250,7 +289,7 @@ namespace SquishyBump.AI
                     if (!path.Found) continue;
                     candidates.Add(new UtilityTargeting.Candidate(f.Id, UtilityTargeting.Score(
                         FlatDistance(actPosition, f.Position), sensed.Navigation.Cell(cell).EdgeDistance,
-                        f.Wobble, f.Mass, ownMass, path.MeanDanger)));
+                        profile.Tier >= 3 && f.IsCharging, f.Mass, ownMass, path.MeanDanger)));
                 }
                 var selected = UtilityTargeting.Select(candidates, target, random);
                 if (selected != target) TargetSelections++;
@@ -265,19 +304,23 @@ namespace SquishyBump.AI
                 avoidStuckGoal = false;
                 nextTarget = time + RetargetSeconds;
             }
+            var contestingCenter = (profile.ContestCenterInEndgame || profile.ClassTactics == BotClassTactics.Predictive)
+                && sensed.EndgameWindow > 0 && sensed.SecondsRemaining <= sensed.EndgameWindow;
+            if (contestingCenter && FlatDistance(actPosition, sensed.Center) > 2.2f)
+            {
+                target = null; goal = CenterContestGoal(); Change(BotState.Roam); Steer(goal); return;
+            }
             BotFighter? victim = null;
             foreach (var f in sensed.Fighters) if (f.Id == target && f.Alive) victim = f;
             if (victim == null)
             {
                 target = null;
-                if (!avoidStuckGoal) goal = RoamGoal();
+                if (!avoidStuckGoal) goal = contestingCenter ? CenterContestGoal() : RoamGoal();
                 Change(BotState.Roam); Steer(goal); return;
             }
-            // Cửa sổ cuối trận trùng cảnh báo HUD do App cấp; không biết trước kết quả/ranking.
-            if (profile.ClassTactics == BotClassTactics.Predictive && sensed.EndgameWindow > 0 &&
-                sensed.SecondsRemaining <= sensed.EndgameWindow)
+            if (contestingCenter && FlatDistance(victim.Value.Position, sensed.Center) > 2.5f)
             {
-                target = null; goal = SafeGoal(false); Change(BotState.Roam); Steer(goal); return;
+                target = null; goal = CenterContestGoal(); Change(BotState.Roam); Steer(goal); return;
             }
             if (State != BotState.Chase || progressTarget != target)
             {
@@ -328,13 +371,29 @@ namespace SquishyBump.AI
             var direction = chaseAim - own;
             var aim = Facing(direction);
             var behind = Navigation == null || Vector3.Dot(own - targetPoint, inward) >= 0;
+            var ownEdge = Navigation != null ? EdgeClearance(actPosition) : sensed.Radius - FlatDistance(actPosition, sensed.Center);
+            var targetEdge = Navigation != null && Navigation.Walkable(Navigation.CellAt(targetPoint))
+                ? sensed.Navigation.Cell(Navigation.CellAt(targetPoint)).EdgeDistance
+                : sensed.Radius - FlatDistance(targetPoint, sensed.Center);
+            var nearEdge = ownEdge < profile.EdgeMarginMeters * 1.5f || targetEdge < 2.5f;
+            var useSquishCharge = profile.CanSquishCharge && !nearEdge && !victim.Value.IsCharging && danger < 0.5f;
+            var checkRatio = useSquishCharge ? 1f : 0f;
+
             if (dashReady && !heavierHeadOn && behind && FlatDistance(targetPoint, own) <= ChargeDistance &&
-                Mathf.Abs(Mathf.DeltaAngle(sensed.Yaw, aim)) <= profile.ChargeAlignmentDegrees && SafeDash(aim))
+                Mathf.Abs(Mathf.DeltaAngle(sensed.Yaw, aim)) <= profile.ChargeAlignmentDegrees && SafeDash(aim, checkRatio))
             {
                 // Box–Muller: σ đúng A.5, RNG riêng theo seed trận và ID bot.
                 var noise = Mathf.Sqrt(-2 * Mathf.Log(Mathf.Max(float.Epsilon, (float)random.NextDouble()))) *
                     Mathf.Cos(2 * Mathf.PI * (float)random.NextDouble()) * profile.AimNoiseDegrees;
-                BeginDash(aim + noise);
+                if (useSquishCharge)
+                {
+                    var hold = Mathf.Lerp(profile.SquishChargeMinSeconds, profile.SquishChargeMaxSeconds, (float)random.NextDouble());
+                    BeginSquishCharge(aim + noise, hold);
+                }
+                else
+                {
+                    BeginDash(aim + noise);
+                }
             }
             else Steer(goal);
         }
@@ -359,17 +418,36 @@ namespace SquishyBump.AI
             yaw = angle;
             var forward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
             move = new Vector2(forward.x, forward.z) * profile.SpeedFactor;
-            dash = true; chargeObserved = false; chargeAt = time; Change(BotState.Charge);
+            chargeHolding = false;
+            dashHeld = true;
+            dashReleased = true;
+            chargeObserved = false;
+            chargeAt = time;
+            Change(BotState.Charge);
+        }
+
+        private void BeginSquishCharge(float angle, float holdSeconds)
+        {
+            yaw = angle;
+            var forward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+            move = new Vector2(forward.x, forward.z) * profile.SpeedFactor;
+            chargeHolding = true;
+            chargeTargetSeconds = holdSeconds;
+            dashHeld = true;
+            dashReleased = false;
+            chargeObserved = false;
+            chargeAt = time;
+            Change(BotState.Charge);
         }
 
         // D5 predicts its own impulse and braking on the floor it has already sensed.
         // It may punish an opponent near the edge, but must not dash off after a miss.
-        private bool SafeDash(float aim)
+        private bool SafeDash(float aim, float chargeRatio = 0f)
         {
             if (profile.ClassTactics != BotClassTactics.Predictive || Navigation == null || ownClass == null || balance == null)
                 return true;
             var direction = Quaternion.Euler(0, aim, 0) * Vector3.forward;
-            var velocity = actVelocity + direction * balance.DashDeltaV(ownClass);
+            var velocity = actVelocity + direction * balance.DashDeltaV(ownClass, chargeRatio);
             var point = actPosition;
             const float step = 1f / 60;
             var minimumAcceleration = balance.MaxAcceleration(ownClass, Mathf.Min(balance.IceFriction, balance.FloorFriction));
@@ -571,6 +649,29 @@ namespace SquishyBump.AI
         }
         private float StandingDanger(int cell) => Mathf.Max(Navigation[cell], KnownHazardDanger(Navigation.Position(cell),
             WaypointArrivalMeters + (ownClass != null ? ownClass.Radius : 0)));
+        private Vector3 CenterContestGoal()
+        {
+            if (Navigation == null) return sensed.Center;
+            var start = Navigation.CellAt(actPosition);
+            if (!Navigation.Walkable(start)) start = NearestWalkable(actPosition);
+            roamCandidates.Clear();
+            for (var cell = 0; cell < Navigation.Count; cell++)
+            {
+                if (!Navigation.Walkable(cell)) continue;
+                roamDanger[cell] = StandingDanger(cell);
+                if (roamDanger[cell] < 0.5f) roamCandidates.Add(cell);
+            }
+            roamCandidates.Sort((a, b) =>
+            {
+                var da = Navigation.Position(a) - sensed.Center; da.y = 0;
+                var db = Navigation.Position(b) - sensed.Center; db.y = 0;
+                var central = da.sqrMagnitude.CompareTo(db.sqrMagnitude);
+                return central != 0 ? central : a.CompareTo(b);
+            });
+            foreach (var cell in roamCandidates)
+                if (pathfinder.Find(Navigation, start, cell).Found) return Navigation.Position(cell);
+            return SafeGoal(false);
+        }
         private Vector3 RoamGoal()
         {
             if (Navigation == null) return sensed.Center;
@@ -648,11 +749,11 @@ namespace SquishyBump.AI
             if (inward.sqrMagnitude < 0.0001f) { inward = actPosition - point; inward.y = 0; }
             return inward.normalized;
         }
-        private InputCommand Command(Vector2 direction, bool charge)
+        private InputCommand Command(Vector2 direction, bool held, bool released)
         {
             // PlayerMotor xoay Move theo Yaw; chuyển vector thế giới về hệ trục input trước khi gửi.
             var local = Quaternion.Euler(0, -yaw, 0) * new Vector3(direction.x, 0, direction.y);
-            return new InputCommand(++sequence, new Vector2(local.x, local.z), jump, charge, yaw);
+            return new InputCommand(++sequence, new Vector2(local.x, local.z), jump, held, released, yaw);
         }
         private static float Facing(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
         private static float FlatDistance(Vector3 a, Vector3 b) { a.y = b.y = 0; return Vector3.Distance(a, b); }

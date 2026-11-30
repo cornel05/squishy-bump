@@ -16,7 +16,7 @@ namespace SquishyBump.Tests.EditMode
         static readonly BalanceProfile Balance =
             AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Data}/Balance/BalanceProfile.asset");
 
-        static FighterBody Body(string fighter, float x, float velocityX, int wobble = 0, bool dashing = false)
+        static FighterBody Body(string fighter, float x, float velocityX, float chargeRatio = 0f, bool dashing = false)
         {
             var c = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/{fighter}.asset");
             return new FighterBody
@@ -25,7 +25,7 @@ namespace SquishyBump.Tests.EditMode
                 Velocity = new Vector3(velocityX, 0f, 0f),
                 Mass = c.Mass,
                 Radius = c.Radius,
-                Wobble = wobble,
+                ChargeRatio = chargeRatio,
                 Dashing = dashing,
             };
         }
@@ -49,35 +49,25 @@ namespace SquishyBump.Tests.EditMode
             AssertWithinPercent(b.Velocity.x, 3.4f);
         }
 
-        // GDD 6.3 worked example: a dashing Normal fruit closes at 10 m/s on a stationary target.
-        [TestCase("Heavy", 0, 120.0f, 8.0f, 9.6f)]
-        [TestCase("Normal", 0, 100.0f, 10.0f, 8.0f)]
-        [TestCase("Light", 0, 82.4f, 11.8f, 6.6f)]
-        [TestCase("Heavy", 5, 192.0f, 12.8f, 9.6f)]
-        [TestCase("Normal", 5, 160.0f, 16.0f, 8.0f)]
-        [TestCase("Light", 5, 131.8f, 18.8f, 6.6f)]
-        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target, int wobble,
-            float receivedImpulse, float targetDeltaV, float attackerRecoil)
+        // T02 worked examples: Quick Dash (v_rel = 10, b = 1.25) and Full Squish-Charge (v_rel = 14, b = 1.50).
+        [TestCase("Heavy", 10f, 0f, 120.0f, 8.0f, 9.6f, 0.21f)]
+        [TestCase("Normal", 10f, 0f, 100.0f, 10.0f, 8.0f, 0.24f)]
+        [TestCase("Light", 10f, 0f, 82.4f, 11.8f, 6.6f, 0.27f)]
+        [TestCase("Heavy", 14f, 1f, 201.6f, 13.44f, 13.44f, 0.29f)]
+        [TestCase("Normal", 14f, 1f, 168.0f, 16.8f, 11.2f, 0.34f)]
+        [TestCase("Light", 14f, 1f, 138.4f, 19.76f, 9.22f, 0.38f)]
+        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target, float speed, float chargeRatio,
+            float receivedImpulse, float targetDeltaV, float attackerRecoil, float expectedStun)
         {
-            var attacker = Body("Normal", 0f, 10f, dashing: true);
-            var victim = Body(target, 0.9f, 0f, wobble);
+            var attacker = Body("Normal", 0f, speed, chargeRatio: chargeRatio, dashing: true);
+            var victim = Body(target, 0.9f, 0f);
 
             CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);
 
             AssertWithinPercent(impulse, receivedImpulse);
             AssertWithinPercent(victim.Velocity.x, targetDeltaV);
-            AssertWithinPercent(10f - attacker.Velocity.x, attackerRecoil);
-        }
-
-        [Test]
-        public void Knockback_AtHighWobble_IsCapped()
-        {
-            var attacker = Body("Normal", 0f, 10f);
-            var victim = Body("Normal", 0.9f, 0f, wobble: Balance.WobbleMax);
-
-            CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);
-
-            AssertWithinPercent(impulse, 80f * Balance.KnockbackCap);
+            AssertWithinPercent(speed - attacker.Velocity.x, attackerRecoil);
+            Assert.That(Balance.StunSeconds(impulse, victim.Mass), Is.EqualTo(expectedStun).Within(0.006f));
         }
 
         [Test]

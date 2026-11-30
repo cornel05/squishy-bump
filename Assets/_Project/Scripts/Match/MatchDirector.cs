@@ -55,7 +55,13 @@ namespace SquishyBump.Match
         private readonly int countdownTicks;
         private readonly int confirmationTicks;
         private readonly int limitTicks;
-        private readonly Dictionary<ulong, int> wobble = new();
+        private readonly int overdriveTick;
+        private readonly int goldenRingTick;
+        private readonly float tieToleranceMeters;
+        private readonly UnityEngine.Vector3 arenaCenter;
+        private readonly HashSet<ulong> alive = new();
+        private readonly Dictionary<ulong, UnityEngine.Vector3> positions = new();
+        private readonly Dictionary<ulong, float> biggestBumps = new();
         private readonly List<ulong[]> eliminations = new();
         private readonly HashSet<ulong> pendingFalls = new();
         private readonly Dictionary<ulong, uint> pendingDisconnects = new();
@@ -100,6 +106,10 @@ namespace SquishyBump.Match
             countdownTicks = checked(countdownSeconds * tickRate);
             confirmationTicks = checked((int)Math.Ceiling(confirmationSeconds * tickRate));
             limitTicks = checked(limitSeconds * tickRate);
+            overdriveTick = (int)Math.Round((rankProfile != null ? rankProfile.OverdriveStartSeconds : 105f) * tickRate);
+            goldenRingTick = (int)Math.Round((rankProfile != null ? rankProfile.GoldenCentreRingSeconds : 140f) * tickRate);
+            tieToleranceMeters = rankProfile != null ? rankProfile.GoldenCentreRingTieMeters : 0.05f;
+            arenaCenter = bounds != null ? bounds.transform.position : UnityEngine.Vector3.zero;
             if (rule == MatchRule.Rank)
             {
                 this.rankRules = rankRules ?? RankRules.FromProfile(rankProfile, tickRate);
@@ -119,15 +129,15 @@ namespace SquishyBump.Match
         /// <summary>App đặt vị trí bằng respawn picker; false thì giữ chờ, tuyệt đối không spawn ở điểm nguy hiểm.</summary>
         public Func<ulong, bool> TryPlaceRespawn { private get; set; }
         public bool RespawnsOpen => Rule == MatchRule.Rank && Phase == MatchPhase.Playing && elapsedTicks < respawnCloseTick;
-        public int Lives(ulong id) => rankEntries.TryGetValue(id, out var state) ? state.Lives : wobble.ContainsKey(id) ? 1 : 0;
+        public int Lives(ulong id) => rankEntries.TryGetValue(id, out var state) ? state.Lives : alive.Contains(id) ? 1 : 0;
         public bool IsRespawning(ulong id) => rankEntries.TryGetValue(id, out var state) && state.RespawnAt >= 0 && !state.Eliminated;
         public bool IsInvulnerable(ulong id, int ticksAhead = 0) => rankEntries.TryGetValue(id, out var state) &&
-            wobble.ContainsKey(id) && elapsedTicks + ticksAhead < state.InvulnerableUntil;
-        public int Wobble(ulong id) => wobble.TryGetValue(id, out var value) ? value : 0;
+            alive.Contains(id) && elapsedTicks + ticksAhead < state.InvulnerableUntil;
+        public float BiggestBump(ulong id) => biggestBumps.TryGetValue(id, out var value) ? value : 0f;
         public long SurvivalTicks(ulong id) => rankEntries.TryGetValue(id, out var state) ? state.SurvivalTicks : 0;
         public uint Seed { get; }
         public MatchPhase Phase { get; private set; }
-        public IReadOnlyCollection<ulong> AliveFighters => wobble.Keys;
+        public IReadOnlyCollection<ulong> AliveFighters => alive;
         public IReadOnlyList<SurvivalPlacement> Placements { get; private set; } = Array.Empty<SurvivalPlacement>();
         public int CountdownTicksRemaining => countdownRemaining;
         public int ElapsedTicks => elapsedTicks;
@@ -151,19 +161,26 @@ namespace SquishyBump.Match
         public void RecordTouch(ulong victim, ulong other, uint hostTick)
         {
             if (CanSimulate && Rule == MatchRule.Rank && Phase == MatchPhase.Playing && IsNextTick(hostTick) &&
-                wobble.ContainsKey(victim) && wobble.ContainsKey(other) && !IsInvulnerable(victim, 1) && !IsInvulnerable(other, 1))
+                alive.Contains(victim) && alive.Contains(other) && !IsInvulnerable(victim, 1) && !IsInvulnerable(other, 1))
                 Scores.RecordTouch(victim, other, hostTick);
         }
 
-        public void SetWobble(ulong fighterId, int value)
+        public void RecordBump(ulong attackerId, float impulse)
         {
-            if (CanSimulate && Phase == MatchPhase.Playing && value >= 0 && wobble.ContainsKey(fighterId))
-                wobble[fighterId] = value;
+            if (!CanSimulate || Phase != MatchPhase.Playing || impulse <= 0f) return;
+            if (!biggestBumps.TryGetValue(attackerId, out var prev) || impulse > prev)
+                biggestBumps[attackerId] = impulse;
+        }
+
+        public void SetPosition(ulong fighterId, UnityEngine.Vector3 worldCenter)
+        {
+            if (CanSimulate && Phase == MatchPhase.Playing && alive.Contains(fighterId))
+                positions[fighterId] = worldCenter;
         }
 
         public void ReportRingOut(ulong fighterId, uint hostTick)
         {
-            if (CanSimulate && Phase == MatchPhase.Playing && IsNextTick(hostTick) && wobble.ContainsKey(fighterId))
+            if (CanSimulate && Phase == MatchPhase.Playing && IsNextTick(hostTick) && alive.Contains(fighterId))
                 pendingFalls.Add(fighterId);
         }
 
@@ -172,7 +189,7 @@ namespace SquishyBump.Match
         {
             var active = Rule == MatchRule.Rank
                 ? rankEntries.TryGetValue(fighterId, out var entry) && !entry.Eliminated
-                : wobble.ContainsKey(fighterId);
+                : alive.Contains(fighterId);
             if (!CanSimulate || Phase == MatchPhase.Result || !active ||
                 (Phase != MatchPhase.Intro && !IsNextTick(hostTick)) || hostTick == 0 ||
                 pendingDisconnects.ContainsKey(fighterId)) return false;
@@ -181,9 +198,12 @@ namespace SquishyBump.Match
 
         public void SampleArena(ulong fighterId, uint hostTick, UnityEngine.Vector3 worldCenter)
         {
-            if (bounds != null && CanSimulate && Phase == MatchPhase.Playing && IsNextTick(hostTick)
-                && wobble.ContainsKey(fighterId))
-                bounds.SampleOnHost(fighterId, hostTick, worldCenter);
+            if (CanSimulate && Phase == MatchPhase.Playing && IsNextTick(hostTick) && alive.Contains(fighterId))
+            {
+                positions[fighterId] = worldCenter;
+                if (bounds != null)
+                    bounds.SampleOnHost(fighterId, hostTick, worldCenter);
+            }
         }
 
         // Host gọi sau khi đã báo mọi ring-out của tick này, kể cả tick cuối.
@@ -209,9 +229,16 @@ namespace SquishyBump.Match
             }
 
             elapsedTicks++;
+            if (Level >= 2 && eventSink != null)
+            {
+                if (elapsedTicks == overdriveTick && overdriveTick < limitTicks)
+                    Publish(new HazardEvent(NextEventId(), hostTick, HazardEventKind.OverdriveStart));
+                if (elapsedTicks == goldenRingTick && goldenRingTick < limitTicks)
+                    Publish(new HazardEvent(NextEventId(), hostTick, HazardEventKind.GoldenCentreRing));
+            }
             if (Rule == MatchRule.Rank)
             {
-                foreach (var id in wobble.Keys) rankEntries[id].SurvivalTicks++;
+                foreach (var id in alive) rankEntries[id].SurvivalTicks++;
                 CompleteRankTick(hostTick);
                 return;
             }
@@ -219,11 +246,11 @@ namespace SquishyBump.Match
             if (pendingFalls.Count != 0 || disconnects.Length != 0)
             {
                 var disconnectSet = disconnects.Length == 0 ? null : disconnects.ToHashSet();
-                var group = roster.Where(id => wobble.ContainsKey(id) &&
+                var group = roster.Where(id => alive.Contains(id) &&
                     (pendingFalls.Contains(id) || (disconnectSet != null && disconnectSet.Contains(id)))).ToArray();
                 foreach (var fighter in group)
                 {
-                    wobble.Remove(fighter);
+                    alive.Remove(fighter);
                     if (disconnectSet != null && disconnectSet.Contains(fighter)) disconnectedAt[fighter] = hostTick;
                     else Publish(MatchEvent.RingOut(NextEventId(), hostTick, fighter));
                 }
@@ -231,14 +258,14 @@ namespace SquishyBump.Match
                 {
                     eliminations.Add(group);
                     foreach (var fighter in group)
-                        Publish(MatchEvent.Elimination(NextEventId(), hostTick, fighter, wobble.Count + 1));
+                        Publish(MatchEvent.Elimination(NextEventId(), hostTick, fighter, alive.Count + 1));
                     lastEliminationAt = elapsedTicks;
                     PublishScoreboard();
                 }
                 pendingFalls.Clear();
             }
 
-            if (wobble.Count <= 1)
+            if (alive.Count <= 1)
             {
                 if (elapsedTicks - lastEliminationAt >= confirmationTicks)
                     ConfirmResult();
@@ -284,7 +311,9 @@ namespace SquishyBump.Match
             elapsedTicks = 0;
             countdownRemaining = 0;
             lastEliminationAt = 0;
-            wobble.Clear();
+            alive.Clear();
+            positions.Clear();
+            biggestBumps.Clear();
             eliminations.Clear();
             pendingFalls.Clear();
             pendingDisconnects.Clear();
@@ -293,7 +322,7 @@ namespace SquishyBump.Match
             Placements = Array.Empty<SurvivalPlacement>();
             foreach (var fighter in roster)
             {
-                wobble.Add(fighter, 0);
+                alive.Add(fighter);
                 if (Rule == MatchRule.Rank) rankEntries.Add(fighter, new RankEntry { Lives = rankRules.Lives });
                 if (bounds != null)
                     bounds.ResetFighterOnHost(fighter);
@@ -334,27 +363,68 @@ namespace SquishyBump.Match
             if (disconnects.Length == 0) return;
             foreach (var id in disconnects)
             {
-                wobble.Remove(id);
+                alive.Remove(id);
                 disconnectedAt[id] = tick;
                 if (Rule == MatchRule.Rank && rankEntries.TryGetValue(id, out var state))
                 { state.Lives = 0; state.RespawnAt = -1; state.Eliminated = true; }
             }
             eliminations.Add(disconnects);
             lastEliminationAt = elapsedTicks;
-            var rank = (Rule == MatchRule.Rank ? rankEntries.Values.Count(s => !s.Eliminated) : wobble.Count) + 1;
+            var rank = (Rule == MatchRule.Rank ? rankEntries.Values.Count(s => !s.Eliminated) : alive.Count) + 1;
             foreach (var id in disconnects) Publish(MatchEvent.Elimination(NextEventId(), tick, id, rank));
         }
 
         private MatchStanding[] Standings(IEnumerable<SurvivalPlacement> placements) => placements.Select(p =>
             new MatchStanding(p.FighterId, p.Rank, Scores?.Points(p.FighterId) ?? 0,
-                Rule == MatchRule.Rank ? Lives(p.FighterId) : wobble.ContainsKey(p.FighterId) ? 1 : 0,
-                Rule == MatchRule.Rank ? checked((int)SurvivalTicks(p.FighterId)) : 0)).ToArray();
+                Rule == MatchRule.Rank ? Lives(p.FighterId) : alive.Contains(p.FighterId) ? 1 : 0,
+                Rule == MatchRule.Rank ? checked((int)SurvivalTicks(p.FighterId)) : 0,
+                BiggestBump(p.FighterId))).ToArray();
+
+        private double XzDistance(ulong id)
+        {
+            if (!positions.TryGetValue(id, out var p)) return 0d;
+            var dx = (double)p.x - arenaCenter.x;
+            var dz = (double)p.z - arenaCenter.z;
+            return Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        private IEnumerable<IEnumerable<ulong>> GroupByDistance(IEnumerable<ulong> ids)
+        {
+            var ordered = ids.Select(id => (id, dist: XzDistance(id)))
+                .OrderBy(x => x.dist).ThenBy(x => x.id).ToList();
+            var groups = new List<List<ulong>>();
+            var anchor = 0d;
+            foreach (var item in ordered)
+            {
+                if (groups.Count == 0 || item.dist - anchor > tieToleranceMeters + 1e-5d)
+                {
+                    groups.Add(new List<ulong> { item.id });
+                    anchor = item.dist;
+                }
+                else
+                {
+                    groups[groups.Count - 1].Add(item.id);
+                }
+            }
+            return groups;
+        }
 
         // Quả chờ hồi sinh vẫn còn quyền chơi, không được biến mất khỏi bảng xếp hạng.
-        private IEnumerable<IEnumerable<ulong>> RemainingGroups() => Rule == MatchRule.Rank
-            ? rankEntries.Where(p => !p.Value.Eliminated).OrderByDescending(p => p.Value.Lives).ThenBy(p => Wobble(p.Key))
-                .GroupBy(p => (p.Value.Lives, Wobble(p.Key))).Select(g => g.Select(p => p.Key))
-            : wobble.OrderBy(p => p.Value).GroupBy(p => p.Value).Select(g => g.Select(p => p.Key));
+        private IEnumerable<IEnumerable<ulong>> RemainingGroups()
+        {
+            if (Rule == MatchRule.Rank)
+            {
+                var groups = new List<IEnumerable<ulong>>();
+                foreach (var byLives in rankEntries.Where(p => !p.Value.Eliminated)
+                    .OrderByDescending(p => p.Value.Lives)
+                    .GroupBy(p => p.Value.Lives))
+                {
+                    groups.AddRange(GroupByDistance(byLives.Select(p => p.Key)));
+                }
+                return groups;
+            }
+            return GroupByDistance(alive);
+        }
 
         private void PublishScoreboard()
         {
@@ -376,14 +446,14 @@ namespace SquishyBump.Match
             {
                 var state = rankEntries[id];
                 state.Lives = 0; state.RespawnAt = -1; state.Eliminated = true;
-                wobble.Remove(id);
+                alive.Remove(id);
                 disconnectedAt[id] = hostTick;
             }
             foreach (var id in roster.Where(pendingFalls.Contains))
             {
                 var state = rankEntries[id];
                 state.Lives--;
-                wobble.Remove(id);
+                alive.Remove(id);
                 var credit = Scores.RecordRingOut(id, hostTick);
                 Publish(MatchEvent.RingOut(NextEventId(), hostTick, id, credit));
                 if (state.Lives > 0 && elapsedTicks < respawnCloseTick)
@@ -403,7 +473,7 @@ namespace SquishyBump.Match
                 {
                     state.RespawnAt = -1;
                     state.InvulnerableUntil = elapsedTicks + rankRules.InvulnerabilityTicks;
-                    wobble[id] = 0;
+                    alive.Add(id);
                     Scores.ClearTouch(id);
                     if (bounds != null) bounds.ResetFighterOnHost(id);
                     Publish(MatchEvent.Respawn(NextEventId(), hostTick, id));
@@ -425,6 +495,7 @@ namespace SquishyBump.Match
 
         private uint NextEventId() => eventSink?.NextEventId() ?? 0;
         private void Publish(MatchEvent gameEvent) => eventSink?.Publish(gameEvent);
+        private void Publish(HazardEvent gameEvent) => eventSink?.Publish(gameEvent);
         private static void AppendGroup(List<SurvivalPlacement> results, IEnumerable<ulong> fighters)
         {
             var rank = results.Count + 1;

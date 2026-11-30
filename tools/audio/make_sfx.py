@@ -70,6 +70,11 @@ def main():
     write("sfx_respawn", mix(tone(0.4, 880, decay=0.12, sweep=0.5), tone(0.4, 1320, decay=0.08)))
     jingle = [tone(0.25, f, decay=0.2) for f in (523, 659, 784, 1047)]
     write("sfx_win", concat(*jingle, tone(1.2, 1047, decay=0.5)))
+    # v1.5 cues: rising rubber-stretch charge, charge-interrupt boing, Overdrive chime.
+    write("sfx_charge_stretch", tone(0.65, 180, attack=0.05, decay=0.8, sweep=1.4))
+    write("sfx_charge_interrupt", mix(tone(0.25, 320, decay=0.08, sweep=-0.45), tone(0.25, 480, decay=0.06, sweep=0.35)))
+    chime = [tone(0.14, f, attack=0.01, decay=0.14) for f in (587, 740, 880, 1175)]
+    write("sfx_overdrive", concat(*chime, tone(0.6, 1175, decay=0.35)))
 
 
 if __name__ == "__main__":

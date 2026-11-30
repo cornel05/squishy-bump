@@ -39,7 +39,6 @@ namespace SquishyBump.Tests.EditMode
         public void Rank_RespawnsAtTwoSecondsAndProtectsForOnePointFiveSeconds()
         {
             using var match = Create(); Start(match);
-            match.SetWobble(2, 7);
             match.RecordTouch(2, 1, Countdown + 1);
             match.ReportRingOut(2, Countdown + 1);
             match.ReportRingOut(2, Countdown + 1); // cùng tick chỉ mất một mạng
@@ -52,7 +51,6 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(match.AliveFighters, Has.No.Member(2UL));
             match.CompleteTick(Countdown + 121);
             Assert.That(match.AliveFighters, Has.Member(2UL));
-            Assert.That(match.Wobble(2), Is.Zero);
             Assert.That(match.IsInvulnerable(2), Is.True);
             To(match, Countdown + 122, Countdown + 210);
             Assert.That(match.IsInvulnerable(2), Is.True);
@@ -133,12 +131,14 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)]
-        public void Timeout_RanksLivesBeforeWobble_AndKeepsPoints(int level)
+        public void Timeout_RanksLivesBeforeCenterDistance_AndKeepsPoints(int level)
         {
             using var match = Create(level); Start(match);
             match.RecordTouch(2, 1, Countdown + 1); match.ReportRingOut(2, Countdown + 1);
             To(match, Countdown + 1, Countdown + 121);
-            match.SetWobble(1, 5); match.SetWobble(2, 0); match.SetWobble(3, 2);
+            match.SetPosition(1, new Vector3(4f, 0f, 0f));
+            match.SetPosition(2, new Vector3(0.5f, 0f, 0f));
+            match.SetPosition(3, new Vector3(1.5f, 0f, 0f));
             To(match, Countdown + 122, Countdown + 150 * Hz);
             Assert.That(match.Phase, Is.EqualTo(MatchPhase.Result));
             Assert.That(match.Placements.Select(p => p.FighterId), Is.EqualTo(new[] { 3UL, 1UL, 2UL }));

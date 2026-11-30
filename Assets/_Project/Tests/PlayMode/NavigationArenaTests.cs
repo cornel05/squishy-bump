@@ -21,9 +21,10 @@ namespace SquishyBump.Tests.PlayMode
             public IReadOnlyCollection<ulong> FighterIds { get; } = new ulong[0];
             public Vector3 GetPosition(ulong id) => Vector3.zero;
             public bool TryGetFighter(Collider c, out ulong id) { id = 0; return false; }
-            public int GetWobble(ulong id) => 0;
             public void AddImpulse(ulong id, Vector3 impulse) { }
-            public void AddWobble(ulong id, int amount) { }
+            public void CancelCharge(ulong id) { }
+            public void MarkInBurningPatch(ulong id) { }
+            public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) { }
         }
 
         [UnityTest]

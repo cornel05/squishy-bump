@@ -8,11 +8,13 @@ namespace SquishyBump.Match
     {
         private readonly Func<bool> canSimulate;
         private bool jumpStarted, leftFloor;
+        public bool QuickDashDone { get; private set; }
+        public bool ChargedDashDone { get; private set; }
         public TutorialStep Step { get; private set; } = TutorialStep.Move;
         public bool Finished => Step == TutorialStep.Completed || Step == TutorialStep.Skipped;
         public event Action<TutorialStep> Changed;
         public TutorialFlow(Func<bool> authority) => canSimulate = authority ?? throw new ArgumentNullException(nameof(authority));
-        public void Observe(bool markerReached, bool tookOff, bool grounded, bool dashStarted, bool toyPushedOut)
+        public void Observe(bool markerReached, bool tookOff, bool grounded, bool quickDashStarted, bool chargedDashStarted, bool toyPushedOut)
         {
             if (!canSimulate() || Finished) return;
             switch (Step)
@@ -23,7 +25,11 @@ namespace SquishyBump.Match
                     leftFloor |= jumpStarted && !grounded;
                     if (leftFloor && grounded) Set(TutorialStep.Dash);
                     break;
-                case TutorialStep.Dash: if (dashStarted) Set(TutorialStep.ClassCard); break;
+                case TutorialStep.Dash:
+                    QuickDashDone |= quickDashStarted;
+                    ChargedDashDone |= chargedDashStarted;
+                    if (QuickDashDone && ChargedDashDone) Set(TutorialStep.ClassCard);
+                    break;
                 case TutorialStep.Push: if (toyPushedOut) Set(TutorialStep.Completed); break;
             }
         }

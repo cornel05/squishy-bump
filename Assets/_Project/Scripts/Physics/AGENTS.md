@@ -4,7 +4,7 @@
 **Assembly / namespace:** `SquishyBump.Physics`
 
 ## Responsibility
-Fighter movement and collisions: `PlayerMotor` (move, jump, dash), `CollisionResolver` + wobble + stun, `FighterProfileApplier`.
+Fighter movement and collisions: `PlayerMotor` (move, jump, quick dash, squish-charge), `CollisionResolver` + velocity-scaled stun, `FighterProfileApplier`.
 
 ## Design refs
 - GDD sections: 4.2, 4.4, 6.1–6.4 (`docs/gdd/`)

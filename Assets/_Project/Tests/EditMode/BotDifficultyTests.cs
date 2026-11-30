@@ -31,7 +31,7 @@ namespace SquishyBump.Tests.EditMode
             public int Height => 17;
             public Vector2 Origin => new(-8, -8);
             public bool Ice;
-            public BotTerrainCell Cell(int index) => new(true, Ice, 10);
+            public BotTerrainCell Cell(int index) => new(true, Ice, 4);
             public IReadOnlyList<BotHazardWarning> Warnings => Array.Empty<BotHazardWarning>();
         }
 
@@ -46,11 +46,14 @@ namespace SquishyBump.Tests.EditMode
             var brain = new BotBrain(profile, 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] {
                 new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.forward * 2, Vector3.zero, true, 15, 10, 180) };
+                new BotFighter(1001, Vector3.forward * 2, Vector3.zero, true, 15, 180) };
             var dashed = false;
             for (var i = 0; i < 90; i++)
-                dashed |= brain.Step(true, true, true, false, true, Vector3.zero, 0,
-                    Vector3.zero, 9, fighters, 1f / 60, new Floor()).Dash;
+            {
+                var command = brain.Step(true, true, true, false, true, Vector3.zero, 0,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor());
+                dashed |= command.DashHeld || command.DashReleased;
+            }
             Assert.That(brain.Target, Is.EqualTo(1001), "Vẫn chọn đối thủ, không giả vờ loại khỏi cảm nhận.");
             Assert.That(dashed, Is.EqualTo(expectedDash));
         }
@@ -63,7 +66,7 @@ namespace SquishyBump.Tests.EditMode
                 Load<BalanceProfile>("Balance/BalanceProfile"));
             var position = new Vector3(6, 0, 0);
             var fighters = new[] { new BotFighter(1000, position, Vector3.right * 6, true, own.Mass),
-                new BotFighter(1001, new Vector3(5, 0, 0), Vector3.zero, true, own.Mass, 10) };
+                new BotFighter(1001, new Vector3(5, 0, 0), Vector3.zero, true, own.Mass) };
             for (var i = 0; i < 60; i++) brain.Step(true, true, true, false, false, position, 0,
                 Vector3.zero, 9, fighters, 1f / 60, new Floor { Ice = true });
             Assert.That(brain.State, Is.EqualTo(expected));
@@ -93,7 +96,7 @@ namespace SquishyBump.Tests.EditMode
             public int Width => 18;
             public int Height => 18;
             public Vector2 Origin => new(-8.5f, -8.5f);
-            public BotTerrainCell Cell(int index) => new(true, false, 10);
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
             public IReadOnlyList<BotHazardWarning> Warnings => Array.Empty<BotHazardWarning>();
         }
 
@@ -183,7 +186,7 @@ namespace SquishyBump.Tests.EditMode
             var own = Load<ClassProfile>("Classes/Heavy");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 6, Vector3.zero, true, 9, 10) };
+                new BotFighter(1001, Vector3.right * 6, Vector3.zero, true, 9) };
             for (var i = 0; i < 60; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
                 Vector3.zero, 9, fighters, 1f / 60, new Floor());
             var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
@@ -196,7 +199,7 @@ namespace SquishyBump.Tests.EditMode
             var own = Load<ClassProfile>("Classes/Light");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 2, Vector3.zero, true, 9, 10) };
+                new BotFighter(1001, Vector3.right * 2, Vector3.zero, true, 9) };
             for (var i = 0; i < 60; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
                 Vector3.zero, 9, fighters, 1f / 60, new Floor());
             var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
@@ -210,7 +213,7 @@ namespace SquishyBump.Tests.EditMode
             var brain = new BotBrain(Load<BotProfile>("Bots/D5"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var floor = new BaitFloor();
             var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 2, Vector3.zero, true, 15, 10) };
+                new BotFighter(1001, Vector3.right * 2, Vector3.zero, true, 15) };
             for (var i = 0; i < 60; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
                 Vector3.zero, 9, fighters, 1f / 60, floor);
             var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
@@ -224,23 +227,68 @@ namespace SquishyBump.Tests.EditMode
             public int Width => 17;
             public int Height => 17;
             public Vector2 Origin => new(-8, -8);
-            public BotTerrainCell Cell(int index) => new(true, false, 10);
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
             public IReadOnlyList<BotHazardWarning> Warnings { get; } = new[] {
                 new BotHazardWarning(BotAwareness.Cannons, BotHazardShape.Box, new Vector2(-4.5f, 0),
                     new Vector2(0.5f, 0.5f), 0, 1) };
         }
 
         [TestCase(4, true)] [TestCase(5, false)]
-        public void NearTimeLimit_D5StopsChargingToPreserveWobble(int tier, bool attacks)
+        public void NearTimeLimit_D5ContestsGoldenCentreRingInsteadOfChasingOutside(int tier, bool attacksOutside)
         {
             var own = Load<ClassProfile>("Classes/Normal");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
-            var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 2, Vector3.zero, true, own.Mass, 10) };
+            var position = Vector3.right * 4;
+            var fighters = new[] { new BotFighter(1000, position, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, Vector3.right * 5.8f, Vector3.zero, true, own.Mass) };
             var dashed = false;
-            for (var i = 0; i < 90; i++) dashed |= brain.Step(true, true, true, false, true, Vector3.zero, 0,
-                Vector3.zero, 9, fighters, 1f / 60, new Floor(), 5, 10).Dash;
-            Assert.That(dashed, Is.EqualTo(attacks));
+            for (var i = 0; i < 90; i++)
+            {
+                var command = brain.Step(true, true, true, false, true, position, 90,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor(), 5, 10);
+                dashed |= command.DashHeld || command.DashReleased;
+            }
+            Assert.That(dashed, Is.EqualTo(attacksOutside));
+            if (!attacksOutside)
+            {
+                Assert.That(brain.State, Is.EqualTo(BotState.Roam));
+                var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
+                Assert.That(end.magnitude, Is.LessThanOrEqualTo(2.5f));
+            }
+        }
+
+        [Test]
+        public void MidfieldTarget_D3HoldsSquishCharge_AndQuickDashesToInterruptChargingTarget()
+        {
+            var own = Load<ClassProfile>("Classes/Normal");
+            var balance = Load<BalanceProfile>("Balance/BalanceProfile");
+            var d3 = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, balance);
+            var idleTarget = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, Vector3.forward * 2.5f, Vector3.zero, true, own.Mass) };
+            var holdTicks = 0;
+            for (var i = 0; i < 90; i++)
+            {
+                var c = d3.Step(true, true, true, false, true, Vector3.zero, 0,
+                    Vector3.zero, 9, idleTarget, 1f / 60, new Floor());
+                if (c.DashHeld) holdTicks++;
+                if (c.DashReleased) break;
+            }
+            Assert.That(holdTicks, Is.GreaterThanOrEqualTo(20), "D3 midfield should hold Squish-Charge (0.4-0.8s).");
+
+            var interruptBot = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, balance);
+            var chargingTarget = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, Vector3.forward * 2.5f, Vector3.zero, true, own.Mass, isCharging: true) };
+            var interruptHoldTicks = 0;
+            var released = false;
+            for (var i = 0; i < 90; i++)
+            {
+                var c = interruptBot.Step(true, true, true, false, true, Vector3.zero, 0,
+                    Vector3.zero, 9, chargingTarget, 1f / 60, new Floor());
+                if (c.DashHeld) interruptHoldTicks++;
+                if (c.DashReleased) { released = true; break; }
+            }
+            Assert.That(released, Is.True);
+            Assert.That(interruptHoldTicks, Is.LessThan(5), "D3 should use Quick Dash to interrupt charging target.");
         }
 
         [TestCase(4, true)] [TestCase(5, false)]
@@ -250,10 +298,14 @@ namespace SquishyBump.Tests.EditMode
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var position = Vector3.right * 5;
             var fighters = new[] { new BotFighter(1000, position, Vector3.right * 4, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 6.5f, Vector3.zero, true, own.Mass, 10) };
+                new BotFighter(1001, Vector3.right * 6.5f, Vector3.zero, true, own.Mass) };
             var dashed = false;
-            for (var i = 0; i < 90; i++) dashed |= brain.Step(true, true, true, false, true, position, 90,
-                Vector3.zero, 9, fighters, 1f / 60, new Floor()).Dash;
+            for (var i = 0; i < 90; i++)
+            {
+                var command = brain.Step(true, true, true, false, true, position, 90,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor());
+                dashed |= command.DashHeld || command.DashReleased;
+            }
             Assert.That(dashed, Is.EqualTo(attacks));
         }
 
@@ -291,7 +343,7 @@ namespace SquishyBump.Tests.EditMode
             public int Height => 17;
             public Vector2 Origin => new(-8, -8);
             public float CapturedAtSeconds { get; }
-            public BotTerrainCell Cell(int index) => new(true, false, 10);
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
             public IReadOnlyList<BotHazardWarning> Warnings { get; }
         }
 
@@ -302,13 +354,13 @@ namespace SquishyBump.Tests.EditMode
             var position = Vector3.forward;
             var brain = new BotBrain(Load<BotProfile>("Bots/D5"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, position, Vector3.forward * 3, true, own.Mass),
-                new BotFighter(1001, position + Vector3.right * 2, Vector3.left * 6, true, own.Mass, 10) };
+                new BotFighter(1001, position + Vector3.right * 2, Vector3.left * 6, true, own.Mass) };
             var sawDash = false;
             for (var i = 0; i < 90; i++)
             {
                 var command = brain.Step(true, true, true, false, true, position, 90,
                     Vector3.zero, 9, fighters, 1f / 60, new Floor());
-                if (!command.Dash) continue;
+                if (!command.DashHeld && !command.DashReleased) continue;
                 sawDash = true;
                 Assert.That(Vector3.Dot(Quaternion.Euler(0, command.YawDegrees, 0) * Vector3.forward, Vector3.forward), Is.GreaterThan(0.9f));
                 break;
@@ -346,7 +398,7 @@ namespace SquishyBump.Tests.EditMode
             var own = Load<ClassProfile>("Classes/Normal");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.right * 4, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 4, Vector3.zero, true, own.Mass, 10) };
+                new BotFighter(1001, Vector3.right * 4, Vector3.zero, true, own.Mass) };
             var floor = new PusherFloor();
             Assert.That(DangerMap.ContainsExpanded(floor.Warnings[0], Vector3.zero, own.Radius), Is.False);
             for (var i = 0; i < 60; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
@@ -359,7 +411,7 @@ namespace SquishyBump.Tests.EditMode
             public int Width => 17;
             public int Height => 17;
             public Vector2 Origin => new(-8, -8);
-            public BotTerrainCell Cell(int index) => new(true, false, 10);
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
             public IReadOnlyList<BotHazardWarning> Warnings { get; } = new[] {
                 new BotHazardWarning(BotAwareness.PusherLanes, BotHazardShape.Box, new Vector2(2, 0),
                     new Vector2(0.5f, 9), 0, 0) };

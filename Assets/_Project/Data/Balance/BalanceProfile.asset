@@ -19,21 +19,30 @@ MonoBehaviour:
   airControl: 0.3
   jumpApexMeters: 1.2
   dashImpulse: 80
-  dashCooldownSeconds: 3
+  dashCooldownSeconds: 2.5
   dashStateSeconds: 0.35
   dashBonus: 1.25
+  squishChargeTapSeconds: 0.15
+  squishChargeMaxSeconds: 0.8
+  squishChargeImpulseBonus: 40
+  squishChargeImpactBonus: 0.25
+  squishChargeCooldownBonusSeconds: 1.5
+  squishChargeSpeedMultiplier: 0.35
+  chargeInterruptCooldownSeconds: 1
   restitution: 0.6
   hitThreshold: 30
   penetrationCorrection: 0.8
   penetrationSlopMeters: 0.01
-  knockbackPerWobble: 0.12
-  knockbackCap: 2.2
-  wobbleMax: 10
-  wobbleDecaySeconds: 6
-  stunBaseSeconds: 0.15
-  stunPerWobbleSeconds: 0.02
+  stunBaseSeconds: 0.1
+  stunVelocitySlopeSeconds: 0.014
+  stunMinSeconds: 0.15
+  stunMaxSeconds: 0.38
   stunInputBufferSeconds: 0.1
   timeLimitSeconds: 150
+  overdriveStartSeconds: 105
+  goldenCentreRingSeconds: 140
+  goldenCentreRingRadius: 2.5
+  goldenCentreRingTieMeters: 0.05
   ringDropSeconds:
   - 45
   - 75

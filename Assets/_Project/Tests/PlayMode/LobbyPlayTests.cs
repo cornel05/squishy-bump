@@ -54,7 +54,7 @@ namespace SquishyBump.Tests.PlayMode
             for (uint sequence = 1; sequence <= 60; sequence++)
             {
                 client.Sync.SendInput(new[] { new InputCommand(sequence, sequence <= 30 ? Vector2.right : Vector2.zero,
-                    false, false, 0) });
+                    false, false, false, 0) });
                 yield return new WaitForFixedUpdate();
             }
             Assert.That(lobby.Motors[peer].GetComponent<Rigidbody>().position.x - beforeWalk.x,

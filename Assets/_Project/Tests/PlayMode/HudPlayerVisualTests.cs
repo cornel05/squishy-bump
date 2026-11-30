@@ -59,8 +59,6 @@ namespace SquishyBump.Tests.PlayMode
                 Assert.That(app.Launcher.Match?.Director.Phase, Is.EqualTo(MatchPhase.Playing));
                 yield return new WaitForSecondsRealtime(1);
                 var match = app.Launcher.Match;
-                var resolver = match.GetComponent<CollisionResolver>();
-                for (var i = 0; i < match.Fighters.Count; i++) resolver.AddWobble(match.Fighters[i].Id, i * 2);
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
                 Time.timeScale = 0;
@@ -97,37 +95,8 @@ namespace SquishyBump.Tests.PlayMode
                         var evidence = new Evidence { capture = name, graphics = SystemInfo.graphicsDeviceType.ToString(),
                             width = Screen.width, height = Screen.height, fixedHudClear = true };
                         var protectedArea = new Rect(Screen.width * 0.25f, Screen.height * 0.25f, Screen.width * 0.5f, Screen.height * 0.5f);
-                        var glyphs = new List<(string Name, Rect Bounds)>();
-                        foreach (var label in match.Hud.GetComponentsInChildren<Text>(true)
-                            .Where(t => t.name.StartsWith("Wobble ") && !t.gameObject.activeInHierarchy))
-                        {
-                            var id = ushort.Parse(label.name.Substring("Wobble ".Length));
-                            var motor = match.Fighters.First(f => f.Id == id).Motor;
-                            var head = Camera.main.WorldToScreenPoint(motor.transform.position +
-                                Vector3.up * (motor.GetComponent<SphereCollider>().radius + 0.5f));
-                            evidence.hiddenTags.Add($"{label.name}: head={head:F2}, activeFruit={motor.gameObject.activeInHierarchy}");
-                        }
                         foreach (var text in match.Hud.GetComponentsInChildren<Text>())
-                        {
-                            if (!text.name.StartsWith("Wobble "))
-                            { if (ScreenRect(text.rectTransform).Overlaps(protectedArea)) evidence.fixedHudClear = false; continue; }
-                            evidence.visibleTags++;
-                            var glyph = GlyphRect(text);
-                            foreach (var other in glyphs)
-                                if (glyph.Overlaps(other.Bounds)) evidence.labelOverlaps.Add(text.name + " / " + other.Name);
-                            glyphs.Add((text.name, glyph));
-                            var id = ushort.Parse(text.name.Substring("Wobble ".Length));
-                            foreach (var otherFighter in match.Fighters.Where(f => f.Id != id && !f.Out))
-                                foreach (var renderer in otherFighter.Motor.GetComponentsInChildren<Renderer>()
-                                    .Where(r => r.enabled && r.gameObject.activeInHierarchy && Camera.main.WorldToScreenPoint(r.bounds.center).z > 0))
-                                    if (glyph.Overlaps(ProjectBounds(Camera.main, renderer)))
-                                        evidence.otherBodyOverlaps.Add(text.name + " / fruit " + otherFighter.Id);
-                            var fighter = match.Fighters.First(f => f.Id == id);
-                            var renderers = fighter.Motor.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
-                            if (renderers.Length == 0) continue;
-                            if (renderers.Any(renderer => ScreenRect(text.rectTransform).Overlaps(ProjectBounds(Camera.main, renderer))))
-                                evidence.ownBodyOverlaps.Add(text.name);
-                        }
+                            if (ScreenRect(text.rectTransform).Overlaps(protectedArea)) evidence.fixedHudClear = false;
                         var png = Path.Combine(output, name + ".png");
                         if (File.Exists(png)) File.Delete(png); // Không nhận nhầm ảnh của lượt kiểm chứng trước.
                         ScreenCapture.CaptureScreenshot(png);
@@ -136,23 +105,8 @@ namespace SquishyBump.Tests.PlayMode
                         File.WriteAllText(Path.Combine(output, name + ".json"), JsonUtility.ToJson(evidence, true));
                         Assert.That(evidence.fixedHudClear, Is.True, name);
                         TestContext.Progress.WriteLine(JsonUtility.ToJson(evidence));
-                        Assert.That(evidence.ownBodyOverlaps, Is.Empty, $"{name}: toàn bộ rect nhãn phải ở trên hình quả.");
-                        Assert.That(evidence.labelOverlaps, Is.Empty, $"{name}: glyph và outline của hai tag không được đè nhau.");
-                        Assert.That(evidence.otherBodyOverlaps, Is.Empty, $"{name}: nhãn không được che quả khác.");
-                        if (packed) Assert.That(evidence.visibleTags, Is.EqualTo(match.Fighters.Count));
                     }
                 }
-                var tracked = match.Fighters.First();
-                var trackedLabel = match.Hud.GetComponentsInChildren<Text>().Single(t => t.name == $"Wobble {tracked.Id}");
-                var oldPosition = ScreenRect(trackedLabel.rectTransform).center;
-                var movedPosition = tracked.Motor.transform.position + Vector3.right * 0.8f;
-                tracked.Motor.transform.position = movedPosition;
-                tracked.Motor.GetComponent<Rigidbody>().position = movedPosition;
-                UnityEngine.Physics.SyncTransforms();
-                for (var frame = 0; frame < 4; frame++) yield return null;
-                Assert.That(Vector2.Distance(oldPosition, ScreenRect(trackedLabel.rectTransform).center), Is.GreaterThan(1),
-                    "Tag phải tiếp tục bám vị trí mới sau khi fighter di chuyển.");
-                Assert.That(match.Hud.GetComponentsInChildren<Text>().Any(t => t.text == "×8" && t.color == Color.red), Is.True);
             }
             finally
             {

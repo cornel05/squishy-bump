@@ -35,17 +35,34 @@ namespace SquishyBump.App
 
         public bool TryGetFighter(Collider collider, out ulong fighterId) => byCollider.TryGetValue(collider, out fighterId);
 
-        public int GetWobble(ulong fighterId) => resolver.GetWobble(fighterId);
-
         public void AddImpulse(ulong fighterId, Vector3 impulse)
         {
             if (bodies.TryGetValue(fighterId, out var body) && !motors[fighterId].Invulnerable)
                 body.linearVelocity += impulse / body.mass;
         }
 
-        public void AddWobble(ulong fighterId, int amount)
+        public void CancelCharge(ulong fighterId)
         {
-            if (motors.TryGetValue(fighterId, out var motor) && !motor.Invulnerable) resolver.AddWobble(fighterId, amount);
+            if (motors.TryGetValue(fighterId, out var motor) && !motor.Invulnerable)
+                motor.CancelCharge();
+        }
+
+        public void MarkInBurningPatch(ulong fighterId)
+        {
+            if (motors.TryGetValue(fighterId, out var motor) && !motor.Invulnerable)
+                motor.MarkInBurningPatch();
+        }
+
+        public void ApplyHotFootHop(ulong fighterId, Vector3 horizontalNudge, float verticalSpeed)
+        {
+            if (bodies.TryGetValue(fighterId, out var body) && !motors[fighterId].Invulnerable)
+            {
+                var v = body.linearVelocity;
+                v.y = verticalSpeed;
+                v.x += horizontalNudge.x;
+                v.z += horizontalNudge.z;
+                body.linearVelocity = v;
+            }
         }
     }
 }

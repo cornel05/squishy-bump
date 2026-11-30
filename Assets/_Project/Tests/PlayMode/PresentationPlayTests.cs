@@ -52,7 +52,7 @@ namespace SquishyBump.Tests.PlayMode
             for (var i = 0; i < 90; i++)
             {
                 yield return new WaitForFixedUpdate();
-                motor.Step(new InputCommand((uint)i, Vector2.right, false, false, 0f), Time.fixedDeltaTime);
+                motor.Step(new InputCommand((uint)i, Vector2.right, false, false, false, 0f), Time.fixedDeltaTime);
                 yield return null;
             }
 

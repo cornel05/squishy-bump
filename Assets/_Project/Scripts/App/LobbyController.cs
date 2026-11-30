@@ -110,7 +110,7 @@ namespace SquishyBump.App
                 var fruit = slot.Value.Fruit ?? -1;
                 var avatar = EnsureAvatar(slot.Key, fruit, true);
                 var cmd = slot.Key == 0 ? input.Sample() : inboxes[slot.Key].Take();
-                app.TrySimulate(avatar.Motor, new InputCommand(cmd.Sequence, cmd.Move, false, false, cmd.YawDegrees));
+                app.TrySimulate(avatar.Motor, new InputCommand(cmd.Sequence, cmd.Move, false, false, false, cmd.YawDegrees));
                 var p = avatar.Body.position;
                 p.x = Mathf.Clamp(p.x, floor.min.x + avatar.Radius, floor.max.x - avatar.Radius);
                 p.z = Mathf.Clamp(p.z, floor.min.z + avatar.Radius, floor.max.z - avatar.Radius);
@@ -170,7 +170,7 @@ namespace SquishyBump.App
         private void FixedUpdate()
         {
             if (input == null || app == null || app.Session.CanSimulateGameplay || app.Session.State != SessionState.Joined) return;
-            var cmd = input.Sample(); recent.Add(new InputCommand(cmd.Sequence, cmd.Move, false, false, cmd.YawDegrees));
+            var cmd = input.Sample(); recent.Add(new InputCommand(cmd.Sequence, cmd.Move, false, false, false, cmd.YawDegrees));
             if (recent.Count > SyncCodec.CommandsPerPacket) recent.RemoveAt(0);
             app.Sync.SendInput(recent);
         }

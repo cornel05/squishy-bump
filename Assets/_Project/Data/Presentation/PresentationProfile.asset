@@ -44,5 +44,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 0cfe870157eb93548b9018e7422aea80, type: 3}
   - {fileID: 8300000, guid: 18a611c92918caa4a8de296d8a872ed3, type: 3}
   - {fileID: 8300000, guid: 844c39acfc2f7c94ab4e58745f79da0f, type: 3}
+  - {fileID: 8300000, guid: aab5e2ad4f579fd498b48656a36fdaa2, type: 3}
+  - {fileID: 8300000, guid: 968a2c806d79e89459f5cf8234efd97f, type: 3}
+  - {fileID: 8300000, guid: 80918ad997460f248b4621f6affbe312, type: 3}
   perfMedianFps: 60
   perfP95Milliseconds: 25

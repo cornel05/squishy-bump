@@ -68,9 +68,10 @@ namespace SquishyBump.Tests.PlayMode
             public IReadOnlyCollection<ulong> FighterIds => inner.FighterIds;
             public Vector3 GetPosition(ulong id) => inner.GetPosition(id);
             public bool TryGetFighter(Collider c, out ulong id) => inner.TryGetFighter(c, out id);
-            public int GetWobble(ulong id) => inner.GetWobble(id);
             public void AddImpulse(ulong id, Vector3 impulse) { contact(id); inner.AddImpulse(id, impulse); }
-            public void AddWobble(ulong id, int amount) => inner.AddWobble(id, amount);
+            public void CancelCharge(ulong id) => inner.CancelCharge(id);
+            public void MarkInBurningPatch(ulong id) => inner.MarkInBurningPatch(id);
+            public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) => inner.ApplyHotFootHop(id, lateralVelocity, upSpeed);
         }
 
         // Oracle chung: tiếp tục vận tốc hiện tại sẽ đi vào hộp hoặc làn đã cảnh báo
@@ -171,7 +172,7 @@ namespace SquishyBump.Tests.PlayMode
                     var start = System.Diagnostics.Stopwatch.GetTimestamp();
                     UnityEngine.Profiling.Profiler.BeginSample("SquishyBump.FiveBotsIncludingNavigation");
                     var fighters = Enumerable.Range(0, 5).Select(i => new BotFighter((ushort)(1000 + i), bodies[i].position,
-                        bodies[i].linearVelocity, alive[i], motors[i].FighterClass.Mass, resolver.GetWobble((ulong)(1000 + i)), facing[i], motors[i].IsDashing)).ToArray();
+                        bodies[i].linearVelocity, alive[i], motors[i].FighterClass.Mass, facing[i], motors[i].IsDashing, motors[i].IsCharging)).ToArray();
                     if (navigation == null || tick >= nextCapture)
                     { navigation = world.Capture(bounds.OuterRadius, tick - 1, Dt); if (nextCapture == 0) nextCapture = tick; nextCapture += 60d / groupProfile.DecisionRateHz; }
                     var commands = new InputCommand[5];
@@ -309,7 +310,6 @@ namespace SquishyBump.Tests.PlayMode
                 foreach (var hazard in hazards) hazard.Bind(null, physics);
                 using var director = new MatchDirector(() => true, new ulong[] { 1000, 1001 }, 1,
                     (uint)(18 + run), 60, 3, 0.5f, Mathf.RoundToInt(balance.TimeLimitSeconds), bounds);
-                resolver.WobbleChanged += director.SetWobble;
                 UnityEngine.Physics.SyncTransforms();
                 director.FinishIntro(0);
                 uint hostTick = 0;
@@ -338,7 +338,7 @@ namespace SquishyBump.Tests.PlayMode
                     for (var slot = 0; slot < 2; slot++)
                         sensed[slot] = new BotFighter((ushort)(1000 + slot), bodies[slot].position,
                             bodies[slot].linearVelocity, director.AliveFighters.Contains((ulong)(1000 + slot)),
-                            motors[slot].FighterClass.Mass, resolver.GetWobble((ulong)(1000 + slot)), facing[slot], motors[slot].IsDashing);
+                            motors[slot].FighterClass.Mass, facing[slot], motors[slot].IsDashing, motors[slot].IsCharging);
                     for (var slot = 0; slot < 2; slot++)
                     {
                         if (!actors[slot].activeSelf) continue;
@@ -346,7 +346,7 @@ namespace SquishyBump.Tests.PlayMode
                             bodies[slot].position, facing[slot], bounds.transform.position, bounds.OuterRadius,
                             sensed, Dt, navigation, balance.TimeLimitSeconds - director.ElapsedTicks * Dt,
                             setup.FinalWarningSeconds, director.ElapsedTicks * Dt);
-                        if (higherTier == 5 && lowerTier == 4 && run == 2 && command.Dash)
+                        if (higherTier == 5 && lowerTier == 4 && run == 2 && (command.DashHeld || command.DashReleased))
                             Record($"DUELDASH,D{(slot == higherSlot ? higherTier : lowerTier)},t={tick},p={bodies[slot].position:F3},v={bodies[slot].linearVelocity:F3},yaw={command.YawDegrees:F2},other={bodies[1-slot].position:F3},otherV={bodies[1-slot].linearVelocity:F3}");
                         facing[slot] = command.YawDegrees; motors[slot].Step(command, Dt);
                     }
@@ -424,7 +424,7 @@ namespace SquishyBump.Tests.PlayMode
                             if (fall == 0 && ice.Field.Stage(i) == IceStage.Cracking && Contains(i) &&
                                 seen.Add((i, ice.Field.ChangedAt(i)))) pending.Add(i);
                         var fighters = new[] { new BotFighter(1000, body.position, body.linearVelocity,
-                            fall == 0, own.Mass, resolver.GetWobble(1000)) };
+                            fall == 0, own.Mass) };
                         var command = brain.Step(true, true, fall == 0, motor.IsDashing, motor.DashReady,
                             body.position, 0, bounds.transform.position, bounds.OuterRadius, fighters, Dt, navigation,
                             playingSeconds: tick * Dt);
@@ -499,7 +499,7 @@ namespace SquishyBump.Tests.PlayMode
                         nextCapture += 60d / profile.DecisionRateHz;
                     }
                     var fighters = new[] { new BotFighter(1000, body.position, body.linearVelocity,
-                        fall == 0, own.Mass, resolver.GetWobble(1000), motor.transform.eulerAngles.y) };
+                        fall == 0, own.Mass, motor.transform.eulerAngles.y) };
                     var command = brain.Step(true, true, fall == 0, motor.IsDashing, motor.DashReady,
                         body.position, motor.transform.eulerAngles.y, bounds.transform.position,
                         bounds.OuterRadius, fighters, Dt, navigation, balance.TimeLimitSeconds - tick * Dt,

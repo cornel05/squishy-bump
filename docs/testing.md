@@ -1,5 +1,14 @@
 # Testing
 
+## Lượt thử SB-84 ngày 30/11/2026 — v1.5 Squish-Charge, Overdrive & Golden Centre Ring
+
+Nhánh `feat/SB-84-squish-charge-overdrive` (Đình Duy `cornel05`, base `63913e6`): `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (`Compile: OK (0 warnings)`, **EditMode 472/472**, **PlayMode 102 passed / 0 failed / 2 skipped**), `python tools/check_repo.py` → **PASS (0 problems)**.
+
+- **T01 / T02 / Physics & Collisions:** `BalanceProfileTests`, `PlayerMotorTests`, `CollisionResolverTests`, `CollisionTests` đạt các công thức Quick Dash (`80 N·s`), Squish-Charge (`80–120 N·s`, `b = 1.25–1.50`), stun theo `Δv` (`0.15–0.38 s`), và ngắt charge (`1.0 s` recovery cooldown) khi trúng đòn `>= 30 N·s`.
+- **T07 / Overdrive & Golden Centre Ring:** `RankMatchTests`, `SurvivalMatchTests`, `CannonsTests`, `CannonsPlayTests`, `MovingGroundTests`, `MovingGroundPlayTests`, `PusherBlocksTests`, `ChaosArenaTests` xác nhận sự kiện `OverdriveStart` (`105 s`), `GoldenCentreRing` (`140 s`), và xếp hạng `150 s` theo khoảng cách XZ tới `(0,0)` với dung sai hòa `0.05 m`.
+- **T10 / Ice Field Overdrive:** `IceFieldTests` và `IceArenaTests` xác nhận sàn L4/L5 giữ tối thiểu `37` ô trước `105 s`, `28` ô trong Overdrive (`105–150 s`) và liên thông BFS.
+- **UI / Net / AI / Audio:** `SyncTests`, `MatchHudTests`, `TutorialFlowTests`, `TutorialPlayTests`, `AudioFeedbackTests`, `BotBrainTests`, `BotDifficultyTests`, `BotAcceptanceTests`, `RankRunTests` đạt. Hai test `[UnityPlatform(RuntimePlatform.WindowsPlayer)]` (`HudPlayerVisualTests.WindowsPlayer_HudAndTrackedTags_AspectSweep`, `ResultsSpectatorTests.WindowsPlayer_ResultAndScoreboardLayoutsAtFourResolutions`) bị `Skipped:Ignored` trong batchmode Editor (chưa build lại standalone Windows Player).
+
 ## Lượt thử SB-20 ngày 21/11/2026 — phục hồi phiên LAN
 
 Nhánh `feat/SB-20-lan-session-recovery`, base `39bfc7f`: `tools/verify.ps1 -PlayMode`

@@ -134,8 +134,22 @@ namespace SquishyBump.UI.Menus
             int round = 0, ulong localId = 0)
         {
             BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
+            var bump = standings.OrderByDescending(s => s.BiggestBump).FirstOrDefault();
+            var bumpLine = bump.BiggestBump > 0f
+                ? $"\nBIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)"
+                : "";
+            if (bump.BiggestBump > 0f)
+            {
+                var highlight = UiFactory.Outlined(UiFactory.Label(resultPage, $"BIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)", 28), 2);
+                highlight.name = "Biggest Bump Highlight";
+                highlight.color = new Color(1f, 0.84f, 0.2f);
+                var hRect = highlight.rectTransform;
+                hRect.anchorMin = hRect.anchorMax = hRect.pivot = new Vector2(0.5f, 0f);
+                hRect.anchoredPosition = new Vector2(0f, 36f);
+                hRect.sizeDelta = new Vector2(900f, 44f);
+            }
             ShowResultText("RESULTS\n" + string.Join("\n", standings.Select(s =>
-                $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
+                $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")) + bumpLine);
         }
 
         /// <summary>Session result (kit "4 - Giao diện final"): WINNER frame with the top three on podiums.</summary>
