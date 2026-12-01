@@ -199,3 +199,9 @@ code luồng/roster và helper Editor theo GDD 3.5/A.6; không thêm model/ảnh
 hay asset sinh ảnh. D39 giữ các slot/hạng cân khi đổi sang thú. Không dùng RNG
 để sinh asset; RNG gameplay do host giữ seed. Hash config trong asset-ledger.csv;
 nguồn/giấy phép tài nguyên UI/nhân vật tái dùng giữ nguyên.
+
+**D75 · Quả cầu tuyết L4.** Vỏ cầu, đế và vệt tuyết dựng procedural bằng Unity 6000.3.28f1, C# và HLSL với hỗ trợ Codex. Dùng lại `WoodPlank.mat` và `Water.mat` từ L1. Shader `SnowGlobeGlass.shader` và hai material `SnowGlobeGlass.mat`, `SnowGlobeFlakes.mat` là nội dung nội bộ dự án, dùng tại scene L4. Nguồn vật liệu tái sử dụng theo các mục hiện có. Prompt: yêu cầu quả cầu tuyết Map 4 ngày 01/12/2026. Tuyết dùng seed tự động của Unity.
+
+**D77 · Khu trưng bày mùa đông L4.** Bàn, tường, cửa sổ, hộp quà và dây đèn dựng bằng primitive của Unity 6000.3.28f1 qua C# với hỗ trợ Codex. Chín material `WinterDisplay*.mat` dùng shader URP Lit hoặc Unlit. Nguồn nội bộ dự án, dùng tại scene L4. Prompt: hậu cảnh khu trưng bày mùa đông đã duyệt ngày 02/12/2026. Không dùng seed.
+
+**D78 · Trang trí Noel L4.** Dây lá thông, quả châu, vòng nguyệt quế và cây thông dựng procedural bằng Unity 6000.3.28f1 và C# với hỗ trợ Codex. Cây dùng mesh `WinterDisplayTreeCone.asset` và vật liệu `WinterDisplayPine.mat`, tái sử dụng các vật liệu của D77. Nội dung nội bộ dự án, dùng ở hậu cảnh scene L4. Prompt: yêu cầu trang trí Noel Map 4 ngày 02/12/2026. Không dùng seed.

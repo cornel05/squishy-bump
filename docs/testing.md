@@ -671,3 +671,19 @@ Xác minh nguồn cuối SB-32 ngày 24/11/2026: release Windows **Succeeded: 0 
 - Rebuild `Assets/_Project/Scenes/Levels/L1.unity` qua `LevelArtSceneBuilder.BuildL1` (`BuildL1 exit: 0`).
 - Bổ sung `RingDropTests.TargetWaterY_RisesWithEachDroppedBandAndSubmergesRingAtEnd` (EditMode) và kiểm tra `Water` bắt đầu tại `-0.25m`, dâng sau khi `Band 0` rụng và vượt `0.2m` nhấn chìm ring khi 4 vòng rụng trong `LevelArtTests` (PlayMode).
 - Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**377** EditMode, **89** PlayMode passed, **2** skipped `Skipped:Ignored`, **0** cảnh báo `SquishyBump.*`). Chưa build Windows `.exe` hoặc mở game kiểm tra bằng mắt.
+
+### D75 · Quả cầu tuyết Map 4 · 01/12/2026
+
+check_repo PASS. PlayMode đạt 6/6 cho scene L4, kiểm tra mặt nước nằm trong vỏ kính, trang trí không có collider, sàn giữ ít nhất 37 ô chịu lực và các pha nứt/rơi. Build Windows thành công với 0 lỗi.
+
+### D77 · Hậu cảnh cửa hàng Map 4 · 02/12/2026
+
+check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra bốn mặt tường, bàn, cửa sổ, hậu cảnh không có collider và hồi quy các pha ô băng nứt/rơi. Build Windows thành công với 0 lỗi.
+
+### D78 · Trang trí Noel Map 4 · 02/12/2026
+
+check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra cây thông và vòng nguyệt quế có mặt trong scene, toàn bộ hậu cảnh không có collider và các ca hồi quy sàn băng. Build Windows thành công với 0 lỗi.
+
+### Xác minh nhánh map-4 · 02/12/2026
+
+Trên nhánh tách từ main: check_repo PASS, verify PASS với 377/377 EditMode và 0 cảnh báo mã dự án. PlayMode 6/6 cho Frost Ring, gồm quả cầu, hậu cảnh Noel, khoảng hở cây thông và các pha nứt/rơi của băng.

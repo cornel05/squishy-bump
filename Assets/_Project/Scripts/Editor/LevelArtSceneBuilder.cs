@@ -317,6 +317,7 @@ namespace SquishyBump.Editor
             var binder = root.AddComponent<LevelArtBinder>();
             binder.ConfigureIceMeshTiles(bakedMesh, palette);
             EditorUtility.SetDirty(binder);
+            BuildSnowGlobe(renderers.Where(r => r.enabled).ToArray(), iceBounds);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -419,6 +420,274 @@ namespace SquishyBump.Editor
                 dirty = true;
             }
             if (dirty) EditorUtility.SetDirty(mesh);
+        }
+
+        private const float ArenaWaterY = -0.25f;
+
+        private static void BuildSnowGlobe(Renderer[] scenery, Bounds iceBounds)
+        {
+            var bounds = BoundsOf(scenery);
+            bounds.Encapsulate(iceBounds);
+            var centre = new Vector3(iceBounds.center.x, bounds.center.y + 0.8f, iceBounds.center.z);
+            var radius = scenery.Select(renderer => renderer.bounds).Append(iceBounds)
+                .Max(part => Vector3.Max(part.max - centre, centre - part.min).magnitude) + 1.2f;
+            var baseTop = bounds.min.y - 0.25f;
+            var baseRadius = Mathf.Sqrt(radius * radius - Mathf.Pow(baseTop - centre.y, 2f));
+            var globe = new GameObject("Snow Globe").transform;
+
+            var glass = GlobePart("Glass shell", PrimitiveType.Sphere, globe, centre,
+                Vector3.one * (radius * 2f), GlobeMaterial("SnowGlobeGlass",
+                    LoadAsset<Shader>($"{ArtRoot}/L4/SnowGlobeGlass.shader"), new Color()));
+            glass.shadowCastingMode = ShadowCastingMode.Off;
+            glass.sharedMaterial.SetFloat("_BaseY", baseTop);
+            EditorUtility.SetDirty(glass.sharedMaterial);
+
+            var wood = LoadAsset<Material>($"{ArtRoot}/L1/WoodPlank.mat");
+            GlobePart("Wooden base", PrimitiveType.Cylinder, globe,
+                new Vector3(centre.x, baseTop - 0.7f, centre.z),
+                new Vector3(baseRadius * 2.07f, 0.7f, baseRadius * 2.07f), wood);
+            GlobePart("Base lip", PrimitiveType.Cylinder, globe,
+                new Vector3(centre.x, baseTop - 0.22f, centre.z),
+                new Vector3(baseRadius * 2.16f, 0.22f, baseRadius * 2.16f), wood);
+
+            var waterRadius = Mathf.Sqrt(radius * radius - Mathf.Pow(ArenaWaterY - centre.y, 2f)) - 0.3f;
+            var water = GlobePart("Water", PrimitiveType.Cylinder, null,
+                new Vector3(centre.x, ArenaWaterY - 0.02f, centre.z),
+                new Vector3(waterRadius * 2f, 0.02f, waterRadius * 2f),
+                LoadAsset<Material>($"{ArtRoot}/L1/Water.mat"));
+            water.shadowCastingMode = ShadowCastingMode.Off;
+
+            var snow = new GameObject("Falling snow").AddComponent<ParticleSystem>();
+            snow.transform.SetParent(globe, false);
+            snow.transform.position = centre + Vector3.up * Mathf.Min(radius * 0.42f, 8f);
+            var main = snow.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5f, 7f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.11f, 0.23f);
+            main.gravityModifier = 0.047f;
+            main.startColor = new Color(0.86f, 0.96f, 1f, 0.72f);
+            main.maxParticles = 100;
+            main.prewarm = true;
+            var shape = snow.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.rotation = new Vector3(90f, 0f, 0f);
+            shape.radius = radius * 0.73f;
+            shape.radiusThickness = 0.86f;
+            var drift = snow.velocityOverLifetime;
+            drift.enabled = true;
+            drift.space = ParticleSystemSimulationSpace.World;
+            drift.x = new ParticleSystem.MinMaxCurve(-0.22f, 0.22f);
+            drift.y = new ParticleSystem.MinMaxCurve(-0.16f, -0.03f);
+            drift.z = new ParticleSystem.MinMaxCurve(-0.22f, 0.22f);
+            var emission = snow.emission;
+            emission.rateOverTime = 13f;
+            snow.GetComponent<ParticleSystemRenderer>().sharedMaterial =
+                GlobeMaterial("SnowGlobeFlakes", Shader.Find("Sprites/Default"), Color.white);
+            BuildWinterDisplay(centre, radius, baseTop - 1.4f);
+            Debug.Log($"[Snow Globe] centre {centre}, radius {radius:F2}, base {baseTop:F2}");
+        }
+
+        private static void BuildWinterDisplay(Vector3 centre, float radius, float tableTop)
+        {
+            var room = new GameObject("Winter Toy Store").transform;
+            room.position = new Vector3(centre.x, tableTop, centre.z);
+            room.localScale = Vector3.one * radius;
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            var wood = GlobeMaterial("WinterDisplayWood", lit, new Color(0.74f, 0.52f, 0.34f));
+            var wall = GlobeMaterial("WinterDisplayWall", lit, new Color(0.43f, 0.55f, 0.60f));
+            var trim = GlobeMaterial("WinterDisplayTrim", lit, new Color(0.23f, 0.34f, 0.39f));
+            var frame = GlobeMaterial("WinterDisplayFrame", lit, new Color(0.85f, 0.77f, 0.64f));
+            var daylight = GlobeMaterial("WinterDisplayWindow", unlit, new Color(0.61f, 0.80f, 0.93f));
+            var snowbank = GlobeMaterial("WinterDisplaySnowbank", unlit, new Color(0.84f, 0.91f, 0.99f));
+            var lamp = GlobeMaterial("WinterDisplayLamp", unlit, new Color(1f, 0.80f, 0.42f));
+            var coral = GlobeMaterial("WinterDisplayCoral", lit, new Color(0.69f, 0.30f, 0.33f));
+            var mint = GlobeMaterial("WinterDisplayMint", lit, new Color(0.37f, 0.59f, 0.50f));
+            var pine = GlobeMaterial("WinterDisplayPine", lit, new Color(0.14f, 0.38f, 0.26f));
+
+            DisplayPart(room, "Display tabletop", new Vector3(0f, -0.06f, 0f), new Vector3(3.45f, 0.12f, 3.05f), wood);
+            DisplayPart(room, "Display apron", new Vector3(0f, -0.24f, 0f), new Vector3(3.25f, 0.24f, 2.9f), wood);
+            DisplayPart(room, "Shop floor", new Vector3(0f, -0.89f, 0f), new Vector3(5.0f, 0.12f, 5.0f), trim);
+            DisplayPart(room, "Shop ceiling", new Vector3(0f, 2.41f, 0f), new Vector3(5.0f, 0.12f, 5.0f), wall);
+
+            for (var side = 0; side < 4; side++)
+            {
+                var panel = new GameObject($"Shop wall {side + 1}").transform;
+                panel.SetParent(room, false);
+                panel.localRotation = Quaternion.Euler(0f, side * 90f, 0f);
+                DisplayPart(panel, "Wall", new Vector3(0f, 0.77f, 2.47f), new Vector3(5f, 3.24f, 0.12f), wall);
+                DisplayPart(panel, "Lower wall", new Vector3(0f, -0.25f, 2.397f), new Vector3(5f, 1.19f, 0.045f), trim);
+                DisplayPart(panel, "Wall rail", new Vector3(0f, 0.34f, 2.365f), new Vector3(5f, 0.038f, 0.04f), frame);
+                for (var i = 0; i < 17; i++)
+                {
+                    var x = (i - 8) * 0.26f;
+                    var y = 1.86f - 0.18f * (1f - Mathf.Pow(x / 2.08f, 2f));
+                    DisplayPart(panel, "Evergreen garland", new Vector3(x, y + 0.022f, 2.385f),
+                        new Vector3(0.32f, 0.105f, 0.092f), pine, PrimitiveType.Sphere);
+                    if (i % 4 == 1)
+                        DisplayPart(panel, "Garland bauble", new Vector3(x, y - 0.047f, 2.332f),
+                            Vector3.one * 0.068f, coral, PrimitiveType.Sphere);
+                    DisplayPart(panel, "Warm string light", new Vector3(x, y, 2.35f),
+                        Vector3.one * 0.04f, lamp, PrimitiveType.Sphere);
+                    if (i == 16) continue;
+                    var nextX = x + 0.26f;
+                    var nextY = 1.86f - 0.18f * (1f - Mathf.Pow(nextX / 2.08f, 2f));
+                    var cable = DisplayPart(panel, "Light cord", new Vector3((x + nextX) * 0.5f, (y + nextY) * 0.5f, 2.36f),
+                        new Vector3(0.265f, 0.012f, 0.012f), trim);
+                    cable.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(nextY - y, nextX - x) * Mathf.Rad2Deg);
+                }
+                if (side != 0) continue;
+                DisplayPart(panel, "Winter window frame", new Vector3(0f, 1f, 2.37f), new Vector3(1.95f, 1.18f, 0.065f), frame);
+                DisplayPart(panel, "Winter window glass", new Vector3(0f, 1f, 2.325f), new Vector3(1.81f, 1.04f, 0.028f), daylight);
+                DisplayPart(panel, "Snow seen through window", new Vector3(0f, 0.63f, 2.302f), new Vector3(1.81f, 0.28f, 0.018f), snowbank);
+                DisplayPart(panel, "Late winter sun", new Vector3(0.53f, 1.29f, 2.295f),
+                    new Vector3(0.17f, 0.17f, 0.016f), lamp, PrimitiveType.Sphere);
+                DisplayPart(panel, "Window mullion", new Vector3(0f, 1f, 2.273f), new Vector3(0.04f, 1.09f, 0.047f), frame);
+                DisplayPart(panel, "Window sill", new Vector3(0f, 0.47f, 2.258f), new Vector3(2.02f, 0.047f, 0.15f), frame);
+                AddWindowWreath(panel, pine, coral, lamp);
+            }
+
+            DisplayGift(room, "Coral gift", new Vector3(-1.33f, 0f, 0.59f), new Vector3(0.49f, 0.52f, 0.45f), -12f, coral, frame);
+            DisplayGift(room, "Mint gift", new Vector3(-1.25f, 0f, 1.04f), new Vector3(0.36f, 0.33f, 0.36f), 14f, mint, frame);
+            DisplayGift(room, "Tall mint gift", new Vector3(1.33f, 0f, -0.53f), new Vector3(0.46f, 0.60f, 0.41f), 12f, mint, frame);
+            DisplayGift(room, "Small coral gift", new Vector3(1.28f, 0f, -1.02f), new Vector3(0.38f, 0.36f, 0.36f), -9f, coral, frame);
+            AddDisplayTree(room, pine, coral, lamp, wood);
+        }
+
+        private static void AddWindowWreath(Transform wall, Material pine, Material coral, Material gold)
+        {
+            var wreath = new GameObject("Window wreath").transform;
+            wreath.SetParent(wall, false);
+            wreath.localPosition = new Vector3(0f, 1.16f, 2.213f);
+            for (var i = 0; i < 18; i++)
+            {
+                var angle = i * Mathf.PI * 2f / 18f;
+                var point = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 0.22f;
+                DisplayPart(wreath, "Wreath foliage", point, new Vector3(0.118f, 0.118f, 0.08f), pine, PrimitiveType.Sphere);
+                if (i % 3 == 0)
+                    DisplayPart(wreath, "Wreath bauble", point - Vector3.forward * 0.047f, Vector3.one * 0.051f,
+                        i % 2 == 0 ? gold : coral, PrimitiveType.Sphere);
+            }
+            for (var side = -1; side <= 1; side += 2)
+            {
+                var bow = DisplayPart(wreath, "Ribbon bow", new Vector3(side * 0.056f, 0.225f, -0.07f),
+                    new Vector3(0.13f, 0.071f, 0.039f), coral, PrimitiveType.Sphere);
+                bow.localRotation = Quaternion.Euler(0f, 0f, side * 24f);
+            }
+        }
+
+        private static void AddDisplayTree(Transform room, Material pine, Material coral, Material gold, Material wood)
+        {
+            var tree = new GameObject("Christmas display tree").transform;
+            tree.SetParent(room, false);
+            tree.localPosition = new Vector3(1.72f, -0.83f, 1.67f);
+            // Ceiling underside is 2.35; the topper reaches 2.112 before scaling.
+            var targetHeight = (2.35f - tree.localPosition.y) * 0.90f;
+            tree.localScale = new Vector3(1.16f, targetHeight / 2.112f, 1.16f);
+            DisplayPart(tree, "Tree stand", new Vector3(0f, 0.095f, 0f), new Vector3(0.49f, 0.095f, 0.49f),
+                coral, PrimitiveType.Cylinder);
+            DisplayPart(tree, "Trunk", new Vector3(0f, 0.22f, 0f), new Vector3(0.17f, 0.15f, 0.17f),
+                wood, PrimitiveType.Cylinder);
+
+            var mesh = DisplayTreeCone();
+            for (var tier = 0; tier < 4; tier++)
+            {
+                var radius = 0.57f - tier * 0.121f;
+                var bottom = 0.31f + tier * 0.335f;
+                var layer = new GameObject("Pine tier", typeof(MeshFilter), typeof(MeshRenderer));
+                layer.transform.SetParent(tree, false);
+                layer.transform.localPosition = Vector3.up * bottom;
+                layer.transform.localScale = new Vector3(radius, 0.63f, radius);
+                layer.GetComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = layer.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = pine;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                for (var i = 0; i < 9; i++)
+                {
+                    var azimuth = (i + 0.31f * tier) * Mathf.PI * 2f / 9f;
+                    var ring = new Vector3(Mathf.Sin(azimuth), 0f, Mathf.Cos(azimuth));
+                    var at = ring * radius * 0.81f + Vector3.up * (bottom + 0.12f);
+                    DisplayPart(tree, "Tree bauble", at, Vector3.one * 0.092f,
+                        (i + tier) % 2 == 0 ? coral : gold, PrimitiveType.Sphere);
+                }
+            }
+            DisplayPart(tree, "Gold topper", new Vector3(0f, 2.012f, 0f), new Vector3(0.17f, 0.2f, 0.17f),
+                gold, PrimitiveType.Sphere);
+        }
+
+        private static Mesh DisplayTreeCone()
+        {
+            const string path = ArtRoot + "/L4/WinterDisplayTreeCone.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null) return existing;
+
+            const int sides = 18;
+            var vertices = new Vector3[sides + 2];
+            vertices[sides] = Vector3.up;
+            var triangles = new int[sides * 6];
+            for (var i = 0; i < sides; i++)
+            {
+                var angle = i * Mathf.PI * 2f / sides;
+                vertices[i] = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+                var next = (i + 1) % sides;
+                var start = i * 6;
+                triangles[start] = sides;
+                triangles[start + 1] = i;
+                triangles[start + 2] = next;
+                triangles[start + 3] = sides + 1;
+                triangles[start + 4] = next;
+                triangles[start + 5] = i;
+            }
+            var mesh = new Mesh { name = "Winter display tree cone", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        private static void DisplayGift(Transform room, string name, Vector3 at, Vector3 size, float yaw, Material wrap, Material ribbon)
+        {
+            var gift = new GameObject(name).transform;
+            gift.SetParent(room, false);
+            gift.localPosition = at;
+            gift.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            var boxCentre = Vector3.up * (size.y * 0.5f);
+            DisplayPart(gift, "Gift box", boxCentre, size, wrap);
+            DisplayPart(gift, "Ribbon", boxCentre, new Vector3(size.x * 0.18f, size.y + 0.006f, size.z + 0.006f), ribbon);
+            DisplayPart(gift, "Cross ribbon", boxCentre, new Vector3(size.x + 0.006f, size.y + 0.008f, size.z * 0.18f), ribbon);
+        }
+
+        private static Transform DisplayPart(Transform parent, string name, Vector3 position,
+            Vector3 size, Material material, PrimitiveType type = PrimitiveType.Cube)
+        {
+            var part = GlobePart(name, type, parent, Vector3.zero, size, material);
+            part.transform.localPosition = position;
+            part.shadowCastingMode = ShadowCastingMode.Off;
+            return part.transform;
+        }
+
+        private static MeshRenderer GlobePart(string name, PrimitiveType type, Transform parent,
+            Vector3 position, Vector3 scale, Material material)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.name = name;
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.transform.SetParent(parent, false);
+            part.transform.position = position;
+            part.transform.localScale = scale;
+            var renderer = part.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            return renderer;
+        }
+
+        private static Material GlobeMaterial(string name, Shader shader, Color tint)
+        {
+            var path = $"{ArtRoot}/L4/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+            material = new Material(shader) { name = name };
+            if (material.HasProperty("_Color")) material.color = tint;
+            AssetDatabase.CreateAsset(material, path);
+            return material;
         }
 
         private static (GameObject Root, GameObject Model) SpawnArt(string assetPath, string rootName)

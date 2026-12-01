@@ -55,3 +55,13 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D39 · 23/11/2026** · 6 fruit fighters replaced by 6 animals (Bear, Pig, Cat, Penguin, Chick, Frog; same slots and classes) and the lobby becomes a claw machine; fighters stay upright, face movement and squash instead of rolling. GDD text update pending until the MVP works. Reason: team delivered new character and lobby art. · Scope: GDD 2, 6.2, 12 · Issue: #113
 
 **D40 · 23/11/2026** · Lobby gets the team's console UI kit and LAN room options: capacity (2–6), private/public, password and a LAN room list. LAN only; Relay stays cut (D36). Reason: Team Creative delivered the lobby/Find Server mockups with these controls. · Scope: GDD 3.1, 3.5, 10.2, 11 · Issue: #115
+
+**D75 · 01/12/2026** · Đặt sân băng và làng Giáng sinh Map 4 trong quả cầu kính có đế gỗ và tuyết rơi. Thu mặt nước trang trí vào trong vỏ cầu. Hậu cảnh cửa hàng chờ duyệt quả cầu. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D76 · 01/12/2026** · Làm tuyết rơi rõ hơn bên trong quả cầu Map 4 và thêm lớp mờ cùng hạt tuyết bám phần dưới vỏ kính. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D77 · 02/12/2026** · Sau khi duyệt quả cầu Map 4, thêm khu trưng bày mùa đông quanh quả cầu gồm bàn gỗ, hộp quà, tường xanh xám, cửa sổ và dây đèn. Toàn bộ hậu cảnh chỉ dùng để hiển thị. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: duyệt trực tiếp ngày 02/12/2026.
+
+**D78 · 02/12/2026** · Thêm cây thông Noel ngoài quả cầu Map 4, dây lá thông và quả châu quanh tường, cùng vòng nguyệt quế treo trước cửa kính. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
+
+**D79 · 02/12/2026** · Tăng bề ngang cây thông Noel Map 4 thêm 16%. Ngọn cây cách trần khoảng 10% chiều cao phòng. · Phạm vi: GDD 9.2.4 · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
