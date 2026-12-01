@@ -308,6 +308,7 @@ namespace SquishyBump.App
                 if (pausesGame && Director.Rule == MatchRule.Rank && level == 5) bootstrap.RecordRank(Director.Scores.Points(0));
             };
             foreach (var ice in hazardList.OfType<IceTiles>()) ice.SetSeed(seed);
+            foreach (var cannon in hazardList.OfType<Cannons>()) cannon.SetSeed(seed);
             foreach (var h in hazardList) h.Bind(bootstrap.EventSink, fighterPhysics);
             if (bots.Count > 0) navigationWorld = new BotNavigationWorld(bounds.transform.position, balance, hazardList);
             bootstrap.Sync.InputReceived += OnRemoteInput;

@@ -30,13 +30,13 @@ The Training Ring floor is a arena island of radius 12 m painted as four concent
 
 ## 7.3 H04 Air cannon and H05 fire cannon (Cannon Court)
 
-Cannon Court is a round floor of radius 9 m with four cannons standing just outside the rim at radius 9.9 m: fire cannons at 45° and 225°, air cannons at 135° and 315°. Each cannon sweeps ±60° around its home direction (toward the centre) at 30°/s and fires every 5.0 s; the four cannons are staggered by 1.25 s so that no two fire at the same moment. In Chaos Core one air and one fire cannon stand on opposite sides (west and east) and fire every 4.0 s. Players never control cannons.
+Cannon Court uses the raised grey disc of radius 12 m. The recessed grey bowl and outer decoration are fall zones. Bốn miệng cá trên vành đỏ có thể thổi gió. Hai trong số đó dùng chung điểm gắn với họng pháo lửa cam. Pháo lửa quét trong góc giới hạn để hướng bắn đi qua vùng chơi. Tầm bắn tính thêm khoảng cách từ miệng cá tới mép đĩa. Fire shots occur at 4, 12, 20 s and gusts at 8, 16, 24 s, repeating every 8 s by type. Each gust picks one of the four fish mouths using the match seed, avoids the previous mouth and points through the disc centre. In Chaos Core one air and one fire cannon stand on opposite sides (west and east) and fire every 4.0 s. Players never control cannons.
 
 | Parameter | H04 Air cannon | H05 Fire cannon |
 |---|---|---|
-| Aim | Freezes its sweep yaw when the telegraph starts | Turns to the fighter closest to its sweep line at 10 to 16 m (seeded tie-break) and locks that fighter's position; with no fighter in range it targets a floor point 13 m along its sweep line, still telegraphed |
-| Telegraph | 1.0 s barrel glow and a translucent cone on the floor | 1.0 s glow, then a landing marker during the 1.0–1.3 s flight |
-| Effect | Cone 15° half-angle, 10 m range, 0.6 s gust, F₀ = 150 N; +1 Wobble if J ≥ 30 N·s | Blast R_b = 3 m, J₀ = 90 N·s, +2 Wobble; burning patch 2 m radius for 3 s adds +1 Wobble per full second inside |
+| Aim | Freezes its sweep yaw when the telegraph starts | Locks the closest fighter to its sweep line within the 10–16 m targeting range. L3 adds the mouth-to-rim distance and considers fighters on the disc. Without a target, L3 aims at the midpoint of the sweep line across the disc and L5 aims 13 m along the line. |
+| Telegraph | 1.0 s barrel glow and a translucent amber cone on the floor. In L3 the cone turns light blue and wind streaks travel from the fish mouth while the gust pushes | 1.0 s glow, then a landing marker while the projectile is in flight. In L3 the same red marker stays lit for 0.45 s at impact, then reveals the filled burning patch with the same radius. The projectile grows to 90% of the marker diameter |
+| Effect | Cone half-angle 15°, 20 m base range in L3 plus the mouth-to-rim distance, 10 m in L5, 0.6 s gust, F₀ = 450 N in L3 and 150 N in L5; +1 Wobble if J ≥ 30 N·s | Blast and landing marker radius R_b = 4 m in L3 and 3 m in L5, fixed J = 135 N·s in L3 and J₀ = 90 N·s in L5, +2 Wobble; burning patch radius 4 m in L3 and 2 m in L5 for 3 s adds +1 Wobble per full second inside |
 | Counter-play | Step out of the cone; a Heavy fighter slides least | Leave the marker; Light fighters escape fastest |
 
 ## 7.4 H06 Cracking ice tiles (Frost Ring)

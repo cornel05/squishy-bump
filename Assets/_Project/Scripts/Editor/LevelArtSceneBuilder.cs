@@ -248,12 +248,13 @@ namespace SquishyBump.Editor
             var scene = EditorSceneManager.GetActiveScene();
             var level = LoadLevel(3);
 
-            var floor = GameObject.Find("Floor r 9 m")?.GetComponent<Renderer>()
-                ?? throw new InvalidOperationException("Missing Floor r 9 m in L3.");
+            var floor = GameObject.Find(LevelSceneBuilder.CannonCourtFloorName)?.GetComponent<Renderer>()
+                ?? throw new InvalidOperationException("Missing Cannon Court Floor in L3.");
 
             var (root, model) = SpawnArt($"{ArtRoot}/L3/Map3.glb", "Creative L3 Art");
             var renderers = model.GetComponentsInChildren<Renderer>(true);
-            var disc = renderers.Single(r => r.name == "Cylinder.002");
+            // Only the raised grey disc supports fighters. Neither the recessed bowl nor the red shell has colliders.
+            var disc = renderers.Single(r => r.name == "Cylinder.001");
 
             var target = floor.bounds;
             var raw = disc.bounds;
@@ -266,6 +267,24 @@ namespace SquishyBump.Editor
             floor.enabled = false;
             var centerSphere = renderers.SingleOrDefault(r => r.name == "Sphere");
             if (centerSphere != null) centerSphere.enabled = false;
+
+            var fishNames = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" };
+            var mounts = fishNames.Select((name, index) =>
+            {
+                var fish = renderers.Single(renderer => renderer.name == name).transform;
+                var mouth = new GameObject("Cannon mouth").transform;
+                mouth.SetParent(fish, false);
+                mouth.localPosition = new Vector3(0f, -0.16f, 0.96f);
+                var position = mouth.position - targetTop;
+                return new Cannons.Mount
+                {
+                    Kind = index % 2 == 0 ? CannonKind.Fire : CannonKind.Air,
+                    AngleDegrees = Mathf.Atan2(position.x, position.z) * Mathf.Rad2Deg,
+                    Mouth = mouth
+                };
+            }).ToArray();
+            Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, target.extents.x,
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"));
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);

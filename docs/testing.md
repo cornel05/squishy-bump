@@ -671,3 +671,55 @@ Xác minh nguồn cuối SB-32 ngày 24/11/2026: release Windows **Succeeded: 0 
 - Rebuild `Assets/_Project/Scenes/Levels/L1.unity` qua `LevelArtSceneBuilder.BuildL1` (`BuildL1 exit: 0`).
 - Bổ sung `RingDropTests.TargetWaterY_RisesWithEachDroppedBandAndSubmergesRingAtEnd` (EditMode) và kiểm tra `Water` bắt đầu tại `-0.25m`, dâng sau khi `Band 0` rụng và vượt `0.2m` nhấn chìm ring khi 4 vòng rụng trong `LevelArtTests` (PlayMode).
 - Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**377** EditMode, **89** PlayMode passed, **2** skipped `Skipped:Ignored`, **0** cảnh báo `SquishyBump.*`). Chưa build Windows `.exe` hoặc mở game kiểm tra bằng mắt.
+
+### D59 · Đĩa chơi Cannon Court · 01/12/2026
+
+Unity batch đạt 17/17 EditMode cho ConfigurationAssetTests và CannonsTests. PlayMode đạt 2/2, gồm LevelArtTests ca L3 xác nhận đĩa xám khớp mặt collider bán kính 12 m, lòng trũng không đỡ nhân vật và pháo ở bán kính 13,2 m, cùng CannonsPlayTests xác nhận luồng khí và đạn pháo lửa. Build Windows đạt 0 lỗi. Chưa có lượt chơi tương tác hoặc thử LAN nhiều máy.
+
+### D60 · Pháo cá Cannon Court · 01/12/2026
+
+Unity đạt 7/7 EditMode và 4/4 PlayMode. Ca L3 xác nhận bốn họng pháo khớp các điểm gắn ở miệng cá, dùng URP Lit, không có collider và ngắm vào đĩa xám. Các ca hồi quy xác nhận luồng khí, điểm rơi đạn và cơ chế L5. Build Windows thành công với 0 lỗi. Chưa kiểm tra hình ảnh bằng lượt chơi tương tác.
+
+### D61 · Vùng nổ pháo lửa Cannon Court · 01/12/2026
+
+PlayMode đạt 2/2. Ca pháo cá đo bán kính vòng 4,5 m và kiểm tra đạn đẩy, cộng Wobble ở 4,4 m, không tác động ở 4,6 m tính từ tâm cảnh báo. Build Windows thành công với 0 lỗi.
+
+### D62 · Hiển thị vòng nổ và đạn pháo Map 3 · 01/12/2026
+
+PlayMode đạt 2/2. Ca pháo cá xác nhận viên đạn đạt đường kính 8,1 m, vòng cảnh báo giữ tâm khi hiển thị hiệu ứng nổ, và vệt cháy xuất hiện sau hiệu ứng. Build Windows thành công với 0 lỗi. Chưa kiểm tra hình ảnh bằng lượt chơi trực tiếp.
+
+### D63 · Bán kính vệt cháy Map 3 · 01/12/2026
+
+PlayMode đạt 2/2. Vệt cháy có cùng bán kính hiển thị 4,5 m với vòng cảnh báo và cộng Wobble ở 4,4 m sau một giây, không tác động ở 4,6 m. Build Windows thành công với 0 lỗi.
+
+### D64 · Bán kính pháo lửa 4 m · 01/12/2026
+
+PlayMode đạt 2/2. Vòng cảnh báo và vệt cháy cùng bán kính 4 m, viên đạn đạt đường kính 7,2 m. Vùng nổ và vệt cháy tác động ở 3,9 m, không tác động ở 4,1 m. Build Windows thành công với 0 lỗi.
+
+### D65 · Hiệu ứng gió pháo khí Map 3 · 01/12/2026
+
+PlayMode đạt 2/2 cho cơ chế pháo hiện có. Mã hiển thị, lực đẩy và cảnh báo bot dùng chung nửa góc 24° trên Map 3. Build Windows thành công với 0 lỗi. Chưa kiểm tra vệt gió bằng lượt chơi trực tiếp.
+
+### D68 · Nhịp bắn pháo Map 3 · 01/12/2026
+
+PlayMode đạt 3/3, gồm hai ca pháo và một ca scene Map 3. Kiểm thử xác nhận các phát ở giây 4, 6, 8, 10 và 12. Build Windows thành công với 0 lỗi.
+
+### D69 · Khoảng cách 4 giây giữa các phát pháo Map 3 · 01/12/2026
+
+PlayMode đạt 3/3, gồm ca kiểm tra scene Map 3 và lịch bắn ở giây 4, 8, 12, 16, 20. Build Windows thành công với 0 lỗi.
+
+### D70 · Phễu bốn hướng Map 3 · 01/12/2026
+
+PlayMode đạt 6/6. Với seed 42, 18 lượt gió đi qua tâm, dùng đủ bốn miệng cá và không lặp ngay. Mỗi lượt chỉ có một phát khí, đẩy nhân vật ở tâm và không đẩy nhân vật ngoài phễu. Kiểm tra scene Map 3 và hồi quy Map 5 đều đạt. Build Windows thành công với 0 lỗi. Chưa thử LAN trên hai máy.
+
+### D71 · Tăng tầm và lực phễu Map 3 · 01/12/2026
+
+PlayMode đạt 6/6 cho pháo, scene Map 3 và hồi quy Map 5. Build Windows thành công với 0 lỗi. Chưa đánh giá cảm giác lực đẩy bằng lượt chơi trực tiếp.
+
+### D72 · Texture vệt cháy Map 3 · 01/12/2026
+
+PlayMode đạt 6/6. Ca pháo cá xác nhận texture được nạp, hiển thị trong pha vệt cháy và tắt khi hết hiệu lực. Build Windows thành công với 0 lỗi. Chưa kiểm tra hiển thị texture bằng lượt chơi trực tiếp.
+
+### Xác minh nhánh map-3 · 01/12/2026
+
+Trên nhánh tách trực tiếp từ main: check_repo PASS, tools/verify.ps1 PASS (377 EditMode, 0 lỗi, 0 cảnh báo mã dự án). PlayMode đạt 6/6 cho pháo, scene Map 3 và hồi quy Map 5. Ca pháo lửa xác nhận xung lực cố định 135 N·s ở 1 m và 3,9 m.

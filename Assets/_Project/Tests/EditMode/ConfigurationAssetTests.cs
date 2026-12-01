@@ -10,7 +10,7 @@ namespace SquishyBump.Tests.EditMode
     {
         [TestCase(1, "Training Ring", 12f, 6f, 135f, LevelEndTrigger.FinalRingDrop, "1")]
         [TestCase(2, "Moving Ground", 6.5f, 5.25f, 150f, LevelEndTrigger.TimeLimit, "2,3,7")]
-        [TestCase(3, "Cannon Court", 9f, 5.5f, 150f, LevelEndTrigger.TimeLimit, "4,5")]
+        [TestCase(3, "Cannon Court", 12f, 7.333333f, 150f, LevelEndTrigger.TimeLimit, "4,5")]
         [TestCase(4, "Frost Ring", 9f, 6f, 150f, LevelEndTrigger.TimeLimit, "6")]
         [TestCase(5, "Chaos Core", 9f, 6f, 150f, LevelEndTrigger.TimeLimit, "4,5,6")]
         public void LevelAsset_MatchesArenaConfiguration(int number, string arena, float radius,

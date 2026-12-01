@@ -16,6 +16,7 @@ namespace SquishyBump.Editor
     public static class LevelSceneBuilder
     {
         const string Root = "Assets/_Project";
+        internal const string CannonCourtFloorName = "Cannon Court Floor";
 
         [MenuItem("Squishy Bump/Build Level L2 (Moving Ground)")]
         public static void BuildL2() => Build(2, scene =>
@@ -31,9 +32,11 @@ namespace SquishyBump.Editor
         public static void BuildL3() => Build(3, scene =>
         {
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            floor.name = "Floor r 9 m";
-            // Unity's cylinder is 1 m wide and 2 m tall: flatten it to an 18 m disc whose top sits at y = 0.
-            floor.transform.localScale = new Vector3(18f, 0.05f, 18f);
+            floor.name = CannonCourtFloorName;
+            var level = AssetDatabase.LoadAssetAtPath<LevelDefinition>($"{Root}/Data/Levels/L3.asset");
+            var diameter = level.ArenaRadiusMeters * 2f;
+            // Unity's cylinder is 1 m wide and 2 m tall. Keep the playable top at y = 0.
+            floor.transform.localScale = new Vector3(diameter, 0.05f, diameter);
             floor.transform.position = new Vector3(0f, -0.05f, 0f);
             Object.DestroyImmediate(floor.GetComponent<Collider>());
             floor.AddComponent<MeshCollider>();
@@ -48,7 +51,7 @@ namespace SquishyBump.Editor
                 new Cannons.Mount { Kind = CannonKind.Air, AngleDegrees = 135f },
                 new Cannons.Mount { Kind = CannonKind.Fire, AngleDegrees = 225f },
                 new Cannons.Mount { Kind = CannonKind.Air, AngleDegrees = 315f },
-            }, false);
+            }, false, level.ArenaRadiusMeters + 1.2f);
             cannons.SetActive(true);
         });
 
