@@ -8,14 +8,15 @@ namespace SquishyBump.Hazards
     public enum CannonKind { Air, Fire }
 
     /// <summary>
-    /// H04 air and H05 fire cannons on the rim (GDD 7.3, 6.5). Each cannon sweeps ±60° around its home direction at
-    /// 30°/s and fires every period (5 s; 4 s on Chaos Core), staggered by 1.25 s per cannon. 1.0 s before a shot
-    /// it locks its aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim point and
-    /// the fire tick, so clients pose every shot from (fire tick, aim).
-    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L)·K(h), +1 Wobble once the gust's J reaches the hit threshold.
+    /// H04 air and H05 fire cannons on the rim (GDD 7.3, 6.5, v1.5). Each cannon sweeps ±60° around its home direction at
+    /// 30°/s and fires every period (5 s -> 3.5 s Overdrive on L3 with stagger 1.25 -> 0.875 s; 4 s -> 3.0 s Overdrive on L5;
+    /// L3 fish cannons fire in rotation starting at 4 s, every 4 s across the four mounts). 1.0 s before a shot it locks its
+    /// aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim point and the fire tick, so
+    /// clients pose every shot from (fire tick, aim).
+    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L).
     /// Fire: lobbed at 45° to the fruit nearest its sweep line at 10–16 m (else a floor point 13 m out), integrated
-    /// with fixed-step gravity; blast R 3 m, J = J₀(1 − d/R)·K(h) outward with 30% up, +2 Wobble; burning patch
-    /// 2 m for 3 s, +1 Wobble per full second inside.
+    /// with fixed-step gravity; blast R 3 m (4 m on L3 fish cannons), J = J₀(1 − d/R) outward with 30% up; burning patch
+    /// 4 m on L3 fish cannons or 2 m on L5 for 3 s, hot-foot hop every 0.5 s.
     /// </summary>
     public sealed class Cannons : MonoBehaviour, IHazard, IHazardZones, IBotHazardHints
     {
@@ -25,6 +26,7 @@ namespace SquishyBump.Hazards
             public CannonKind Kind;
             [Tooltip("Compass angle of the cannon from the centre: 0 = +z (north), 90 = +x (east).")]
             public float AngleDegrees;
+            public Transform Mouth;
         }
 
         [SerializeField] private BalanceProfile balance;
@@ -38,15 +40,22 @@ namespace SquishyBump.Hazards
         private sealed class Cannon
         {
             public Mount Mount;
+            public Cannon SharedNozzle;
             public Vector3 Muzzle;
+            public float AirRange;
+            public float RimOffset;
+            public float AirHalfAngle;
+            public LineRenderer[] Wind;
             public Transform Barrel;
             public Renderer BarrelRenderer;
             public Renderer Cone, Marker, Patch, Ball;
             public int Shot;               // index of the next shot
             public int FireTick = -1;      // playing tick of the locked shot, −1 none
+            public int NextFireTick = -1;  // playing tick of the next scheduled shot
+            public int LastFireTick = -1;
+            public bool OverdriveStarted;
             public Vector3 Aim;            // floor point (fire) or end of the cone axis (air)
             // Host simulation of the current shot.
-            public readonly Dictionary<ulong, float> Gust = new();
             public bool Flying;
             public Vector3 BallPosition, BallVelocity;
             public int PatchUntilTick = -1;
@@ -58,6 +67,44 @@ namespace SquishyBump.Hazards
         private IGameEventSink sink;
         private IFighterPhysics fighters;
         private float period;
+        private float stagger;
+        private float firstShotDelay;
+        private readonly List<int> fishAirIndices = new();
+        private System.Random rng = new(0);
+        private System.Random fishRandom = new(0);
+        private int fishAirShot;
+        private int lastFishAir = -1;
+
+        public void SetSeed(uint seed)
+        {
+            rng = new System.Random(unchecked((int)seed));
+            fishRandom = new System.Random(unchecked((int)seed));
+        }
+
+        [SerializeField] private float rimRadiusOverride;
+        [SerializeField] private float fishArenaRadius;
+        [SerializeField] private Material cannonPlastic;
+
+        public void ConfigureFishMounts(Mount[] layout, float arenaRadius, Material plastic)
+        {
+            mounts = layout;
+            fishArenaRadius = arenaRadius;
+            cannonPlastic = plastic;
+        }
+
+        private Color IdleTint(Cannon c) => c.Mount.Mouth == null ? idleColor :
+            c.Mount.Kind == CannonKind.Air ? new Color(0.06f, 0.64f, 0.68f) : new Color(0.93f, 0.29f, 0.08f);
+
+        private void Tint(Renderer renderer, Color color)
+        {
+            if (cannonPlastic != null) renderer.sharedMaterial = cannonPlastic;
+            renderer.material.color = color;
+        }
+
+        private const float FishBlastFlashSeconds = 0.45f;
+        private float BlastRadius => fishArenaRadius > 0f ? 4f : hazards.BlastRadius;
+
+        private float PatchRadius => fishArenaRadius > 0f ? BlastRadius : hazards.PatchRadius;
 
         public int Count => cannons.Count;
         public CannonKind Kind(int i) => cannons[i].Mount.Kind;
@@ -72,17 +119,17 @@ namespace SquishyBump.Hazards
             var zones = new List<HazardZone>();
             foreach (var c in cannons)
             {
-                if (c.PatchUntilTick >= playingTick) zones.Add(new HazardZone(c.PatchCentre, hazards.PatchRadius));
+                if (c.PatchUntilTick >= playingTick) zones.Add(new HazardZone(c.PatchCentre, PatchRadius));
                 if (c.Flying || c.Mount.Kind == CannonKind.Fire && c.FireTick >= playingTick)
-                    zones.Add(new HazardZone(c.Aim, hazards.BlastRadius));
+                    zones.Add(new HazardZone(c.Aim, BlastRadius));
                 if (c.Mount.Kind == CannonKind.Air && c.FireTick >= 0 &&
                     playingTick >= c.FireTick - Mathf.RoundToInt(hazards.CannonTelegraphSeconds / dt) &&
                     playingTick <= c.FireTick + Mathf.RoundToInt(hazards.AirGustSeconds / dt))
                 {
                     // Bao tròn bảo thủ nón gió: không chọn một điểm đang nằm trong nón làm điểm hồi sinh.
                     var direction = (c.Aim - c.Muzzle).normalized;
-                    var half = hazards.AirRange * 0.5f;
-                    var width = hazards.AirRange * Mathf.Tan(hazards.AirConeHalfAngle * Mathf.Deg2Rad);
+                    var half = c.AirRange * 0.5f;
+                    var width = c.AirRange * Mathf.Tan(c.AirHalfAngle * Mathf.Deg2Rad);
                     zones.Add(new HazardZone(c.Muzzle + direction * half, Mathf.Sqrt(half * half + width * width)));
                 }
             }
@@ -90,22 +137,62 @@ namespace SquishyBump.Hazards
         }
 
         /// <summary>For cannons built at runtime: call on an inactive object, before Awake.</summary>
-        public void Configure(BalanceProfile balanceProfile, HazardProfile hazardProfile, Mount[] layout, bool chaos)
+        public void Configure(BalanceProfile balanceProfile, HazardProfile hazardProfile, Mount[] layout, bool chaos,
+            float rimRadius = 0f)
         {
             balance = balanceProfile;
             hazards = hazardProfile;
             mounts = layout;
             chaosPeriod = chaos;
+            rimRadiusOverride = rimRadius;
         }
 
         private void Awake()
         {
-            period = chaosPeriod ? hazards.CannonChaosPeriodSeconds : hazards.CannonPeriodSeconds;
-            foreach (var m in mounts)
+            stagger = fishArenaRadius > 0f ? 4f : hazards.CannonStaggerSeconds;
+            period = fishArenaRadius > 0f ? stagger * mounts.Length :
+                chaosPeriod ? hazards.CannonChaosPeriodSeconds : hazards.CannonPeriodSeconds;
+            firstShotDelay = fishArenaRadius > 0f ? 4f : period;
+            var rimRadius = rimRadiusOverride > 0f ? rimRadiusOverride : hazards.CannonRimRadius;
+            foreach (var mount in mounts) AddCannon(mount, rimRadius);
+            if (fishArenaRadius > 0f)
             {
-                var c = new Cannon { Mount = m };
-                c.Muzzle = transform.TransformPoint(Compass(m.AngleDegrees) * hazards.CannonRimRadius
-                    + Vector3.up * hazards.CannonMuzzleHeight);
+                for (var i = 0; i < mounts.Length; i++)
+                {
+                    var original = cannons[i];
+                    if (original.Mount.Kind == CannonKind.Air) continue;
+                    var air = original.Mount;
+                    air.Kind = CannonKind.Air;
+                    AddCannon(air, rimRadius);
+                    var shared = cannons[cannons.Count - 1];
+                    original.SharedNozzle = shared;
+                    shared.SharedNozzle = original;
+                }
+            }
+            ShowAt(0f);
+        }
+
+        private void AddCannon(Mount m, float rimRadius)
+        {
+            var c = new Cannon { Mount = m };
+            c.Muzzle = transform.TransformPoint(Compass(m.AngleDegrees) * rimRadius
+                + Vector3.up * hazards.CannonMuzzleHeight);
+            c.AirRange = hazards.AirRange;
+            c.AirHalfAngle = m.Mouth != null ? 15f : hazards.AirConeHalfAngle;
+            if (m.Mouth != null)
+            {
+                c.Muzzle = m.Mouth.position;
+                c.RimOffset = Mathf.Max(0f, Flat(c.Muzzle - transform.position).magnitude - fishArenaRadius);
+                c.AirRange = c.RimOffset + 20f;
+                c.Barrel = new GameObject($"{m.Kind} fish nozzle").transform;
+                c.Barrel.SetParent(transform, false);
+                c.Barrel.position = c.Muzzle;
+                c.BarrelRenderer = NozzlePart(c.Barrel, "Plastic barrel", -0.55f, 0.92f, 1.1f, IdleTint(c));
+                NozzlePart(c.Barrel, "Rim", -0.08f, 1.08f, 0.16f, IdleTint(c) * 0.77f);
+                NozzlePart(c.Barrel, "Recess", 0f, 0.72f, 0.018f, new Color(0.045f, 0.06f, 0.07f));
+            }
+            else
+            {
                 var basePart = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 basePart.name = $"{m.Kind} cannon {m.AngleDegrees}°";
                 basePart.transform.SetParent(transform, false);
@@ -118,32 +205,89 @@ namespace SquishyBump.Hazards
                 barrel.transform.localScale = new Vector3(0.5f, 0.5f, 1.4f);
                 c.Barrel = barrel.transform;
                 c.BarrelRenderer = barrel.GetComponent<Renderer>();
-                if (m.Kind == CannonKind.Air) c.Cone = Flat("Gust cone", ConeMesh(), TelegraphColors.AmberZone);
-                else
-                {
-                    // Ring with a cross (GDD 12.5), red blinking at 2 Hz while the fireball flies.
-                    c.Marker = Flat("Landing marker", AnnulusMesh.Build(hazards.BlastRadius * 0.85f, hazards.BlastRadius, 48), TelegraphColors.Red);
-                    foreach (var yaw in new[] { 45f, -45f })
-                    {
-                        var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        DestroyImmediate(bar.GetComponent<Collider>()); // visual only
-                        bar.transform.SetParent(c.Marker.transform, false);
-                        bar.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                        bar.transform.localScale = new Vector3(0.15f, 0.01f, hazards.BlastRadius * 1.7f);
-                        bar.GetComponent<Renderer>().material.color = TelegraphColors.Red;
-                    }
-                    c.Patch = Flat("Burning patch", AnnulusMesh.Build(0f, hazards.PatchRadius, 48), patchColor);
-                    var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    DestroyImmediate(ball.GetComponent<Collider>());
-                    ball.name = "Fireball";
-                    ball.transform.SetParent(transform, false);
-                    ball.transform.localScale = Vector3.one * 0.6f;
-                    c.Ball = ball.GetComponent<Renderer>();
-                    c.Ball.material.color = patchColor;
-                }
-                cannons.Add(c);
             }
-            ShowAt(0f);
+            if (m.Kind == CannonKind.Air)
+            {
+                c.Cone = Flat("Gust cone", ConeMesh(c.AirRange, c.AirHalfAngle), TelegraphColors.AmberZone);
+                if (m.Mouth != null) CreateWind(c);
+            }
+            else
+            {
+                // Ring with a cross (GDD 12.5), red blinking at 2 Hz while the fireball flies.
+                c.Marker = Flat("Landing marker", AnnulusMesh.Build(BlastRadius * 0.85f, BlastRadius, 48), TelegraphColors.Red);
+                foreach (var yaw in new[] { 45f, -45f })
+                {
+                    var bar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    DestroyImmediate(bar.GetComponent<Collider>()); // visual only
+                    bar.transform.SetParent(c.Marker.transform, false);
+                    bar.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    bar.transform.localScale = new Vector3(0.15f, 0.01f, BlastRadius * 1.7f);
+                    Tint(bar.GetComponent<Renderer>(), TelegraphColors.Red);
+                }
+                c.Patch = Flat("Burning patch", AnnulusMesh.Build(0f, PatchRadius, 48), patchColor);
+                var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                DestroyImmediate(ball.GetComponent<Collider>());
+                ball.name = "Fireball";
+                ball.transform.SetParent(transform, false);
+                ball.transform.localScale = Vector3.one * 0.6f;
+                c.Ball = ball.GetComponent<Renderer>();
+                Tint(c.Ball, patchColor);
+            }
+            if (fishArenaRadius > 0f && m.Kind == CannonKind.Air) fishAirIndices.Add(cannons.Count);
+            cannons.Add(c);
+        }
+
+        private Renderer NozzlePart(Transform parent, string name, float z, float diameter, float length, Color color)
+        {
+            var part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            DestroyImmediate(part.GetComponent<Collider>());
+            part.name = name;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = Vector3.forward * z;
+            part.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            part.transform.localScale = new Vector3(diameter, length * 0.5f, diameter);
+            var renderer = part.GetComponent<Renderer>();
+            Tint(renderer, color);
+            return renderer;
+        }
+
+        private static readonly Color ActiveGustColor = new(0.41f, 0.89f, 1f, 0.32f);
+
+        private static void CreateWind(Cannon c)
+        {
+            c.Wind = new LineRenderer[9];
+            var material = new Material(c.Cone.sharedMaterial) { color = Color.white };
+            for (var i = 0; i < c.Wind.Length; i++)
+            {
+                var line = new GameObject($"Wind streak {i + 1}").AddComponent<LineRenderer>();
+                line.transform.SetParent(c.Barrel, false);
+                line.useWorldSpace = false;
+                line.sharedMaterial = material;
+                line.positionCount = 2;
+                line.startWidth = 0.035f;
+                line.endWidth = 0.15f;
+                line.startColor = new Color(0.5f, 0.9f, 1f, 0f);
+                line.endColor = new Color(0.9f, 0.99f, 1f, 0.9f);
+                c.Wind[i] = line;
+            }
+        }
+
+        private void ShowWind(Cannon c, bool gusting, float elapsed)
+        {
+            c.Cone.sharedMaterial.color = gusting ? ActiveGustColor : TelegraphColors.AmberZone;
+            for (var i = 0; i < c.Wind.Length; i++)
+            {
+                var line = c.Wind[i];
+                var phase = elapsed / hazards.AirGustSeconds * 1.55f - i * 0.068f;
+                line.enabled = gusting && phase > 0f && phase < 1f;
+                if (!line.enabled) continue;
+                var yaw = Mathf.Lerp(-c.AirHalfAngle * 0.85f, c.AirHalfAngle * 0.85f, (i * 4 % c.Wind.Length) / 8f);
+                var path = Compass(yaw);
+                var fall = transform.position.y + 0.28f + i % 3 * 0.42f - c.Muzzle.y;
+                var tail = Mathf.Max(0f, phase - 0.13f);
+                line.SetPosition(0, path * (tail * c.AirRange) + Vector3.up * (fall * tail));
+                line.SetPosition(1, path * (phase * c.AirRange) + Vector3.up * (fall * phase));
+            }
         }
 
         private Renderer Flat(string name, Mesh mesh, Color color)
@@ -157,15 +301,15 @@ namespace SquishyBump.Hazards
         }
 
         // Fan of the gust cone on the floor, apex at the origin, pointing +z.
-        private Mesh ConeMesh()
+        private static Mesh ConeMesh(float range, float halfAngle)
         {
             const int segments = 16;
             var v = new Vector3[segments + 2];
             var tri = new int[segments * 3];
             for (var i = 0; i <= segments; i++)
             {
-                var a = Mathf.Lerp(-hazards.AirConeHalfAngle, hazards.AirConeHalfAngle, i / (float)segments) * Mathf.Deg2Rad;
-                v[i + 1] = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * hazards.AirRange;
+                var a = Mathf.Lerp(-halfAngle, halfAngle, i / (float)segments) * Mathf.Deg2Rad;
+                v[i + 1] = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * range;
             }
             for (var i = 0; i < segments; i++)
             {
@@ -196,7 +340,7 @@ namespace SquishyBump.Hazards
                 {
                     var direction = c.Aim - c.Muzzle;
                     warnings.Add(new BotHazardWarning(BotAwareness.Cannons, BotHazardShape.Cone,
-                        new Vector2(c.Muzzle.x, c.Muzzle.z), new Vector2(hazards.AirRange, hazards.AirConeHalfAngle),
+                        new Vector2(c.Muzzle.x, c.Muzzle.z), new Vector2(c.AirRange, c.AirHalfAngle),
                         Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, Mathf.Max(0, fireAt - seconds)));
                 }
                 // Điểm rơi chỉ lộ khi marker đã hiện trong lúc đạn bay, không đọc mục tiêu bí mật trước đó.
@@ -204,38 +348,101 @@ namespace SquishyBump.Hazards
                 {
                     var impactAt = fireAt + FlightSeconds(c.Muzzle, c.Aim, hazards.FireLaunchAngle, balance.Gravity);
                     warnings.Add(new BotHazardWarning(BotAwareness.Cannons | BotAwareness.Blasts,
-                        BotHazardShape.Circle, new Vector2(c.Aim.x, c.Aim.z), new Vector2(hazards.BlastRadius, 0),
+                        BotHazardShape.Circle, new Vector2(c.Aim.x, c.Aim.z), new Vector2(BlastRadius, 0),
                         0, Mathf.Max(0, impactAt - seconds)));
                 }
                 if (c.PatchUntilTick > playingTicks)
                     warnings.Add(new BotHazardWarning(BotAwareness.BurningPatches, BotHazardShape.Circle,
-                        new Vector2(c.PatchCentre.x, c.PatchCentre.z), new Vector2(hazards.PatchRadius, 0), 0, 0));
+                        new Vector2(c.PatchCentre.x, c.PatchCentre.z), new Vector2(PatchRadius, 0), 0, 0));
             }
         }
 
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
             var lead = Mathf.RoundToInt(hazards.CannonTelegraphSeconds / dt);
+            if (fishAirIndices.Count > 0)
+            {
+                var fireTick = FireTick(0, fishAirShot, 2f * stagger, stagger, dt, firstShotDelay + stagger);
+                if (playingTicks == fireTick - lead)
+                {
+                    var previous = fishAirIndices.IndexOf(lastFishAir);
+                    var slot = fishRandom.Next(fishAirIndices.Count - (previous >= 0 ? 1 : 0));
+                    if (previous >= 0 && slot >= previous) slot++;
+                    lastFishAir = fishAirIndices[slot];
+                    var air = cannons[lastFishAir];
+                    var axis = Flat(transform.position - air.Muzzle).normalized;
+                    LockAim(lastFishAir, air.Muzzle + axis * air.AirRange, fireTick, hostTick + (uint)lead);
+                }
+                if (playingTicks == fireTick) fishAirShot++;
+            }
+            var overdriveTick = Mathf.RoundToInt(balance.OverdriveStartSeconds / dt);
             for (var i = 0; i < cannons.Count; i++)
             {
                 var c = cannons[i];
-                var next = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
-                if (c.FireTick != next && playingTicks >= next - lead)
+                if (fishArenaRadius > 0f)
                 {
-                    c.FireTick = next;
-                    c.Aim = c.Mount.Kind == CannonKind.Air
-                        ? c.Muzzle + SweepDirection(c, playingTicks * dt) * hazards.AirRange
-                        : PickTarget(c, playingTicks * dt);
-                    sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick + (uint)(next - playingTicks),
-                        HazardEventKind.CannonAim, i, c.Aim));
-                }
+                    var next = FireTick(i, c.Shot, period, stagger, dt, firstShotDelay);
+                    if (c.Mount.Kind == CannonKind.Fire && c.FireTick != next && playingTicks >= next - lead)
+                    {
+                        LockAim(i, PickTarget(c, playingTicks * dt), next, hostTick + (uint)(next - playingTicks));
+                    }
 
-                if (playingTicks == c.FireTick)
+                    if (playingTicks == c.FireTick)
+                    {
+                        c.Shot++;
+                        c.LastFireTick = c.FireTick;
+                        sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
+                        if (c.Mount.Kind == CannonKind.Fire) Launch(c);
+                    }
+                }
+                else
                 {
-                    c.Shot++;
-                    sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
-                    if (c.Mount.Kind == CannonKind.Air) c.Gust.Clear();
-                    else Launch(c);
+                    if (c.NextFireTick < 0)
+                        c.NextFireTick = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
+                    if (!c.OverdriveStarted && playingTicks >= overdriveTick)
+                    {
+                        c.OverdriveStarted = true;
+                        // Only reschedule if the next shot has not already locked its telegraph aim.
+                        if (c.FireTick != c.NextFireTick)
+                        {
+                            if (!chaosPeriod)
+                            {
+                                c.NextFireTick = overdriveTick + Mathf.RoundToInt(
+                                    (hazards.OverdriveCannonPeriodSeconds + hazards.OverdriveCannonStaggerSeconds * i) / dt);
+                            }
+                            else if (c.LastFireTick >= 0)
+                            {
+                                var odPeriod = Mathf.RoundToInt(hazards.OverdriveCannonChaosPeriodSeconds / dt);
+                                c.NextFireTick = Mathf.Max(playingTicks + lead, Mathf.Min(c.NextFireTick, c.LastFireTick + odPeriod));
+                            }
+                        }
+                    }
+
+                    var next = c.NextFireTick;
+                    if (c.FireTick != next && playingTicks >= next - lead)
+                    {
+                        var aim = c.Mount.Kind == CannonKind.Air
+                            ? c.Muzzle + SweepDirection(c, playingTicks * dt) * c.AirRange
+                            : PickTarget(c, playingTicks * dt);
+                        LockAim(i, aim, next, hostTick + (uint)(next - playingTicks));
+                    }
+
+                    if (playingTicks == c.FireTick)
+                    {
+                        c.Shot++;
+                        c.LastFireTick = c.FireTick;
+                        if (c.OverdriveStarted)
+                        {
+                            var odPeriod = chaosPeriod ? hazards.OverdriveCannonChaosPeriodSeconds : hazards.OverdriveCannonPeriodSeconds;
+                            c.NextFireTick = c.LastFireTick + Mathf.RoundToInt(odPeriod / dt);
+                        }
+                        else
+                        {
+                            c.NextFireTick = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
+                        }
+                        sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
+                        if (c.Mount.Kind == CannonKind.Fire) Launch(c);
+                    }
                 }
 
                 if (fighters != null)
@@ -245,6 +452,12 @@ namespace SquishyBump.Hazards
                 }
             }
             ShowAt(playingTicks * dt);
+        }
+
+        private void LockAim(int index, Vector3 aim, int fireTick, uint hostFireTick)
+        {
+            ApplyAim(index, aim, fireTick);
+            sink?.Publish(new HazardEvent(sink.NextEventId(), hostFireTick, HazardEventKind.CannonAim, index, aim));
         }
 
         /// <summary>Clients: a shot heard from the host (fire tick in playing ticks).</summary>
@@ -264,13 +477,11 @@ namespace SquishyBump.Hazards
             {
                 var to = Flat(fighters.GetPosition(id) - c.Muzzle);
                 var d = to.magnitude;
-                if (d > hazards.AirRange || Vector3.Angle(axis, to) > hazards.AirConeHalfAngle) continue;
-                var j = GustForce(d, fighters.GetWobble(id), balance, hazards) * dt;
+                if (d > c.AirRange || Vector3.Angle(axis, to) > c.AirHalfAngle) continue;
+                var distance = Mathf.Max(0f, d - c.RimOffset);
+                var forceMultiplier = c.Mount.Mouth != null ? 3f : 1f;
+                var j = GustForce(distance, hazards, c.AirRange - c.RimOffset) * forceMultiplier * dt;
                 fighters.AddImpulse(id, axis * j);
-                c.Gust.TryGetValue(id, out var total);
-                // +1 Wobble once this gust's impulse reaches the hit threshold.
-                if (total < balance.HitThreshold && total + j >= balance.HitThreshold) fighters.AddWobble(id, 1);
-                c.Gust[id] = total + j;
             }
         }
 
@@ -290,6 +501,8 @@ namespace SquishyBump.Hazards
                 if (c.BallPosition.y <= c.Aim.y)
                 {
                     c.Flying = false;
+                    // The fish cannon warns at the analytic landing point, independent of fixed-step drift.
+                    if (c.Mount.Mouth != null) c.BallPosition = c.Aim;
                     Blast(c.BallPosition);
                     c.PatchCentre = new Vector3(c.BallPosition.x, c.Aim.y, c.BallPosition.z);
                     c.PatchUntilTick = tick + Mathf.RoundToInt(hazards.PatchSeconds / dt);
@@ -298,17 +511,22 @@ namespace SquishyBump.Hazards
             }
 
             if (tick >= c.PatchUntilTick) return;
-            var second = Mathf.RoundToInt(1f / dt);
+            var hopTicks = Mathf.Max(1, Mathf.RoundToInt(hazards.PatchHopIntervalSeconds / dt));
             foreach (var id in fighters.FighterIds)
             {
-                if (Flat(fighters.GetPosition(id) - c.PatchCentre).magnitude > hazards.PatchRadius)
+                if (Flat(fighters.GetPosition(id) - c.PatchCentre).magnitude > PatchRadius)
                 {
                     c.PatchTicks.Remove(id);
                     continue;
                 }
                 c.PatchTicks.TryGetValue(id, out var inside);
                 c.PatchTicks[id] = ++inside;
-                if (inside % second == 0) fighters.AddWobble(id, 1);
+                if (inside % hopTicks == 0)
+                {
+                    var angle = (float)(rng.NextDouble() * Math.PI * 2.0);
+                    var nudge = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * hazards.PatchHopHorizontalSpeed;
+                    fighters.ApplyHotFootHop(id, nudge, hazards.PatchHopVerticalSpeed);
+                }
             }
         }
 
@@ -318,9 +536,11 @@ namespace SquishyBump.Hazards
             {
                 var offset = Flat(fighters.GetPosition(id) - at);
                 var d = offset.magnitude;
-                if (d > hazards.BlastRadius) continue;
-                fighters.AddImpulse(id, BlastImpulse(offset, fighters.GetWobble(id), balance, hazards));
-                fighters.AddWobble(id, hazards.BlastWobble);
+                if (d > BlastRadius) continue;
+                var impulse = fishArenaRadius > 0f
+                    ? BlastDirection(offset, hazards.BlastUpShare) * 135f
+                    : BlastImpulse(offset, hazards);
+                fighters.AddImpulse(id, impulse);
             }
         }
 
@@ -330,12 +550,17 @@ namespace SquishyBump.Hazards
             var best = float.PositiveInfinity;
             var bestId = ulong.MaxValue;
             var target = c.Muzzle + sweep * hazards.FireFallbackRange;
+            if (c.Mount.Mouth != null)
+                target = c.Muzzle - sweep * Vector3.Dot(Flat(c.Muzzle - transform.position), sweep);
             if (fighters != null)
                 foreach (var id in fighters.FighterIds)
                 {
                     var p = fighters.GetPosition(id);
                     var to = Flat(p - c.Muzzle);
-                    if (to.magnitude < hazards.FireMinRange || to.magnitude > hazards.FireMaxRange) continue;
+                    if (c.Mount.Mouth != null && Flat(p - transform.position).sqrMagnitude > fishArenaRadius * fishArenaRadius)
+                        continue;
+                    var distance = to.magnitude - c.RimOffset;
+                    if (distance < hazards.FireMinRange || distance > hazards.FireMaxRange) continue;
                     var offLine = Vector3.Cross(sweep, to).magnitude;
                     // Ties go to the lower fighter id, so the choice is deterministic on the host.
                     if (offLine < best || Mathf.Approximately(offLine, best) && id < bestId)
@@ -359,12 +584,21 @@ namespace SquishyBump.Hazards
                 var gusting = c.Mount.Kind == CannonKind.Air && locked && t >= fireAt && t < fireAt + hazards.AirGustSeconds;
                 var dir = locked && (telegraph || gusting) ? Flat(c.Aim - c.Muzzle).normalized : SweepDirection(c, t);
                 if (c.Mount.Kind == CannonKind.Fire && locked && t >= fireAt) dir = Flat(c.Aim - c.Muzzle).normalized;
+                if (c.SharedNozzle != null)
+                {
+                    var air = c.Mount.Kind == CannonKind.Air ? c : c.SharedNozzle;
+                    var airFireAt = air.FireTick * dt;
+                    var showAir = air.FireTick >= 0 && t >= airFireAt - hazards.CannonTelegraphSeconds
+                        && t < airFireAt + hazards.AirGustSeconds;
+                    c.Barrel.gameObject.SetActive(c.Mount.Kind == CannonKind.Air ? showAir : !showAir);
+                }
                 c.Barrel.rotation = Quaternion.LookRotation(dir);
-                c.BarrelRenderer.material.color = telegraph ? TelegraphColors.Amber : idleColor;
+                c.BarrelRenderer.material.color = telegraph ? TelegraphColors.Amber : IdleTint(c);
 
                 if (c.Cone != null)
                 {
                     c.Cone.enabled = telegraph || gusting;
+                    if (c.Wind != null) ShowWind(c, gusting, t - fireAt);
                     c.Cone.transform.SetPositionAndRotation(new Vector3(c.Muzzle.x, transform.position.y + 0.02f, c.Muzzle.z),
                         Quaternion.LookRotation(dir));
                 }
@@ -372,27 +606,44 @@ namespace SquishyBump.Hazards
                 var flight = FlightSeconds(c.Muzzle, c.Aim, hazards.FireLaunchAngle, balance.Gravity);
                 var inFlight = locked && t >= fireAt && t < fireAt + flight;
                 var burning = locked && t >= fireAt + flight && t < fireAt + flight + hazards.PatchSeconds;
-                var blinkOn = inFlight && RingDrop.BlinkOn(t - fireAt, hazards.TelegraphBlinkHz);
-                c.Marker.enabled = blinkOn;
+                var impactFlash = c.Mount.Mouth != null && burning && t < fireAt + flight + FishBlastFlashSeconds;
+                var markerVisible = impactFlash || inFlight && RingDrop.BlinkOn(t - fireAt, hazards.TelegraphBlinkHz);
+                c.Marker.enabled = markerVisible;
                 foreach (var bar in c.Marker.GetComponentsInChildren<Renderer>())
-                    if (bar != c.Marker) bar.enabled = blinkOn;
+                    if (bar != c.Marker) bar.enabled = markerVisible;
                 c.Marker.transform.position = c.Aim + Vector3.up * 0.03f;
-                c.Patch.enabled = burning;
+                c.Patch.enabled = burning && !impactFlash;
                 c.Patch.transform.position = c.Aim + Vector3.up * 0.02f;
                 c.Ball.enabled = inFlight;
                 if (inFlight)
                 {
                     var v = LaunchVelocity(c.Muzzle, c.Aim, hazards.FireLaunchAngle, balance.Gravity);
                     var tau = t - fireAt;
-                    c.Ball.transform.position = c.Muzzle + v * tau + 0.5f * balance.Gravity * tau * tau * Vector3.down;
+                    var ballPosition = c.Muzzle + v * tau + 0.5f * balance.Gravity * tau * tau * Vector3.down;
+                    if (c.Mount.Mouth != null)
+                    {
+                        var growth = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tau / 0.25f));
+                        var size = Mathf.Lerp(0.6f, BlastRadius * 2f * 0.9f, growth);
+                        c.Ball.transform.localScale = Vector3.one * size;
+                        ballPosition.y = Mathf.Max(ballPosition.y, c.Aim.y + size * 0.5f);
+                    }
+                    c.Ball.transform.position = ballPosition;
                 }
             }
         }
 
         private Vector3 SweepDirection(Cannon c, float t)
         {
+            if (fishArenaRadius > 0f && c.Mount.Kind == CannonKind.Air)
+                return Flat(transform.position - c.Muzzle).normalized;
             var home = -Compass(c.Mount.AngleDegrees);
             var yaw = SweepOffset(t, hazards);
+            if (c.Mount.Mouth != null)
+            {
+                var radius = Flat(c.Muzzle - transform.position).magnitude;
+                var limit = Mathf.Asin(Mathf.Clamp01(fishArenaRadius * 0.55f / radius)) * Mathf.Rad2Deg;
+                yaw *= Mathf.Min(1f, limit / hazards.CannonSweepDegrees);
+            }
             return Quaternion.Euler(0f, yaw, 0f) * home;
         }
 
@@ -413,22 +664,27 @@ namespace SquishyBump.Hazards
             return x < 0.25f ? 4f * a * x : x < 0.75f ? a - 4f * a * (x - 0.25f) : -a + 4f * a * (x - 0.75f);
         }
 
-        /// <summary>Playing tick of shot <paramref name="shot"/> of cannon <paramref name="index"/>: one period, then staggered.</summary>
-        public static int FireTick(int index, int shot, float period, float stagger, float dt) =>
-            Mathf.RoundToInt((period * (shot + 1) + stagger * index) / dt);
+        /// <summary>Playing tick of shot <paramref name="shot"/> of cannon <paramref name="index"/>: opening delay, repeat period and mount stagger.</summary>
+        public static int FireTick(int index, int shot, float period, float stagger, float dt, float? firstShotDelay = null) =>
+            Mathf.RoundToInt(((firstShotDelay ?? period) + period * shot + stagger * index) / dt);
 
-        /// <summary>F(d) = F₀ · (1 − d/L) · K(h) (GDD 6.5).</summary>
-        public static float GustForce(float distance, int wobble, BalanceProfile b, HazardProfile h) =>
-            h.AirForce * Mathf.Max(0f, 1f - distance / h.AirRange) * b.Knockback(wobble);
+        /// <summary>F(d) = F₀ · (1 − d/L) (v1.5).</summary>
+        public static float GustForce(float distance, HazardProfile h, float range = 0f) =>
+            h.AirForce * Mathf.Max(0f, 1f - distance / (range > 0f ? range : h.AirRange));
 
-        /// <summary>J(d) = J₀ · (1 − d/R_b) · K(h), outward with a 30% upward share (GDD 6.5).</summary>
-        public static Vector3 BlastImpulse(Vector3 offsetFromBlast, int wobble, BalanceProfile b, HazardProfile h)
+        /// <summary>J(d) = J₀ · (1 − d/R_b), outward with a 30% upward share (v1.5).</summary>
+        public static Vector3 BlastImpulse(Vector3 offsetFromBlast, HazardProfile h, float radius = 0f)
         {
             var flat = Flat(offsetFromBlast);
             var d = flat.magnitude;
-            var outward = d > 1e-4f ? flat / d : Vector3.zero;
-            var dir = (outward + Vector3.up * h.BlastUpShare).normalized;
-            return dir * (h.BlastImpulse * Mathf.Max(0f, 1f - d / h.BlastRadius) * b.Knockback(wobble));
+            var dir = BlastDirection(flat, h.BlastUpShare);
+            return dir * (h.BlastImpulse * Mathf.Max(0f, 1f - d / (radius > 0f ? radius : h.BlastRadius)));
+        }
+
+        private static Vector3 BlastDirection(Vector3 flatOffset, float upShare)
+        {
+            var outward = flatOffset.sqrMagnitude > 1e-8f ? flatOffset.normalized : Vector3.zero;
+            return (outward + Vector3.up * upShare).normalized;
         }
 
         /// <summary>v₀ = √(g·d² / (2cos²θ·(d·tanθ − Δh))) toward the target (GDD 6.5).</summary>

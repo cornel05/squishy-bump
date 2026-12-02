@@ -35,10 +35,17 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void BlockImpulse_IsFiftyAlongTheLane()
+        public void BlockImpulse_IsSixtyAlongTheLane()
         {
-            Assert.That(PusherBlocks.BlockImpulse(1, 0, B, H), Is.EqualTo(new Vector3(50f, 0f, 0f)));
-            Assert.That(PusherBlocks.BlockImpulse(-1, 5, B, H).x, Is.EqualTo(-50f * B.Knockback(5)).Within(1e-3f));
+            Assert.That(PusherBlocks.BlockImpulse(1, H), Is.EqualTo(new Vector3(60f, 0f, 0f)));
+            Assert.That(PusherBlocks.BlockImpulse(-1, H), Is.EqualTo(new Vector3(-60f, 0f, 0f)));
+        }
+
+        [Test]
+        public void Overdrive_SpeedsUpPusherPassToThreePointSix()
+        {
+            Assert.That(H.OverdrivePusherSpeed, Is.EqualTo(3.6f));
+            Assert.That(PusherBlocks.PassSeconds(H, true), Is.LessThan(PusherBlocks.PassSeconds(H, false)));
         }
     }
 }

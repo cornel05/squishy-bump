@@ -17,11 +17,13 @@ namespace SquishyBump.Tests.EditMode
         {
             Assert.That((H.TurntableRadius, H.TurntableDegreesPerSecond, H.TurntableReversalSeconds, H.TurntableRampSeconds,
                 H.TurntableWarningSeconds), Is.EqualTo((4f, 20f, 15f, 2f, 2f)));
+            Assert.That((H.OverdriveTurntableDegreesPerSecond, H.OverdriveTurntableReversalSeconds, H.OverdriveObstacleRingDegreesPerSecond),
+                Is.EqualTo((26f, 11f, 19.5f)));
             Assert.That((H.ObstacleRingOuterRadius, H.ObstacleRingDegreesPerSecond, H.ObstacleBoxCount, H.ObstacleBoxRadius),
                 Is.EqualTo((6.5f, 15f, 3, 5.9f)));
             Assert.That(H.ObstacleBoxSize, Is.EqualTo(new Vector3(1.2f, 0.8f, 1f)));
-            Assert.That((H.ObstacleImpulse, H.ObstacleRadialShare, H.ObstacleWobble, H.ObstacleRehitSeconds),
-                Is.EqualTo((50f, 0.5f, 1, 0.5f)));
+            Assert.That((H.ObstacleImpulse, H.ObstacleRadialShare, H.ObstacleRehitSeconds),
+                Is.EqualTo((60f, 0.5f, 0.5f)));
         }
 
         [Test]
@@ -76,16 +78,22 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void BoxImpulse_IsFiftyTimesKAlongTravelPlusHalfRadial()
+        public void BoxImpulse_IsSixtyAlongTravelPlusHalfRadial()
         {
             var r = new Vector3(5.9f, 0f, 0f);
-            var j = MovingGround.BoxImpulse(r, -15f, 0, B, H);
-            Assert.That(j.magnitude, Is.EqualTo(50f).Within(1e-3f));
+            var j = MovingGround.BoxImpulse(r, -15f, H);
+            Assert.That(j.magnitude, Is.EqualTo(60f).Within(1e-3f));
             var travel = Vector3.Cross(Vector3.up, r.normalized) * -1f;
             Assert.That(Vector3.Dot(j.normalized, (travel + 0.5f * r.normalized).normalized), Is.EqualTo(1f).Within(1e-4f));
-            Assert.That(MovingGround.BoxImpulse(r, -15f, 5, B, H).magnitude, Is.EqualTo(50f * B.Knockback(5)).Within(1e-3f));
-            // Δv for Heavy / Normal / Light at h = 0 (GDD 6.5: 3.3 / 5.0 / 7.1 m/s).
-            Assert.That(50f / 15f, Is.EqualTo(3.3f).Within(0.05f));
+        }
+
+        [Test]
+        public void Overdrive_SpeedsUpTurntableAndObstacleRingAt105Seconds()
+        {
+            Assert.That(MovingGround.TurntableDegreesPerSecond(108f, H, 105f), Is.EqualTo(-26f));
+            Assert.That(MovingGround.RingDegreesPerSecond(108f, H, 105f), Is.EqualTo(19.5f).Within(1e-3f));
+            Assert.That(MovingGround.TurntableDegreesPerSecond(119f, H, 105f), Is.EqualTo(26f));
+            Assert.That(MovingGround.InReversalWarning(114.5f, H, 105f), Is.True);
         }
     }
 }

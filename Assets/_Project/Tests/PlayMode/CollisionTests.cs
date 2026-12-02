@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using SquishyBump.Core;
 using SquishyBump.Physics;
@@ -10,7 +11,7 @@ using UnityEngine.TestTools;
 
 namespace SquishyBump.Tests.PlayMode
 {
-    /// <summary>SB-12: CollisionResolver on real fighter prefabs (T02, Wobble, stun).</summary>
+    /// <summary>SB-12: CollisionResolver on real fighter prefabs (T02, pure-physics knockback, velocity stun, charge cancel).</summary>
     public sealed class CollisionTests
     {
         const string Root = "Assets/_Project";
@@ -60,26 +61,26 @@ namespace SquishyBump.Tests.PlayMode
 
             resolver.Step(Time.fixedDeltaTime);
 
-            Assert.That(a.linearVelocity.x, Is.EqualTo(-1.4f).Within(1.4f * 0.02f));
-            Assert.That(b.linearVelocity.x, Is.EqualTo(3.4f).Within(3.4f * 0.02f));
+            Assert.That(a.linearVelocity.x, Is.EqualTo(-3.0f).Within(3.0f * 0.02f));
+            Assert.That(b.linearVelocity.x, Is.EqualTo(5.0f).Within(5.0f * 0.02f));
             Assert.That(hits, Has.Count.EqualTo(2));
-            Assert.That(resolver.GetWobble(1), Is.EqualTo(1));
-            Assert.That(resolver.GetWobble(2), Is.EqualTo(1));
             Assert.That(a.GetComponent<PlayerMotor>().IsStunned, Is.True);
         }
 
         [UnityTest]
-        public IEnumerator Hit_StunsForBasePlusWobbleAndIgnoresInput()
+        public IEnumerator Hit_StunsForVelocityScaledDurationAndIgnoresInput()
         {
             var a = Spawn(1, "Cat", 0f, 5f);
             Spawn(2, "Penguin", 0.9f, -3f);
             var motor = a.GetComponent<PlayerMotor>();
+            var hits = new List<FighterHit>();
+            resolver.Hit += hits.Add;
             yield return null;
 
             resolver.Step(Time.fixedDeltaTime);
 
-            // h = 1 after the hit: 0.15 + 0.02 = 0.17 s = 10 ticks.
-            var stunTicks = Mathf.RoundToInt(Balance.StunSeconds(1) / Time.fixedDeltaTime);
+            var hitOnA = hits.First(h => h.ReceiverId == 1);
+            var stunTicks = Mathf.RoundToInt(Balance.StunSeconds(hitOnA.Impulse, a.mass) / Time.fixedDeltaTime);
             for (var i = 0; i < stunTicks; i++)
             {
                 Assert.That(motor.IsStunned, Is.True, $"tick {i}");
@@ -99,35 +100,6 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(a.position.x, Is.Zero.Within(1e-4f));
             Assert.That(b.position.x, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(a.linearVelocity, Is.EqualTo(Vector3.zero));
-        }
-
-        [UnityTest]
-        public IEnumerator Wobble_DecaysEverySixSecondsAndIsCapped()
-        {
-            Spawn(1, "Cat", 0f, 0f);
-            var changes = new List<int>();
-            resolver.WobbleChanged += (_, wobble) => changes.Add(wobble);
-            var decayTicks = Mathf.RoundToInt(Balance.WobbleDecaySeconds / Time.fixedDeltaTime);
-            yield return null;
-
-            resolver.AddWobble(1, 2);
-            resolver.AddWobble(1, 50);
-            Assert.That(resolver.GetWobble(1), Is.EqualTo(Balance.WobbleMax));
-
-            for (var i = 0; i < decayTicks - 1; i++) resolver.Step(Time.fixedDeltaTime);
-            Assert.That(resolver.GetWobble(1), Is.EqualTo(Balance.WobbleMax));
-            resolver.Step(Time.fixedDeltaTime);
-            Assert.That(resolver.GetWobble(1), Is.EqualTo(Balance.WobbleMax - 1));
-
-            // A new hit source restarts the 6 s window.
-            for (var i = 0; i < decayTicks - 1; i++) resolver.Step(Time.fixedDeltaTime);
-            resolver.AddWobble(1, 1);
-            for (var i = 0; i < decayTicks - 1; i++) resolver.Step(Time.fixedDeltaTime);
-            Assert.That(resolver.GetWobble(1), Is.EqualTo(Balance.WobbleMax));
-
-            resolver.ResetWobble(1);
-            Assert.That(resolver.GetWobble(1), Is.Zero);
-            CollectionAssert.AreEqual(new[] { 2, 10, 9, 10, 0 }, changes);
         }
     }
 }

@@ -15,14 +15,17 @@ MonoBehaviour:
   levelNumber: 3
   arenaName: Cannon Court
   scenePath: Assets/_Project/Scenes/Levels/L3.unity
-  arenaRadiusMeters: 9
+  arenaRadiusMeters: 12
   spawnPoints:
-  - {x: 0, y: 0, z: 5.5}
-  - {x: 4.76314, y: 0, z: 2.75}
-  - {x: 4.76314, y: 0, z: -2.75}
-  - {x: -0, y: 0, z: -5.5}
-  - {x: -4.76314, y: 0, z: -2.75}
-  - {x: -4.76314, y: 0, z: 2.75}
+  - {x: 0, y: 0, z: 7.33333}
+  - {x: 6.35085, y: 0, z: 3.66667}
+  - {x: 6.35085, y: 0, z: -3.66667}
+  - {x: -0, y: 0, z: -7.33333}
+  - {x: -6.35085, y: 0, z: -3.66667}
+  - {x: -6.35085, y: 0, z: 3.66667}
   hazards: 0400000005000000
   endTrigger: 0
   endTriggerSeconds: 150
+  supportsOverdrive: 1
+  supportsGoldenCentreRing: 1
+  goldenCentreRingRadius: 2.5

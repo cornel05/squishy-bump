@@ -16,7 +16,7 @@ namespace SquishyBump.Tests.EditMode
         static readonly BalanceProfile Balance =
             AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Data}/Balance/BalanceProfile.asset");
 
-        static FighterBody Body(string fighter, float x, float velocityX, int wobble = 0, bool dashing = false)
+        static FighterBody Body(string fighter, float x, float velocityX, bool dashing = false)
         {
             var c = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/{fighter}.asset");
             return new FighterBody
@@ -25,7 +25,6 @@ namespace SquishyBump.Tests.EditMode
                 Velocity = new Vector3(velocityX, 0f, 0f),
                 Mass = c.Mass,
                 Radius = c.Radius,
-                Wobble = wobble,
                 Dashing = dashing,
             };
         }
@@ -36,48 +35,36 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void HeadOn_KnownSpeeds_MatchesImpulseFormula()
         {
-            // Two Normal fruits (10 kg), +5 and −3 m/s: j = 1.6 × 8 / 0.2 = 64 N·s.
+            // Two Normal fruits (10 kg), +5 and −3 m/s: j = 2.0 × 8 / 0.2 = 80 N·s.
             var a = Body("Normal", 0f, 5f);
             var b = Body("Normal", 0.9f, -3f);
 
             var touching = CollisionResolver.Resolve(ref a, ref b, Balance, out var impulseA, out var impulseB);
 
             Assert.That(touching, Is.True);
-            AssertWithinPercent(impulseA, 64f);
-            AssertWithinPercent(impulseB, 64f);
-            AssertWithinPercent(a.Velocity.x, -1.4f);
-            AssertWithinPercent(b.Velocity.x, 3.4f);
+            AssertWithinPercent(impulseA, 80f);
+            AssertWithinPercent(impulseB, 80f);
+            AssertWithinPercent(a.Velocity.x, -3.0f);
+            AssertWithinPercent(b.Velocity.x, 5.0f);
         }
 
-        // GDD 6.3 worked example: a dashing Normal fruit closes at 10 m/s on a stationary target.
-        [TestCase("Heavy", 0, 120.0f, 8.0f, 9.6f)]
-        [TestCase("Normal", 0, 100.0f, 10.0f, 8.0f)]
-        [TestCase("Light", 0, 82.4f, 11.8f, 6.6f)]
-        [TestCase("Heavy", 5, 192.0f, 12.8f, 9.6f)]
-        [TestCase("Normal", 5, 160.0f, 16.0f, 8.0f)]
-        [TestCase("Light", 5, 131.8f, 18.8f, 6.6f)]
-        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target, int wobble,
-            float receivedImpulse, float targetDeltaV, float attackerRecoil)
+        // T02 worked examples (v1.6): Normal 10 kg dashing at 10 m/s vs stationary target, b = 1.0, e = 1.0.
+        [TestCase("Heavy", 120.0f, 8.0f, 12.0f, 0.21f)]
+        [TestCase("Normal", 100.0f, 10.0f, 10.0f, 0.24f)]
+        [TestCase("Light", 82.4f, 11.8f, 8.24f, 0.27f)]
+        public void DashHit_OnStationaryTarget_MatchesWorkedExample(string target,
+            float receivedImpulse, float targetDeltaV, float attackerRecoil, float expectedStun)
         {
-            var attacker = Body("Normal", 0f, 10f, dashing: true);
-            var victim = Body(target, 0.9f, 0f, wobble);
+            const float speed = 10f;
+            var attacker = Body("Normal", 0f, speed, dashing: true);
+            var victim = Body(target, 0.9f, 0f);
 
             CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);
 
             AssertWithinPercent(impulse, receivedImpulse);
             AssertWithinPercent(victim.Velocity.x, targetDeltaV);
-            AssertWithinPercent(10f - attacker.Velocity.x, attackerRecoil);
-        }
-
-        [Test]
-        public void Knockback_AtHighWobble_IsCapped()
-        {
-            var attacker = Body("Normal", 0f, 10f);
-            var victim = Body("Normal", 0.9f, 0f, wobble: Balance.WobbleMax);
-
-            CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);
-
-            AssertWithinPercent(impulse, 80f * Balance.KnockbackCap);
+            AssertWithinPercent(speed - attacker.Velocity.x, attackerRecoil);
+            Assert.That(Balance.StunSeconds(impulse, victim.Mass), Is.EqualTo(expectedStun).Within(0.006f));
         }
 
         [Test]

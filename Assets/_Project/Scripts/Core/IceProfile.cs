@@ -11,6 +11,10 @@ namespace SquishyBump.Core
         [SerializeField] private int minimumSolid = 37;
         [SerializeField] private float waveSeconds = 3f;
         [SerializeField] private float chaosWaveSeconds = 3.5f;
+        [SerializeField] private float overdriveStartSeconds = 105f;
+        [SerializeField] private int overdriveMinimumSolid = 28;
+        [SerializeField] private float overdriveWaveSeconds = 2.2f;
+        [SerializeField] private float overdriveChaosWaveSeconds = 2.5f;
         [SerializeField] private float secondPhaseSeconds = 30f;
         [SerializeField] private float thirdPhaseSeconds = 60f;
         [SerializeField] private float chaosPhaseSeconds = 45f;
@@ -29,6 +33,10 @@ namespace SquishyBump.Core
         public int MinimumSolid => minimumSolid;
         public float WaveSeconds => waveSeconds;
         public float ChaosWaveSeconds => chaosWaveSeconds;
+        public float OverdriveStartSeconds => overdriveStartSeconds;
+        public int OverdriveMinimumSolid => overdriveMinimumSolid;
+        public float OverdriveWaveSeconds => overdriveWaveSeconds;
+        public float OverdriveChaosWaveSeconds => overdriveChaosWaveSeconds;
         public float SecondPhaseSeconds => secondPhaseSeconds;
         public float ThirdPhaseSeconds => thirdPhaseSeconds;
         public float ChaosPhaseSeconds => chaosPhaseSeconds;

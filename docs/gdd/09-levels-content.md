@@ -10,7 +10,7 @@ Single Player and Multiplayer use the same layouts. Single Player has one human 
 
 | Level | Design role | Key challenge |
 |---|---|---|
-| L1 Training Ring | Learn controls, collisions and watching the floor | Four-ring tropical island in an inflatable pool whose outer rings drop away, H01 (Section 7.1) · visual scale 0.95× |
+| L1 Training Ring | Learn controls, collisions and watching the floor | Four-ring tropical island in an inflatable pool whose outer rings flood in sequence, H01 (Section 7.1) · visual scale 0.95× |
 | L2 Moving Ground | Adjust position while the floor moves | Spinning circus music-box turntable H02, counter-rotating obstacle ring H07 and pusher blocks H03 (Section 7.2) · visual scale 0.80× |
 | L3 Cannon Court | Watch opponents and environmental danger at once | Toy fishing-game board with air cannons H04 and fire cannons H05 around the rim (Section 7.3) · visual scale 0.60× |
 | L4 Frost Ring | Control slides and leave floor that is about to vanish | Christmas snow-village frozen pond of 61 cracking hex ice tiles H06 (Section 7.4) · visual scale 0.90× |
@@ -36,7 +36,7 @@ All arenas share the movement, collision and ring-out rules. A fighter that fall
 
 Design goal. A wide, simple space where newcomers learn controls, collisions and the distance to the edge, then learn to watch the floor itself. Until the first ring drops at 45 s, pressure comes mainly from other fighters, so players feel how direction and position matter.
 
-Layout and spawns. A circular tropical island of radius 12 m set inside an inflatable pool (`Map1Demo.glb`), with no wall to stop fighters falling. It is split into four concentric 3 m rings (`Vong1.glb`–`Vong4.glb`: 12–9, 9–6, 6–3 and 3–0 m); each ring is one H01 drop. The six spawns sit on a circle of radius 6 m, 60° apart, on the inner edge of the second band, so the first drop never removes a spawn. Three round pool floats (`PhaoTron1.glb`–`PhaoTron3.glb`) and three unicorn floats (`PhaoUnicorn1.glb`–`PhaoUnicorn3.glb`) bob in the surrounding water alongside decorative palms and chests; decorations never touch the play area or hide the edge. Fighter visual scale on L1 is 0.95× (physics collider unchanged).
+Layout and spawns. Đảo nhiệt đới tròn bán kính 12 m trong bể đồ chơi đặt giữa cửa hàng Squishy Cup. Viền bể thấp, kệ và đồ chơi hậu cảnh dùng màu pastel dịu để vùng chơi dễ đọc. Thành bể ở ngoài vùng chơi và chỉ để hiển thị. It is split into four concentric 3 m rings (`Vong1.glb`–`Vong4.glb`: 12–9, 9–6, 6–3 and 3–0 m); each ring floods in one H01 wave. The six spawns sit on a circle of radius 6 m, 60° apart, on the inner edge of the second band, so the first drop never removes a spawn. Three round pool floats (`PhaoTron1.glb`–`PhaoTron3.glb`) and three unicorn floats (`PhaoUnicorn1.glb`–`PhaoUnicorn3.glb`) bob in the surrounding water. Trên đảo, đá, thân cây cọ và thân rương cản người chơi. Khi nước bắt đầu tràn vào một vành, collider trên vành đó tắt. Các vật thể chìm xuống rồi khuất khi nước phủ qua, còn sàn giữ nguyên vị trí. Tán lá, phao và nước là phần trang trí. Fighter visual scale on L1 is 0.95× (physics collider unchanged).
 
 *Figure 4: Training Ring layout*
 
@@ -64,11 +64,11 @@ Specific tests. Run full movement cycles with all three weight classes and all b
 
 Design goal. Make players watch both opponents and environmental danger. The floor stays flat to focus on two challenges: a directional gust and a radial blast.
 
-Layout and spawns. A round floor of radius 9 m built on a toy fishing-game board over blue interlocking foam tiles (`Map3.glb`), framed by plush sea toys (purple octopus, orange fish, yellow starfish, sandcastles and toy fishing rods). The six spawns sit on a circle of radius 5.5 m. Four cannons stand just outside the rim at radius 9.9 m: fire cannons at 45° and 225°, air cannons at 135° and 315°, initially aimed at the centre. Decorative props have colliders disabled so they never block movement. Fighter visual scale on L3 is 0.60× (physics collider unchanged).
+Layout and spawns. Đĩa xám nổi ở giữa có bán kính 12 m, ngang bãi cát Map 1. Chỉ mặt trên đĩa có collider. Lòng xám trũng và vỏ đỏ là vùng rơi. The disc sits on a toy fishing-game board over blue interlocking foam tiles (`Map3.glb`), framed by plush sea toys (purple octopus, orange fish, yellow starfish, sandcastles and toy fishing rods). The six spawns sit on a circle of radius 7.33 m. Pháo khí có thể bắn từ cả bốn miệng cá trên vành đỏ, trong đó hai miệng cá dùng chung với pháo lửa. Cùng một vòng đỏ bán kính 4 m hiển thị cảnh báo và sáng liên tục trong 0,45 giây khi nổ. Vệt cháy sau nổ phủ cùng bán kính 4 m. Đường kính viên đạn đạt 7,2 m khi bay. Decorative props have colliders disabled so they never block movement. Fighter visual scale on L3 is 0.60× (physics collider unchanged).
 
 *Figure 6: Cannon Court layout*
 
-Hazard operation. Air cannons H04 and fire cannons H05 follow Section 7.3: each sweeps ±60° at 30°/s and fires every 5 s, and the four are staggered by 1.25 s to spread the danger. An air cannon glows and shows a 15° half-
+Hazard operation. Air cannons H04 and fire cannons H05 follow Section 7.3: Fire cannons sweep towards the playable disc. Fire and air alternate every 4 s starting with fire. Each gust picks a random fish mouth without an immediate repeat and points through the centre. An air cannon glows and shows a 15° half-
 
 angle cone before it fires; a fire cannon marks the landing spot before the blast, and the landing marker and the later burning patch must look different.
 
@@ -128,7 +128,7 @@ The five arenas teach the challenges step by step: L1 focuses on controls, colli
 |---|---|---|---|
 | L1 | Wide arena island; the outer ring drops at 45, 75, 105 and 135 s | D1 | 60 s |
 | L2 | Rings reverse every 15 s; a box passes each point every 8 s; pusher blocks cross every 8–12 s | D1–D2 | 70 s |
-| L3 | Four cannons fire every 5 s, staggered by 1.25 s | D1–D3 | 75 s |
+| L3 | Four cannons fire in rotation every 4 s, starting at 4 s | D1–D3 | 75 s |
 | L4 | Tile waves every 3 s; 2, then 3, then 4 tiles | D2–D4 | 75 s |
 | L5 | Cannons every 4 s; tile waves every 3.5 s, more tiles after 45 s | D3–D5 | 85 s |
 

@@ -63,6 +63,8 @@ namespace SquishyBump.App
         private AudioDirector sfxPlayer;
         private readonly HashSet<ulong> dashing = new();
         private readonly HashSet<Collider> nearBoxes = new();
+        private GameObject goldenRingObject;
+        private Material goldenRingMaterial;
         private bool hitStopping;
         private bool pausesGame;
         private readonly HashSet<ulong> pendingDisconnects = new();
@@ -84,7 +86,7 @@ namespace SquishyBump.App
         private IReadOnlyList<LobbyPlayer> singleRoster;
         private readonly Dictionary<ushort, BotBrain> bots = new();
         private BotNavigationWorld navigationWorld;
-        private uint nextNavigationTick;
+        private double nextNavigationTick;
         public IBotNavigationSnapshot BotNavigation { get; private set; }
         public IReadOnlyDictionary<ushort, BotBrain> Bots => bots;
         public void ConfigureBots(BotProfile profile)
@@ -99,6 +101,11 @@ namespace SquishyBump.App
             singleRoster = round.Fruits.Select((fruit, i) => new LobbyPlayer(i == 0 ? 0UL : (ulong)(FirstBotId + i), fruit, false)).ToArray();
             for (var i = 0; i < round.Tiers.Count; i++) singleProfiles[(ushort)(FirstBotId + i + 1)] = setup.BotProfile(round.Tiers[i]);
         }
+        private TutorialProfile tutorialProfile;
+        private TutorialSession tutorial;
+        private bool tutorialOffered;
+        public TutorialSession Tutorial => tutorial;
+        public void ConfigureTutorial(TutorialProfile profile) => tutorialProfile = profile;
 
         public MatchDirector Director { get; private set; }
         public IReadOnlyList<Fighter> Fighters => fighters;
@@ -201,6 +208,7 @@ namespace SquishyBump.App
             public Renderer[] VisibleRenderers;
             public bool Out;
             public int BotTier;
+            public float FacingYaw;
         }
 
         private void Start()
@@ -240,7 +248,6 @@ namespace SquishyBump.App
                 };
                 clientView.ViewSpawned += (id, view) =>
                 {
-                    Hud.Register(id, view.transform, view.GetComponent<SphereCollider>().radius + 0.5f);
                     if (id == (ushort)networkManager.LocalClientId)
                         Hud.SetFruit(view.GetComponent<FighterProfileApplier>()?.Fruit);
                     if (hudSnapshot != null) RefreshClientHud(hudSnapshot);
@@ -253,6 +260,16 @@ namespace SquishyBump.App
         public void StartMatch()
         {
             if (Started || !bootstrap.Session.CanSimulateGameplay) return;
+            if (tutorial != null) return;
+            if (!tutorialOffered && tutorialProfile != null && TutorialFlow.ShouldRun(pausesGame, level,
+                bootstrap.Saved.TutorialCompleted, bootstrap.Saved.TutorialSkipped))
+            {
+                tutorialOffered = true;
+                if (overlay != null) overlay.HideCard();
+                tutorial = new TutorialSession(bootstrap, tutorialProfile, balance, bounds, fighterPrefabs[singleRoster?[0].Fruit ?? 0],
+                    cameraRig, transform, () => localInput.Sample(), FinishTutorial);
+                return;
+            }
             bootstrap.LockLanRoster();
             resolver = gameObject.AddComponent<CollisionResolver>();
             resolver.Configure(balance);
@@ -275,11 +292,9 @@ namespace SquishyBump.App
                     VisibleRenderers = go.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray(),
                 };
                 fighters.Add(f);
-                Hud.Register(id, f.Motor.transform, go.GetComponent<SphereCollider>().radius + 0.5f);
-                Hud.SetWobble(id, 0, true);
                 var profile = singleProfiles.TryGetValue(id, out var assigned) ? assigned : botProfile;
                 if (id >= FirstBotId && profile != null)
-                { f.BotTier = profile.Tier; bots[id] = new BotBrain(profile, id, seed); }
+                { f.BotTier = profile.Tier; bots[id] = new BotBrain(profile, id, seed, f.Motor.FighterClass, balance); }
                 resolver.Register(f.Id, f.Motor);
                 fighterPhysics.Add(f.Id, f.Motor);
                 if (id != 0 && id < FirstBotId) inboxes[id] = new InputInbox();
@@ -293,12 +308,13 @@ namespace SquishyBump.App
             if (cameraRig != null) cameraRig.Follow(fighters[0].Motor.transform);
             Hud.SetFruit(fighters[0].Motor.GetComponent<FighterProfileApplier>()?.Fruit, fighters[0].Fruit);
             Hud.SetRemaining(fighters.Count, fighters.Count);
-            resolver.WobbleChanged += Director.SetWobble;
             bootstrap.Session.PeerLeft += OnPeerLeft;
             resolver.Hit += OnHit;
             resolver.Contact += OnContact;
             foreach (var f in fighters)
+            {
                 if (f.Visual != null) f.Visual.TookOff += OnTookOff;
+            }
             Director.ResultConfirmed += _ =>
             {
                 Sound(Sfx.Win, cameraRig != null ? cameraRig.transform.position : Vector3.zero);
@@ -308,6 +324,7 @@ namespace SquishyBump.App
                 if (pausesGame && Director.Rule == MatchRule.Rank && level == 5) bootstrap.RecordRank(Director.Scores.Points(0));
             };
             foreach (var ice in hazardList.OfType<IceTiles>()) ice.SetSeed(seed);
+            foreach (var cannons in hazardList.OfType<Cannons>()) cannons.SetSeed(seed);
             foreach (var h in hazardList) h.Bind(bootstrap.EventSink, fighterPhysics);
             if (bots.Count > 0) navigationWorld = new BotNavigationWorld(bounds.transform.position, balance, hazardList);
             bootstrap.Sync.InputReceived += OnRemoteInput;
@@ -323,6 +340,18 @@ namespace SquishyBump.App
         }
 
         private static float SpawnLift(GameObject prefab) => prefab.GetComponent<SphereCollider>().radius;
+
+        private void FinishTutorial(bool skipped)
+        {
+            if (skipped) bootstrap.Saved.TutorialSkipped = true;
+            else bootstrap.Saved.TutorialCompleted = true;
+            bootstrap.WriteSave();
+            tutorial.Dispose(); tutorial = null;
+            Cursor.lockState = CursorLockMode.Locked;
+            // B02/thẻ điều khiển sau bài tập, rồi mới countdown; đồng hồ hazard chưa từng chạy.
+            if (overlay != null) overlay.ShowCard("Training Ring", "WASD move | Space jump | Shift dash", introSeconds);
+            StartWhenReady = true;
+        }
 
         private void Update()
         {
@@ -353,6 +382,11 @@ namespace SquishyBump.App
             // HUD for the host's local fighter (id 0); display only.
             if (overlay != null && Started && Director != null)
                 overlay.ShowHud(Director.Lives(0), Director.Rule == MatchRule.Rank ? balance.Lives : 1);
+            if (goldenRingMaterial != null)
+            {
+                var alpha = 0.55f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f);
+                goldenRingMaterial.color = new Color(1f, 0.84f, 0.1f, alpha);
+            }
 
         }
 
@@ -431,7 +465,7 @@ namespace SquishyBump.App
             var local = localInput.Sample();
             var sensedFighters = fighters.Select(f => new BotFighter(f.Id, f.Motor.transform.position,
                 f.Motor.GetComponent<Rigidbody>().linearVelocity, !f.Out,
-                f.Motor.GetComponent<Rigidbody>().mass, resolver.GetWobble(f.Id))).ToArray();
+                f.Motor.GetComponent<Rigidbody>().mass, f.FacingYaw, f.Motor.IsDashing)).ToArray();
             var radius = bounds.OuterRadius;
             if (ringDrop != null && goTick != 0)
             {
@@ -442,7 +476,9 @@ namespace SquishyBump.App
             {
                 BotNavigation = navigationWorld.Capture(bounds.OuterRadius, Director.ElapsedTicks, dt);
                 var fastest = bots.Values.Max(b => b.DecisionRateHz);
-                nextNavigationTick = tick + (uint)Mathf.Max(1, Mathf.RoundToInt(1f / (fastest * dt)));
+                var period = System.Math.Max(1d, 1d / (fastest * dt));
+                if (nextNavigationTick == 0 || tick - nextNavigationTick > period) nextNavigationTick = tick;
+                nextNavigationTick += period;
             }
 
             foreach (var f in fighters)
@@ -458,11 +494,14 @@ namespace SquishyBump.App
                 if (bots.TryGetValue(f.Id, out var brain))
                     input = brain.Step(bootstrap.Session.CanSimulateGameplay, playing, !f.Out,
                         f.Motor.IsDashing, f.Motor.DashReady, f.Motor.transform.position,
-                        f.Motor.transform.eulerAngles.y, bounds.transform.position, radius, sensedFighters, dt, BotNavigation);
+                        f.FacingYaw, bounds.transform.position, radius, sensedFighters, dt, BotNavigation,
+                        balance.TimeLimitSeconds - Director.ElapsedTicks * dt, finalWarningSeconds, Director.ElapsedTicks * dt);
                 // Countdown and idle slots send an empty command; motors still integrate gravity and traction.
                 if (!playing || (f.Id >= FirstBotId && !bots.ContainsKey(f.Id)))
                     input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
+                f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
+                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
             }
             resolver.Step(dt);
             if (playing)
@@ -490,7 +529,6 @@ namespace SquishyBump.App
             Hud.SetClock(Director.ElapsedTicks * dt);
             Hud.SetRemaining(Director.AliveFighters.Count, fighters.Count);
             Hud.SetDash(fighters[0].Motor.DashCooldownTicks * dt);
-            foreach (var f in fighters) Hud.SetWobble(f.Id, resolver.GetWobble(f.Id), !f.Out);
 
             if (tick % snapshotEveryTicks == 0) bootstrap.Sync.BroadcastSnapshot(Snapshot(tick));
         }
@@ -501,9 +539,8 @@ namespace SquishyBump.App
             var flags = (f.Motor.IsDashing ? FighterFlags.Dashing : 0) | (f.Motor.IsStunned ? FighterFlags.Stunned : 0)
                 | (f.Out ? FighterFlags.Out : 0) | (Director.IsRespawning(f.Id) ? FighterFlags.Respawning : 0)
                 | (Director.IsInvulnerable(f.Id) ? FighterFlags.Invulnerable : 0);
-            var wobble = (byte)Mathf.Clamp(resolver.GetWobble(f.Id), 0, byte.MaxValue);
             var lastInput = inboxes.TryGetValue(f.Id, out var inbox) ? inbox.LastProcessed : 0u;
-            return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, wobble, (byte)Director.Lives(f.Id),
+            return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, (byte)Director.Lives(f.Id),
                 flags, lastInput, (ushort)f.Motor.DashCooldownTicks);
         }).ToArray());
 
@@ -540,7 +577,6 @@ namespace SquishyBump.App
             f.Motor.gameObject.SetActive(true);
             f.Out = false;
             resolver.Register(f.Id, f.Motor);
-            resolver.ResetWobble(f.Id);
             fighterPhysics.Add(f.Id, f.Motor);
             return true;
         }
@@ -554,7 +590,6 @@ namespace SquishyBump.App
             var rule = bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
             foreach (var f in snapshot.Fighters)
             {
-                Hud.SetWobble(f.Id, f.Wobble, (f.Flags & FighterFlags.Out) == 0);
                 if (f.Id == (ushort)networkManager.LocalClientId)
                 {
                     Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz);
@@ -566,6 +601,7 @@ namespace SquishyBump.App
 
         private void OnHit(FighterHit hit)
         {
+            Director.RecordBump(hit.OtherId, hit.Impulse);
             foreach (var f in fighters)
                 if ((f.Id == hit.ReceiverId || f.Id == hit.OtherId) && f.Visual != null) f.Visual.PlaySquash();
             if (hit.ReceiverId == 0 && cameraRig != null) cameraRig.Shake(hit.Impulse);
@@ -665,6 +701,9 @@ namespace SquishyBump.App
                     foreach (var c in hazardList.OfType<Cannons>())
                         if (e.Index < c.Count) Sound(Sfx.Cannon, c.Muzzle(e.Index));
                     break;
+                case HazardEventKind.OverdriveStart:
+                    Sound(Sfx.Overdrive, LocalFighterPosition());
+                    break;
             }
         }
 
@@ -718,9 +757,19 @@ namespace SquishyBump.App
                 foreach (var c in hazardList.OfType<Cannons>())
                     c.ApplyAim(e.Index, e.Aim, (int)(e.HostTick - go.GoTick));
             PlayHazardSound(e);
+            if (e.Kind == HazardEventKind.OverdriveStart)
+            {
+                if (overlay != null) overlay.ShowBanner("OVERDRIVE!", bannerSeconds);
+                return;
+            }
+            if (e.Kind == HazardEventKind.GoldenCentreRing)
+            {
+                ShowGoldenCentreRing();
+                return;
+            }
             if (e.Kind != HazardEventKind.RingDropWarning || ringDrop == null) return;
-            // B07 on L1: one banner per ring drop, under the clock.
-            if (overlay != null) overlay.ShowBanner($"Ring drop in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
+            // B07 on L1: one banner per flood, under the clock.
+            if (overlay != null) overlay.ShowBanner($"Flood in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
             // A client hears the event one trip late: start the telegraph as far in as the host time it renders.
             var elapsed = clientView?.Buffer.Newest != null
                 ? RingDrop.TelegraphElapsed(e.HostTick, balance.RingDropWarningSeconds,
@@ -729,8 +778,27 @@ namespace SquishyBump.App
             ringDrop.BeginWarning(e.Index, elapsed);
         }
 
+        private void ShowGoldenCentreRing()
+        {
+            if (goldenRingObject != null) { goldenRingObject.SetActive(true); return; }
+            var radius = balance != null ? balance.GoldenCentreRingRadius : 2.5f;
+            var center = bounds != null ? bounds.transform.position : Vector3.zero;
+            goldenRingObject = new GameObject("Golden Centre Ring", typeof(MeshFilter), typeof(MeshRenderer));
+            goldenRingObject.transform.position = center + Vector3.up * 0.03f;
+            goldenRingObject.GetComponent<MeshFilter>().sharedMesh = AnnulusMesh.Build(Mathf.Max(0.1f, radius - 0.18f), radius, 64);
+            var shader = Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                goldenRingMaterial = new Material(shader) { color = new Color(1f, 0.84f, 0.1f, 0.85f) };
+                goldenRingObject.GetComponent<MeshRenderer>().sharedMaterial = goldenRingMaterial;
+            }
+        }
+
         private void OnDestroy()
         {
+            if (goldenRingMaterial != null) Destroy(goldenRingMaterial);
+            if (goldenRingObject != null) Destroy(goldenRingObject);
+            tutorial?.Dispose();
             if (bootstrap != null)
             {
                 bootstrap.Session.StateChanged -= OnSessionState;

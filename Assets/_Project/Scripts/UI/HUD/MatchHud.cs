@@ -7,23 +7,9 @@ using UnityEngine.UI;
 
 namespace SquishyBump.UI
 {
-    /// <summary>HUD chỉ nhận trạng thái đã xác nhận từ App; không sửa gameplay (GDD 11.2).</summary>
+    /// <summary>HUD chỉ nhận trạng thái đã xác nhận từ App; không sửa gameplay (GDD 11.2, v1.5).</summary>
     public sealed class MatchHud : MonoBehaviour
     {
-        private sealed class Tag
-        {
-            public Transform Target;
-            public float Height;
-            public Text Label;
-            public bool Alive;
-            public Renderer[] Body;
-            public ushort Id;
-            public Vector2 ScreenPoint;
-        }
-
-        private readonly Dictionary<ushort, Tag> tags = new();
-        private readonly List<Tag> layout = new(6);
-        private readonly List<Rect> occupied = new(6);
         private Canvas canvas;
         private Text clock, ringCaption, remaining, fruit, classBadge, dash, boardRanks, boardValues;
         private Image badgeBackground, avatar, board;
@@ -35,7 +21,6 @@ namespace SquishyBump.UI
         private Texture2D ringTexture;
         private BalanceProfile balance;
         private int level;
-        private const float TagGapPixels = 6;
 
         public string ClockText => clock.text;
         public Color ClockColor => clock.color;
@@ -213,7 +198,19 @@ namespace SquishyBump.UI
             var seconds = Mathf.Max(0, until - elapsedSeconds);
             var whole = Mathf.CeilToInt(seconds);
             clock.text = $"{whole / 60:00}:{whole % 60:00}";
-            clock.color = seconds <= 10 ? Color.red : UiFactory.Teal;
+            if (seconds <= 10)
+            {
+                clock.color = Color.red;
+            }
+            else if (level >= 2 && elapsedSeconds >= balance.OverdriveStartSeconds)
+            {
+                var pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+                clock.color = Color.Lerp(new Color(1f, 0.718f, 0.012f), new Color(1f, 0.9f, 0.45f), pulse);
+            }
+            else
+            {
+                clock.color = UiFactory.Teal;
+            }
         }
 
         public void SetRemaining(int alive, int total) => remaining.text = $"Fruit {alive}/{total}";
@@ -230,115 +227,10 @@ namespace SquishyBump.UI
 
         public void SetDash(float seconds)
         {
-            seconds = Mathf.Clamp(seconds, 0, balance.DashCooldownSeconds);
-            dash.text = seconds > 0 ? $"Dash {seconds:0.0} s" : "Dash READY";
-            dashRing.fillAmount = 1 - seconds / balance.DashCooldownSeconds;
-            dashRing.color = seconds > 0 ? Color.white : Color.green;
-        }
-
-        public void Register(ushort id, Transform target, float height)
-        {
-            if (tags.ContainsKey(id)) return;
-            var label = Label($"Wobble {id}", Vector2.one * 0.5f, Vector2.zero, new Vector2(110, 50), 30);
-            // Điểm bám là đáy nhãn: toàn bộ chữ nằm phía trên hình quả, không cắt qua đầu.
-            label.rectTransform.pivot = new Vector2(0.5f, 0);
-            tags.Add(id, new Tag { Id = id, Target = target, Height = height, Label = label,
-                Body = target.GetComponentsInChildren<Renderer>().Where(r => r.enabled &&
-                    (r is MeshRenderer || r is SkinnedMeshRenderer)).ToArray() });
-        }
-
-        public void SetWobble(ushort id, int hits, bool alive)
-        {
-            if (!tags.TryGetValue(id, out var tag)) return;
-            tag.Alive = alive;
-            tag.Label.text = $"×{hits}";
-            tag.Label.color = hits >= 5 ? Color.red : Color.white;
-        }
-
-        private void LateUpdate()
-        {
-            var camera = Camera.main;
-            if (camera == null) return;
-            var parent = (RectTransform)canvas.transform;
-            layout.Clear(); occupied.Clear();
-            foreach (var tag in tags.Values)
-            {
-                var point = tag.Target != null ? camera.WorldToScreenPoint(tag.Target.position + Vector3.up * tag.Height) : Vector3.back;
-                var bodyArea = tag.Alive && tag.Target != null && tag.Target.gameObject.activeInHierarchy ?
-                    CollectBodyAreas(camera, tag.Body) : null;
-                if (bodyArea.HasValue)
-                    point = new Vector3(bodyArea.Value.center.x,
-                        bodyArea.Value.yMax + TagGapPixels * canvas.scaleFactor, 1);
-                var size = tag.Label.rectTransform.rect.size * canvas.scaleFactor;
-                var visible = tag.Alive && tag.Target != null && tag.Target.gameObject.activeInHierarchy && point.z > 0 &&
-                    point.x >= size.x * 0.5f && point.x <= Screen.width - size.x * 0.5f &&
-                    point.y >= 0 && point.y + size.y <= Screen.height;
-                tag.Label.gameObject.SetActive(visible);
-                if (!visible) continue;
-                tag.ScreenPoint = point;
-                layout.Add(tag);
-            }
-            // Xếp từ thấp lên cao: chỉ nâng nhãn bị chạm, không đưa chữ xuống che quả.
-            layout.Sort((a, b) =>
-            {
-                var vertical = a.ScreenPoint.y.CompareTo(b.ScreenPoint.y);
-                return vertical != 0 ? vertical : a.Id.CompareTo(b.Id);
-            });
-            foreach (var tag in layout)
-            {
-                var stroke = 4 * canvas.scaleFactor; // Outline 2 px mỗi phía, theo reference canvas.
-                var width = tag.Label.preferredWidth * canvas.scaleFactor + stroke;
-                var height = tag.Label.preferredHeight * canvas.scaleFactor + stroke;
-                var centerY = tag.ScreenPoint.y + tag.Label.rectTransform.rect.height * canvas.scaleFactor * 0.5f;
-                var area = new Rect(tag.ScreenPoint.x - width * 0.5f, centerY - height * 0.5f, width, height);
-                for (var attempt = 0; attempt <= occupied.Count; attempt++)
-                {
-                    var moved = false;
-                    foreach (var other in occupied)
-                    {
-                        if (!area.Overlaps(other)) continue;
-                        var lift = other.yMax + TagGapPixels * canvas.scaleFactor - area.yMin;
-                        tag.ScreenPoint.y += lift; area.y += lift; moved = true; break;
-                    }
-                    if (!moved) break;
-                }
-                if (tag.ScreenPoint.y + tag.Label.rectTransform.rect.height * canvas.scaleFactor > Screen.height)
-                { tag.Label.gameObject.SetActive(false); continue; }
-                occupied.Add(area);
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, tag.ScreenPoint, null, out var local);
-                // Local point dùng gốc giữa canvas; các tag được đặt bằng localPosition.
-                tag.Label.rectTransform.localPosition = local;
-            }
-        }
-
-        private Rect? CollectBodyAreas(Camera camera, Renderer[] renderers)
-        {
-            Rect? bodyArea = null;
-            foreach (var renderer in renderers)
-            {
-                if (renderer == null || !renderer.gameObject.activeInHierarchy) continue;
-                if (camera.WorldToScreenPoint(renderer.bounds.center).z <= 0) continue;
-                var bounds = renderer.localBounds;
-                var min = Vector2.one * float.PositiveInfinity;
-                var max = Vector2.one * float.NegativeInfinity;
-                for (var i = 0; i < 8; i++)
-                {
-                    var corner = bounds.center + Vector3.Scale(bounds.extents,
-                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    var screen = camera.WorldToScreenPoint(renderer.localToWorldMatrix.MultiplyPoint3x4(corner));
-                    if (screen.z <= 0) continue;
-                    min = Vector2.Min(min, screen); max = Vector2.Max(max, screen);
-                }
-                if (float.IsPositiveInfinity(min.x)) continue;
-                var area = Rect.MinMaxRect(Mathf.Max(0, min.x), Mathf.Max(0, min.y),
-                    Mathf.Min(Screen.width, max.x), Mathf.Min(Screen.height, max.y));
-                if (area.width <= 0 || area.height <= 0) continue;
-                occupied.Add(area);
-                bodyArea = bodyArea.HasValue ? Rect.MinMaxRect(
-                    Mathf.Min(bodyArea.Value.xMin, area.xMin), Mathf.Min(bodyArea.Value.yMin, area.yMin),
-                    Mathf.Max(bodyArea.Value.xMax, area.xMax), Mathf.Max(bodyArea.Value.yMax, area.yMax)) : area;
-            }
-            return bodyArea;
+            seconds = Mathf.Clamp(seconds, 0f, balance.DashCooldownSeconds);
+            dash.text = seconds > 0f ? $"Dash {seconds:0.0} s" : "Dash READY";
+            dashRing.fillAmount = balance.DashCooldownSeconds > 0f ? 1f - seconds / balance.DashCooldownSeconds : 1f;
+            dashRing.color = seconds > 0f ? Color.white : Color.green;
         }
 
         private void OnDestroy()

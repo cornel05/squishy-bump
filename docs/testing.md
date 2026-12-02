@@ -1,4 +1,20 @@
-﻿# Testing
+# Testing
+
+## Lượt thử SB-85 ngày 30/11/2026 — v1.6 Single-Press Newtonian Dash, Rolling Movement & Interim Dash/Push Tuning (WIP)
+
+Nhánh `feat/SB-85-newtonian-dash-rolling-tuning` (Đình Duy `cornel05`, base `7f1f1a2`): `tools/verify.ps1` → **VERIFY: PASS** (`Compile: OK (0 warnings)`, **EditMode 461/461**), `python tools/check_repo.py` → **PASS (0 problems)**, `tools/build-windows.ps1` → **BUILD: PASS** (`0 errors, 3845 MB`).
+
+- **NOTE (Chưa chốt cuối / WIP):** Bộ thông số **Dash** (`dashImpulse = 50 N·s`, `dashBonus = 1.0`), **Push** (`restitution = 1.0`), và việc gỡ bỏ **Elastic Charging Logic (Squish-Charge)** chỉ là trạng thái thử nghiệm tạm thời, **không phải giá trị chốt cuối** và sẽ còn tiếp tục chỉnh sửa trong thời gian tới.
+- **Physics / Sync / Rolling / Arena Overdrive / Golden Centre Ring:** `BalanceProfileTests`, `PlayerMotorTests`, `CollisionResolverTests`, `SyncTests`, `PresentationTests` (`Upright == false`, rolling qua `AngularVelocity`) và toàn bộ 461 ca EditMode đạt. Trong lượt chạy `tools/verify.ps1 -PlayMode` trước khi sửa byte snapshot ở `MatchHostTests.cs:56` (`225 -> 219`, 9 header + 6 × 35 B), 94/101 ca runnable + 2 ca WindowsPlayer-only skipped đạt; 6 ca Monte-Carlo `BotAcceptanceTests` (`AI3`: 6/20 thắng + 6 hòa, `AI4` D2–D1: 17/20, D3–D2: 8/20 + 8 hòa, D4–D3: 6/20 + 6 hòa, D5–D4: 0/20 + 14 hòa, `AI6` D4 `MovingGround`: 11/16) chưa đạt ngưỡng GDD A.7 do lực Dash/Push và Elastic Charging Logic đang ở mức tạm thời chưa chốt.
+
+## Lượt thử SB-84 ngày 30/11/2026 — v1.5 Squish-Charge, Overdrive & Golden Centre Ring
+
+Nhánh `feat/SB-84-squish-charge-overdrive` (Đình Duy `cornel05`, base `63913e6`): `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (`Compile: OK (0 warnings)`, **EditMode 472/472**, **PlayMode 102 passed / 0 failed / 2 skipped**), `python tools/check_repo.py` → **PASS (0 problems)**.
+
+- **T01 / T02 / Physics & Collisions:** `BalanceProfileTests`, `PlayerMotorTests`, `CollisionResolverTests`, `CollisionTests` đạt các công thức Quick Dash (`80 N·s`), Squish-Charge (`80–120 N·s`, `b = 1.25–1.50`), stun theo `Δv` (`0.15–0.38 s`), và ngắt charge (`1.0 s` recovery cooldown) khi trúng đòn `>= 30 N·s`.
+- **T07 / Overdrive & Golden Centre Ring:** `RankMatchTests`, `SurvivalMatchTests`, `CannonsTests`, `CannonsPlayTests`, `MovingGroundTests`, `MovingGroundPlayTests`, `PusherBlocksTests`, `ChaosArenaTests` xác nhận sự kiện `OverdriveStart` (`105 s`), `GoldenCentreRing` (`140 s`), và xếp hạng `150 s` theo khoảng cách XZ tới `(0,0)` với dung sai hòa `0.05 m`.
+- **T10 / Ice Field Overdrive:** `IceFieldTests` và `IceArenaTests` xác nhận sàn L4/L5 giữ tối thiểu `37` ô trước `105 s`, `28` ô trong Overdrive (`105–150 s`) và liên thông BFS.
+- **UI / Net / AI / Audio:** `SyncTests`, `MatchHudTests`, `TutorialFlowTests`, `TutorialPlayTests`, `AudioFeedbackTests`, `BotBrainTests`, `BotDifficultyTests`, `BotAcceptanceTests`, `RankRunTests` đạt. Hai test `[UnityPlatform(RuntimePlatform.WindowsPlayer)]` (`HudPlayerVisualTests.WindowsPlayer_HudAndTrackedTags_AspectSweep`, `ResultsSpectatorTests.WindowsPlayer_ResultAndScoreboardLayoutsAtFourResolutions`) bị `Skipped:Ignored` trong batchmode Editor (chưa build lại standalone Windows Player).
 
 ## Lượt thử SB-20 ngày 21/11/2026 — phục hồi phiên LAN
 
@@ -252,13 +268,13 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T10 | pass (Native PlayMode, 120 s mô phỏng) | 21/11/2026 | SB-44 / base `c293fe1` | Codex | 61 collider thật; kiểm tra từng tick ≥37 và BFS; xem bằng chứng bên dưới. |
 | T11 | Một phần — Survival loopback + Rank EditMode đạt | 24/11/2026 | SB-30 trên `main` | Codex / Duy | Peer gửi input rồi rớt; loại ở tick host, motor dừng, trận tiếp tục, lobby mở lại admission; Rank giữ điểm/không respawn trong EditMode; LAN riêng máy chưa chạy. |
 | T12 | pass (PlayMode loopback) | 21/11/2026 | SB-20 recovery, base `39bfc7f` | Codex | Client L1 về MainMenu và hiện thông báo khi host đóng phiên. |
-| T13 | not run | | | | |
+| T13 | PASS tự động A.7 (Editor) | 25/11/2026 | 020bfb0 + SB47 source manifest | Nhật / Codex | [Báo cáo và XML](testing/sb47-bot-difficulty.md); 10/10 ca AI, chưa merge PR |
 | T14 | not run | | | | |
 | T15 | fail — delayed local response | 21/11/2026 | v0.1.0 / `4f0c0de` | Codex | MPP L3, nominal 100 ms RTT / 2% loss. Client moved on 6/6 instrumented inputs after 344–354 ms. Gust warning matched the rendered host tick and aim. See T15 evidence above. |
 | T16 | cut | 16/11/2026 | | Đình Duy | Out of A02 scope: D36 (#82). |
 | T17 | cut | 16/11/2026 | | Đình Duy | Out of A02 scope: D37 (#83). |
-| T18 | not run | | | | |
-| T19 | not run | | | | |
+| T18 | Một phần (model và loopback) | 24/11/2026 | SB-29, nền `3cef5f0` | Codex | Bảng loại 25 tổ hợp phòng 2–6 người/1–5 màn; loopback hiện có kiểm L1–L5, host spectate, hòa chung kết. Chưa chạy 6 người/5 màn và 4 người/3 màn trên PC riêng. [Báo cáo](testing/sb29-survival.md). |
+| T19 | Một phần: cutscene Single Player | 28/11/2026 | base 020bfb0 + SB-71 | Nhật / Codex | [PlayMode](testing/sb71-evidence/single-player-playmode.xml); phần Relay chưa chạy |
 | T20 | not run | | | | |
 
 ### SB-44 — L4/H06 Native, 21/11/2026
@@ -671,6 +687,230 @@ Xác minh nguồn cuối SB-32 ngày 24/11/2026: release Windows **Succeeded: 0 
 - Rebuild `Assets/_Project/Scenes/Levels/L1.unity` qua `LevelArtSceneBuilder.BuildL1` (`BuildL1 exit: 0`).
 - Bổ sung `RingDropTests.TargetWaterY_RisesWithEachDroppedBandAndSubmergesRingAtEnd` (EditMode) và kiểm tra `Water` bắt đầu tại `-0.25m`, dâng sau khi `Band 0` rụng và vượt `0.2m` nhấn chìm ring khi 4 vòng rụng trong `LevelArtTests` (PlayMode).
 - Kết quả: `tools/verify.ps1 -PlayMode` → **VERIFY: PASS** (**377** EditMode, **89** PlayMode passed, **2** skipped `Skipped:Ignored`, **0** cảnh báo `SquishyBump.*`). Chưa build Windows `.exe` hoặc mở game kiểm tra bằng mắt.
+
+## 24/11/2026 · SB-29 — đối chiếu bảng loại và T18 Một phần
+
+Nền `3cef5f0`, nhánh `feat/SB-29-survival-evidence`. Bổ sung 25 tổ hợp phòng
+2–6 người/1–5 màn với oracle độc lập; kiểm đúng người bị loại, hạng cuối và một
+champion. Verifier Native PASS: 381 EditMode +76 PlayMode, 0 lỗi/cảnh báo C#,
+1 skip HudVisual dành riêng Windows Player. Ba ca Survival lobby (L1–L5,
+host spectate, hòa chung kết) đạt qua NGO loopback cùng tiến trình. Repo checker
+PASS (0 problems). Runtime không đổi, không build release mới.
+T18 nhiều máy giữ chưa đạt; [bằng chứng và bảng nghiệm thu](testing/sb29-survival.md).
+
+### SB-47 — bằng chứng WIP ngày 22/11/2026, chưa nghiệm thu
+
+Worktree `squishy-bump-sb47`, nhánh `feat/SB-47-bot-difficulty`, nền PR #104
+`88d41f1` (đã tích hợp main `05fb37a`), WIP trước tích hợp giữ trong stash
+`5e43708f1b2131c52a543ae741dfadbd53a550f7`. Chưa có commit/PR cho SB-47. Giữ thông số
+GDD A.5; không đánh dấu T13.
+
+- Hồi quy nhịp quyết định: Native **205 đạt/4 lỗi** trước sửa, sau sửa **209/209 EditMode**.
+  Trong cửa sổ 10 s ở bước 60 Hz, năm bậc giữ trung bình 4/5/6/8/10 Hz. Lưu
+  `TestResults/SB47-DecisionCadenceBeforeFix.*`; các bộ EditMode sau cũng chứa ca này.
+- Hồi quy ô đích A*: `SB47-GridGoalBeforeFix.*` **0 đạt/1 lỗi**, đứng đúng tâm ô đích
+  lệch (-0.5,-0.5) vẫn có hai lần anti-stuck. Đo tiến bộ tới ô đích thực tế đã sửa lỗi;
+  bộ sau đó **219/219 EditMode**. Không dùng ngưỡng anti-stuck làm sai số tới waypoint.
+- AI-1: bản sau sửa ô đích chạy **25 lượt**, D1–D5, seed 18–22 cho mỗi bậc, hạng
+  Nặng/Vừa/Nhẹ luân phiên theo fixture, **120 s/lượt ở bước 60 Hz**. Dùng prefab,
+  PlayerMotor, CollisionResolver, PhysX và RingDrop L1 thật; không tạo kết quả bằng
+  cách chỉnh vị trí trong lúc đo. `SB47-AI1AfterFix.xml/log` **1/1 đạt**, 92.896 s
+  thời gian thực, không lần rơi nào trong 25 lượt. Đồng hồ driver chạy trực tiếp vì
+  MatchDirector không chấp nhận trận một người. Không phải full session hay player build.
+  Oracle D1 tính mọi lần rơi trong đủ 120 s; bản đo ban đầu có hai lần rơi và chưa đạt.
+- Hồi quy thiếu ô an toàn: `SB47-NoSafeCellBeforeFix.*` **0/1 lỗi**, quay về tâm đang
+  có D=0.95 khi không có ô D<0.2. Thêm fallback chọn danger thấp nhất trong vùng tới
+  được; bộ EditMode lúc đó **220/220**, 0 skip/lỗi/cảnh báo compile. Đây là mốc trước
+  các sửa clock/waypoint/footprint tiếp theo, không xác nhận mã WIP mới nhất đã xanh.
+- AI-2: 15 lượt cố định (D3–D5 × seed 18–22), 60 s/lượt, cùng ba hạng cân luân phiên,
+  H06/Frost Ring và PhysX thật. Ghi mọi lần tâm quả vào ô Cracking; đánh giá tại lúc
+  ô Fallen, không bỏ lượt rơi, trường hợp còn Cracking cuối cửa sổ ghi unresolved.
+  Ca còn rơi trước 60 s cũng được báo lỗi. Bản đầu `SB47-AI2BeforeArrivalFix.*`:
+  D3 **3/3**, D4 **4/7**, D5 **6/12** lần rời ô đúng hạn; vẫn có nhiều lượt rơi vào
+  lỗ khác nên chưa đạt. Các bản trung gian tiếp tục thất bại và giữ XML/log riêng.
+  Bản Native gần nhất `SB47-AI2ArrivalClock.*`: D3 **6/7**, D4 **11/14**, D5 **10/15**;
+  vẫn dưới 90%, có lượt rơi nên **AI-2 FAIL**. Trace `SB47-AI2Trace.*` cho thấy một
+  ca D4 phanh về 0 khi chưa rời ô đang nứt, dùng để sửa waypoint/phanh tiếp theo.
+
+Bản sửa vị trí liên tục/footprint đã chạy trên nền mới: **264/264 EditMode**, 0 lỗi,
+skip/cảnh báo C#, gồm hồi quy clock cảnh báo và footprint các hình. AI-2Footprint
+vẫn thất bại: D3 **11/12**, D4 **12/15**, D5 **11/14**; D5 không rơi trong cả năm lượt
+nhưng tỷ lệ rời ô vẫn chưa đủ. Hồi quy `SB47-RoamDangerBeforeFix.*` **0/1 lỗi**:
+Roam cố giữ tâm sàn có D=0.25 thay vì tới ô ít nguy hiểm, dù chưa cần Evade (D≥0.5).
+Sau sửa ưu tiên danger rồi khoảng cách tới tâm, **265/265 EditMode** đạt. AI-2Roam:
+D3 **10/10**, D4 **13/15**, D5 **12/15**; D3 seed20 và D5 seed19 còn rơi. **AI-2
+vẫn FAIL**, đang đo trace chi tiết; không bỏ lượt lỗi hoặc thay seed để đạt tỷ lệ.
+
+Lượt Native ban đầu từng không thực thi vì quota xét duyệt đến 03:15. Sau khi mốc
+đó đã qua, lệnh được gửi lại qua cổng xét duyệt bình thường. Unity thoát 198 khi Hub
+không chạy; mở Hub MSIX đã cài ở chế độ nền làm mới dịch vụ giấy phép hiện có,
+reimport thoát 0 và các bộ Native trên chạy được. Không kích hoạt giấy phép mới,
+không dùng đường khác để vượt cổng xét duyệt. Quota/giấy phép không còn là chặn hiện tại.
+
+Các fixture AI-3/AI-4 đã được biên dịch trong bộ Native trên, **chưa chạy**: mỗi cặp 20
+match L1, seed 18–37 cố định, đổi phía/fruit mỗi lượt, cùng hạng Vừa, motor/physics/
+hazard/MatchDirector thật. Hòa vẫn nằm trong mẫu 20 trận. Ngưỡng AI-3 là 16–20 thắng,
+AI-4 từng cặp liền kề là 11–15 thắng. Chưa có số liệu tỷ lệ thắng nào từ các fixture này.
+
+Cần chạy lại AI-1 và toàn bộ `tools/verify.ps1 -PlayMode` trên bản cuối; hoàn tất
+AI-2–AI-6, profiler và build Windows trước khi kết luận. Chưa có bằng chứng T13,
+T04/T07 đầy đủ, playtest người thật, chất lượng hình ảnh hoặc LAN nhiều PC. Mốc T05
+PlayMode tự động do main `05fb37a` bổ sung được giữ nguyên trong bảng, không phải
+bằng chứng do SB-47 tạo và chưa thay thế kiểm tra luồng progression/bot A.6 của SB-26.
+
+
+### SB-47 — nghiệm thu T13 nguồn cuối ngày 25/11/2026
+
+Tiếp tục từ WIP 22/11 ở trên; nguồn nhánh `feat/SB-47-bot-difficulty`, tích hợp
+main `020bfb0` qua `99be17c`. Nhật/Codex chạy `tools/verify.ps1 -PlayMode`:
+**VERIFY: PASS**, **421 EditMode + 99 PlayMode đạt**, 0 lỗi/cảnh báo C#, 2 skip
+hình ảnh do Null renderer. Cả 10 ca BotAcceptanceTests đạt, không skip ca AI.
+Fingerprint nguồn và XML: [báo cáo SB-47](testing/sb47-bot-difficulty.md),
+[summary](testing/sb47-evidence/summary.json), [manifest](testing/sb47-evidence/manifest.json).
+
+- AI-1: 25 lượt 120s, không rơi. AI-2: D3 16/16, D4 16/17, D5 15/15.
+- AI-3: 18/20. AI-4 bậc cao thắng 14/20, 14/20, 11/20, 13/20;
+  một hòa D3/D2 vẫn nằm trong 20 trận.
+- AI-5: ba lượt L5, 2315 mẫu đủ năm bot sống, mean 0.6259ms;
+  từng lượt 0.7026/0.5729/0.5680ms, p95 2.5733/2.0786/2.0145ms.
+  Ryzen7 6800H/16 logical, Native Editor/Null renderer, profiler bật;
+  đây không phải T14/FPS player.
+- AI-6: D4 H07 10/14, H03 25/28; D5 H07 9/12, H03 46/49;
+  0 unresolved, không kẹt >3s. Hồi quy chống kẹt và số lần thực trong XML.
+  Oracle tính né sớm theo quỹ đạo và giữ mọi contact là lỗi; không đổi seed/ngưỡng.
+
+Lần verifier đầu 97 pass/2 fail được giữ làm before-global-fixes.xml: L1 mất 19
+material mặc định glTFast, fixture lobby đụng race thay avatar. Editor API lưu
+material persistent/gán đúng 19 tham chiếu; fixture chờ avatar, giữ assertion/timeout.
+Sáu ca đích sau sửa đều đạt rồi mới chạy verifier toàn bộ trên nguồn cuối.
+T13 đạt tự động; issue #38 đã lưu/đọc lại 4/4. Chưa có bằng chứng LAN nhiều PC,
+playtest ngoài nhóm hoặc full T07 từ bộ này. Release Windows **BUILD: PASS**, 0 errors, 3845 MB (6 phút 40 giây).
+Scanner GUID bổ trợ: 783 tệp, 4 lỗi URP cũ trùng baseline SB-32, 0 warning;
+file URP không đổi với main, không ghi scanner GUID PASS. Smoke và phạm vi được ghi bên dưới; chờ PR review.
+
+Smoke bản Windows vừa build: headless 50 giây, managed assemblies tải xong,
+process còn chạy, 0 exception, save.json không đổi; chỉ dừng PID smoke do công cụ
+tạo. Log/JSON trong sb47-evidence; không dùng smoke này làm bằng chứng gameplay,
+renderer, LAN hoặc FPS. Chờ cornel05 review PR; không tự merge.
+
+# SB-50 — bằng chứng bổ sung 21/11/2026, chưa nghiệm thu tutorial
+
+Nhánh `feat/SB-50-l1-tutorial`, base `c293fe1`: source compile bằng Roslyn đi kèm
+Unity 6000.3.28f1; 13 ca assertion `TutorialFlowTests` chạy ngoài Unity đạt. Phạm vi:
+thứ tự năm bước, nhảy phải rời sàn rồi đáp xuống, rơi/reset giữ bước, bỏ qua ở từng
+bước đúng một lần, quyền host và chỉ mở ở Single L1 chưa hoàn thành/bỏ qua.
+
+Chưa chạy `TutorialPlayTests`: motor thật qua năm bước và đồ chơi, reset sau rơi,
+hazard không chạy, skip qua LevelLauncher tạo sáu quả mới với cooldown/Wobble sạch,
+và JSON save tương thích v1. Chưa kiểm tra hiển thị badge, dấu sàn, trail, chuột/UI
+hoặc người mới hoàn thành ≤90 giây. Không có Windows build từ nhánh này.
+
+`ProjectScaffold.Run` dừng exit198 (`No valid Unity Editor license found`, log
+`TestResults/SB50Scaffold.log`). TutorialProfile.asset và gán MatchSetup chưa được
+Editor sinh; thiếu sáu meta mới. Không ghi YAML/GUID tay. Sau khi license hoạt động
+phải chạy scaffold, verify -PlayMode, check_repo và build. SB-18 chưa tích hợp: main
+hiện vẫn có các slot bot idle; chưa xác nhận tiêu chí **bot D1 vào sau tutorial**.
+Lượt `tools/verify.ps1 -PlayMode` chọn live Editor do lockfile còn sau lần startup
+thất bại, rồi dừng vì không tìm thấy CLI `unity`; không có XML NUnit. Không sửa cache/lock
+để vượt gate và không dùng kết quả compile Roslyn thay nghiệm thu Unity.
+
+MenuFlowTests bỏ qua tutorial trong save test vì kiểm tra menu/pause có phạm vi riêng;
+TutorialPlayTests giữ đầy đủ luồng tập và skip. Các ca này đều chưa được Unity chạy.
+
+
+### SB-50 — kiểm tra tutorial L1 ngày 27/11/2026
+
+Worktree `feat/SB-50-l1-tutorial` trên main `020bfb0`. EditMode sau tích hợp
+đạt 390/390. Sau khi tạo TutorialProfile và nối MatchSetup bằng Editor API,
+PlayMode lọc `TutorialPlayTests` đạt 3/3: qua năm bước bằng motor thật,
+cờ lưu tương thích save v1, và bỏ qua để bắt đầu trận với sáu fighter mới.
+Bằng chứng local trong `TestResults/SB50-EditMode.xml` và
+`TestResults/SB50-PlayMode.xml`. Đang xác minh toàn repo và build Windows.
+
+
+Lần verifier đầu trên nguồn có asset tutorial: 390 EditMode đạt; PlayMode
+79 đạt, 13 lỗi, 2 skip. Mười hai ca L1 chờ trận trong khi fixture đang ở
+tutorial; ca LAN host spectate chờ avatar tới quầy. Các fixture kiểm trận
+giờ khai báo save đã học xong, còn TutorialPlayTests vẫn dùng save mới.
+Dùng lại hai sửa hồi quy chung từ commit 7b101d6 của PR #133 (material
+mặc định của L1 và race thay avatar lobby). Lần chạy lại đang thực hiện.
+
+
+Lần PlayMode toàn bộ sau sửa, 27/11/2026: **92 đạt, 0 lỗi, 2 skip**.
+Hai ca skip cần Windows Player có renderer. Chạy Unity 6000.3.28f1 batch
+PlayMode bằng helper của repo do lock Editor còn sót ở đầu lượt; báo cáo
+[bộ PlayMode](testing/sb50-evidence/playmode.xml) và [ba ca tutorial](testing/sb50-evidence/tutorial-playmode.xml)
+giữ kết quả từng ca, lược output dài của Unity. XML nguyên gốc ở TestResults.
+
+### SB-71 — B01/B09, 28/11/2026
+
+Unity 6000.3.28f1 PlayMode lọc `SinglePlayerRunTests` trên base `020bfb0`
+đạt **4/4**, không cảnh báo C#. B01 mở từ màn chọn luật, có phụ đề, Skip
+đưa vào lobby rồi L1. B09 chỉ xuất hiện ở kết quả lượt đã hoàn tất; cả
+Survival lẫn Rank được chạy đủ năm sàn. Skip B09 giữ nguyên kết quả,
+và các màn trung gian không phát đoạn kết. Báo cáo NUnit trong
+[SB-71 evidence](testing/sb71-evidence/single-player-playmode.xml).
+T19 mới có bằng chứng phần cutscene trong Editor. Relay và kiểm tra
+hình ảnh trên Windows Player vẫn chưa thực hiện.
+
+Verifier toàn bộ được chạy cùng hai sửa hồi quy đã kiểm chứng từ #133:
+material mặc định của Roundcube L1 và chờ đúng avatar trong fixture LAN.
+
+Verifier nguồn cuối `tools/verify.ps1 -PlayMode` → **VERIFY: PASS**:
+377 EditMode và 89 PlayMode đạt, 0 lỗi, 0 cảnh báo C#. Hai ca hình ảnh cần
+renderer Windows Player được skip. [XML kiểm thử](testing/sb71-evidence).
+
+### D59 · Đĩa chơi Cannon Court · 01/12/2026
+
+Unity batch đạt 17/17 EditMode cho ConfigurationAssetTests và CannonsTests. PlayMode đạt 2/2, gồm LevelArtTests ca L3 xác nhận đĩa xám khớp mặt collider bán kính 12 m, lòng trũng không đỡ nhân vật và pháo ở bán kính 13,2 m, cùng CannonsPlayTests xác nhận luồng khí và đạn pháo lửa. Build Windows đạt 0 lỗi. Chưa có lượt chơi tương tác hoặc thử LAN nhiều máy.
+
+### D60 · Pháo cá Cannon Court · 01/12/2026
+
+Unity đạt 7/7 EditMode và 4/4 PlayMode. Ca L3 xác nhận bốn họng pháo khớp các điểm gắn ở miệng cá, dùng URP Lit, không có collider và ngắm vào đĩa xám. Các ca hồi quy xác nhận luồng khí, điểm rơi đạn và cơ chế L5. Build Windows thành công với 0 lỗi. Chưa kiểm tra hình ảnh bằng lượt chơi tương tác.
+
+### D61 · Vùng nổ pháo lửa Cannon Court · 01/12/2026
+
+PlayMode đạt 2/2. Ca pháo cá đo bán kính vòng 4,5 m và kiểm tra đạn đẩy, cộng Wobble ở 4,4 m, không tác động ở 4,6 m tính từ tâm cảnh báo. Build Windows thành công với 0 lỗi.
+
+### D62 · Hiển thị vòng nổ và đạn pháo Map 3 · 01/12/2026
+
+PlayMode đạt 2/2. Ca pháo cá xác nhận viên đạn đạt đường kính 8,1 m, vòng cảnh báo giữ tâm khi hiển thị hiệu ứng nổ, và vệt cháy xuất hiện sau hiệu ứng. Build Windows thành công với 0 lỗi. Chưa kiểm tra hình ảnh bằng lượt chơi trực tiếp.
+
+### D63 · Bán kính vệt cháy Map 3 · 01/12/2026
+
+PlayMode đạt 2/2. Vệt cháy có cùng bán kính hiển thị 4,5 m với vòng cảnh báo và cộng Wobble ở 4,4 m sau một giây, không tác động ở 4,6 m. Build Windows thành công với 0 lỗi.
+
+### D64 · Bán kính pháo lửa 4 m · 01/12/2026
+
+PlayMode đạt 2/2. Vòng cảnh báo và vệt cháy cùng bán kính 4 m, viên đạn đạt đường kính 7,2 m. Vùng nổ và vệt cháy tác động ở 3,9 m, không tác động ở 4,1 m. Build Windows thành công với 0 lỗi.
+
+### D65 · Hiệu ứng gió pháo khí Map 3 · 01/12/2026
+
+PlayMode đạt 2/2 cho cơ chế pháo hiện có. Mã hiển thị, lực đẩy và cảnh báo bot dùng chung nửa góc 24° trên Map 3. Build Windows thành công với 0 lỗi. Chưa kiểm tra vệt gió bằng lượt chơi trực tiếp.
+
+### D68 · Nhịp bắn pháo Map 3 · 01/12/2026
+
+PlayMode đạt 3/3, gồm hai ca pháo và một ca scene Map 3. Kiểm thử xác nhận các phát ở giây 4, 6, 8, 10 và 12. Build Windows thành công với 0 lỗi.
+
+### D69 · Khoảng cách 4 giây giữa các phát pháo Map 3 · 01/12/2026
+
+PlayMode đạt 3/3, gồm ca kiểm tra scene Map 3 và lịch bắn ở giây 4, 8, 12, 16, 20. Build Windows thành công với 0 lỗi.
+
+### D70 · Phễu bốn hướng Map 3 · 01/12/2026
+
+PlayMode đạt 6/6. Với seed 42, 18 lượt gió đi qua tâm, dùng đủ bốn miệng cá và không lặp ngay. Mỗi lượt chỉ có một phát khí, đẩy nhân vật ở tâm và không đẩy nhân vật ngoài phễu. Kiểm tra scene Map 3 và hồi quy Map 5 đều đạt. Build Windows thành công với 0 lỗi. Chưa thử LAN trên hai máy.
+
+### D71 · Tăng tầm và lực phễu Map 3 · 01/12/2026
+
+PlayMode đạt 6/6 cho pháo, scene Map 3 và hồi quy Map 5. Build Windows thành công với 0 lỗi. Chưa đánh giá cảm giác lực đẩy bằng lượt chơi trực tiếp.
+
+### D72 · Texture vệt cháy Map 3 · 01/12/2026
+
+PlayMode đạt 6/6. Ca pháo cá xác nhận texture được nạp, hiển thị trong pha vệt cháy và tắt khi hết hiệu lực. Build Windows thành công với 0 lỗi. Chưa kiểm tra hiển thị texture bằng lượt chơi trực tiếp.
+
+### Xác minh nhánh map-3 · 01/12/2026
+
+Trên nhánh tách trực tiếp từ main: check_repo PASS, tools/verify.ps1 PASS (377 EditMode, 0 lỗi, 0 cảnh báo mã dự án). PlayMode đạt 6/6 cho pháo, scene Map 3 và hồi quy Map 5. Ca pháo lửa xác nhận xung lực cố định 135 N·s ở 1 m và 3,9 m.
 
 ### D75 · Quả cầu tuyết Map 4 · 01/12/2026
 

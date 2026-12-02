@@ -5,11 +5,11 @@ using UnityEngine;
 namespace SquishyBump.Hazards
 {
     /// <summary>
-    /// L2 Moving Ground: H02 turntable (radius 4 m, 20°/s, reverses every 15 s with a 2 s ramp, amber arrows 2 s
-    /// before) and H07 obstacle ring (4–6.5 m, turning against it at 15°/s, three boxes at 5.9 m). GDD 7.2, 6.5.
+    /// L2 Moving Ground: H02 turntable (radius 4 m, 20°/s -> 26°/s Overdrive, reverses every 15 s -> 11 s with a 2 s ramp,
+    /// amber arrows 2 s before) and H07 obstacle ring (4–6.5 m, turning against it at 15°/s -> 19.5°/s, three boxes at 5.9 m).
     /// Builds its own floor from <see cref="HazardProfile"/>. Both rings are kinematic and report
     /// v_surface = ω × r_c so the motor's traction rule carries fruits. A box touching a fruit gives
-    /// J_b = 50 N·s · K(h) · normalize(t̂ + 0.5 r̂) and +1 Wobble, once per 0.5 s per fruit and box.
+    /// J_b = 60 N·s · normalize(t̂ + 0.5 r̂), once per 0.5 s per fruit and box.
     /// </summary>
     public sealed class MovingGround : MonoBehaviour, IHazard, IBotHazardHints
     {
@@ -116,12 +116,15 @@ namespace SquishyBump.Hazards
             fighters = fighterPhysics;
         }
 
+        private float OverdriveStartSeconds => balance != null ? balance.OverdriveStartSeconds : 105f;
+
         public void CollectBotWarnings(List<BotHazardWarning> warnings, int playingTicks, float dt)
         {
             var t = playingTicks * dt;
-            if (InReversalWarning(t, hazards))
+            var od = OverdriveStartSeconds;
+            if (InReversalWarning(t, hazards, od))
             {
-                var next = (Mathf.FloorToInt(t / hazards.TurntableReversalSeconds) + 1) * hazards.TurntableReversalSeconds;
+                var next = NextReversalSeconds(t, hazards, od);
                 warnings.Add(new BotHazardWarning(BotAwareness.TurntableReversal, BotHazardShape.Circle,
                     new Vector2(transform.position.x, transform.position.z), new Vector2(hazards.TurntableRadius, 0),
                     0, next - t));
@@ -133,7 +136,7 @@ namespace SquishyBump.Hazards
                 warnings.Add(new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box,
                     new Vector2(center.x, center.z), new Vector2(size.x, size.z), box.transform.eulerAngles.y, 0));
                 // D5 có TimeToImpact: dự đoán 1 s từ chuyển động hộp đang nhìn thấy, không đọc lịch chưa cảnh báo.
-                var futureAngle = RingAngle(t + 1f, hazards);
+                var futureAngle = RingAngle(t + 1f, hazards, od);
                 var future = transform.TransformPoint(Quaternion.Euler(0, futureAngle, 0) * box.transform.localPosition);
                 warnings.Add(new BotHazardWarning(BotAwareness.TimeToImpact, BotHazardShape.Box,
                     new Vector2(future.x, future.z), new Vector2(size.x, size.z),
@@ -144,11 +147,13 @@ namespace SquishyBump.Hazards
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
             var t = playingTicks * dt;
+            var od = OverdriveStartSeconds;
             Pose(t);
 
             // Announce each reversal when its warning starts, carrying the tick the reversal begins.
             var next = announcedReversal + 1;
-            var reversalTick = Mathf.RoundToInt(next * hazards.TurntableReversalSeconds / dt);
+            var reversalSeconds = ReversalTimeAtIndex(next, hazards, od);
+            var reversalTick = Mathf.RoundToInt(reversalSeconds / dt);
             if (sink != null && playingTicks >= reversalTick - Mathf.RoundToInt(hazards.TurntableWarningSeconds / dt))
             {
                 announcedReversal = next;
@@ -164,13 +169,14 @@ namespace SquishyBump.Hazards
         private void Pose(float t)
         {
             Seconds = t;
+            var od = OverdriveStartSeconds;
             var rotation = transform.rotation;
-            turntable.MoveRotation(rotation * Quaternion.Euler(0f, TurntableAngle(t, hazards), 0f));
-            ring.MoveRotation(rotation * Quaternion.Euler(0f, RingAngle(t, hazards), 0f));
-            var warning = InReversalWarning(t, hazards);
+            turntable.MoveRotation(rotation * Quaternion.Euler(0f, TurntableAngle(t, hazards, od), 0f));
+            ring.MoveRotation(rotation * Quaternion.Euler(0f, RingAngle(t, hazards, od), 0f));
+            var warning = InReversalWarning(t, hazards, od);
             foreach (var a in arrows) a.material.color = warning ? TelegraphColors.Amber : arrowColor;
             // Arrows point along the current turning direction.
-            var backwards = TurntableDegreesPerSecond(t, hazards) < 0f;
+            var backwards = TurntableDegreesPerSecond(t, hazards, od) < 0f;
             for (var i = 0; i < arrowRoots.Count; i++)
             {
                 var dir = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
@@ -182,7 +188,7 @@ namespace SquishyBump.Hazards
         private void HitFighters(int tick, float dt)
         {
             var lockout = Mathf.RoundToInt(hazards.ObstacleRehitSeconds / dt);
-            var omega = RingDegreesPerSecond(Seconds, hazards);
+            var omega = RingDegreesPerSecond(Seconds, hazards, OverdriveStartSeconds);
             for (var b = 0; b < boxes.Count; b++)
             {
                 var box = boxes[b];
@@ -196,41 +202,98 @@ namespace SquishyBump.Hazards
                     if (lastHit.TryGetValue((b, id), out var at) && tick - at < lockout) continue;
                     lastHit[(b, id)] = tick;
                     var radial = t.position - transform.position;
-                    var j = BoxImpulse(radial, omega, fighters.GetWobble(id), balance, hazards);
+                    var j = BoxImpulse(radial, omega, hazards);
                     fighters.AddImpulse(id, j);
-                    fighters.AddWobble(id, hazards.ObstacleWobble);
                 }
             }
         }
 
-        /// <summary>J_b = J · K(h) · normalize(t̂ + k·r̂), t̂ the box's travel direction (GDD 6.5).</summary>
-        public static Vector3 BoxImpulse(Vector3 radialFromCentre, float ringDegreesPerSecond, int wobble,
-            BalanceProfile balance, HazardProfile hazards)
+        /// <summary>J_b = J · normalize(t̂ + k·r̂), t̂ the box's travel direction (v1.5).</summary>
+        public static Vector3 BoxImpulse(Vector3 radialFromCentre, float ringDegreesPerSecond, HazardProfile hazards)
         {
             var r = new Vector3(radialFromCentre.x, 0f, radialFromCentre.z).normalized;
             // Positive yaw rate turns clockwise seen from above: travel = ŷ × r̂ · sign(ω) in Unity's left-handed frame.
             var travel = Vector3.Cross(Vector3.up, r) * Mathf.Sign(ringDegreesPerSecond);
-            return hazards.ObstacleImpulse * balance.Knockback(wobble) *
-                (travel + hazards.ObstacleRadialShare * r).normalized;
+            return hazards.ObstacleImpulse * (travel + hazards.ObstacleRadialShare * r).normalized;
         }
 
-        /// <summary>Turntable yaw rate: +ω, reversing every period with a linear ramp that starts at each reversal.</summary>
-        public static float TurntableDegreesPerSecond(float t, HazardProfile h)
+        private static int PreOverdriveReversalCount(HazardProfile h, float overdriveStartSeconds) =>
+            Mathf.RoundToInt(overdriveStartSeconds / h.TurntableReversalSeconds);
+
+        private static float ReversalTimeAtIndex(int index, HazardProfile h, float overdriveStartSeconds)
+        {
+            var preCount = PreOverdriveReversalCount(h, overdriveStartSeconds);
+            return index <= preCount
+                ? index * h.TurntableReversalSeconds
+                : overdriveStartSeconds + (index - preCount) * h.OverdriveTurntableReversalSeconds;
+        }
+
+        private static float NextReversalSeconds(float t, HazardProfile h, float overdriveStartSeconds)
+        {
+            if (t < overdriveStartSeconds)
+                return (Mathf.FloorToInt(t / h.TurntableReversalSeconds) + 1) * h.TurntableReversalSeconds;
+            var tau = t - overdriveStartSeconds;
+            return overdriveStartSeconds + (Mathf.FloorToInt(tau / h.OverdriveTurntableReversalSeconds) + 1) * h.OverdriveTurntableReversalSeconds;
+        }
+
+        /// <summary>Turntable yaw rate: +ω, reversing every period with a linear ramp; speeds up at Overdrive.</summary>
+        public static float TurntableDegreesPerSecond(float t, HazardProfile h, float overdriveStartSeconds = 105f)
         {
             var w = h.TurntableDegreesPerSecond;
-            var k = Mathf.FloorToInt(t / h.TurntableReversalSeconds);
-            var sign = k % 2 == 0 ? 1f : -1f;
-            var into = t - k * h.TurntableReversalSeconds;
-            if (k == 0 || into >= h.TurntableRampSeconds) return sign * w;
-            return Mathf.Lerp(-sign * w, sign * w, into / h.TurntableRampSeconds);
+            var ramp = h.TurntableRampSeconds;
+            if (t < overdriveStartSeconds)
+            {
+                var k = Mathf.FloorToInt(t / h.TurntableReversalSeconds);
+                var sign = k % 2 == 0 ? 1f : -1f;
+                var into = t - k * h.TurntableReversalSeconds;
+                if (k == 0 || into >= ramp) return sign * w;
+                return Mathf.Lerp(-sign * w, sign * w, into / ramp);
+            }
+
+            var preCount = PreOverdriveReversalCount(h, overdriveStartSeconds);
+            var wOd = h.OverdriveTurntableDegreesPerSecond;
+            var pOd = h.OverdriveTurntableReversalSeconds;
+            var tau = t - overdriveStartSeconds;
+            var kOd = Mathf.FloorToInt(tau / pOd);
+            var signOd = (preCount + kOd) % 2 == 0 ? 1f : -1f;
+            var intoOd = tau - kOd * pOd;
+            if (intoOd >= ramp) return signOd * wOd;
+            var prevRate = kOd == 0 ? (preCount % 2 == 0 ? -w : w) : -signOd * wOd;
+            return Mathf.Lerp(prevRate, signOd * wOd, intoOd / ramp);
         }
 
-        /// <summary>Integral of the yaw rate: the linear ramp from −ω to +ω adds no angle.</summary>
-        public static float TurntableAngle(float t, HazardProfile h)
+        /// <summary>Integral of the yaw rate across pre-overdrive and overdrive intervals.</summary>
+        public static float TurntableAngle(float t, HazardProfile h, float overdriveStartSeconds = 105f)
         {
             var w = h.TurntableDegreesPerSecond;
             var period = h.TurntableReversalSeconds;
             var ramp = h.TurntableRampSeconds;
+            if (t <= overdriveStartSeconds)
+                return PreOverdriveAngle(t, w, period, ramp);
+
+            var baseAngle = PreOverdriveAngle(overdriveStartSeconds, w, period, ramp);
+            var preCount = PreOverdriveReversalCount(h, overdriveStartSeconds);
+            var wOd = h.OverdriveTurntableDegreesPerSecond;
+            var pOd = h.OverdriveTurntableReversalSeconds;
+            var tau = t - overdriveStartSeconds;
+            var kOd = Mathf.FloorToInt(tau / pOd);
+            var angle = baseAngle;
+            for (var j = 0; j < kOd; j++)
+            {
+                var s = (preCount + j) % 2 == 0 ? 1f : -1f;
+                var prev = j == 0 ? (preCount % 2 == 0 ? -w : w) : -s * wOd;
+                angle += 0.5f * (prev + s * wOd) * ramp + s * wOd * (pOd - ramp);
+            }
+            var sign = (preCount + kOd) % 2 == 0 ? 1f : -1f;
+            var prevRate = kOd == 0 ? (preCount % 2 == 0 ? -w : w) : -sign * wOd;
+            var into = tau - kOd * pOd;
+            if (into < ramp)
+                return angle + prevRate * into + 0.5f * (sign * wOd - prevRate) * into * into / ramp;
+            return angle + 0.5f * (prevRate + sign * wOd) * ramp + sign * wOd * (into - ramp);
+        }
+
+        private static float PreOverdriveAngle(float t, float w, float period, float ramp)
+        {
             var k = Mathf.FloorToInt(t / period);
             var angle = 0f;
             for (var j = 0; j < k; j++) angle += (j % 2 == 0 ? 1f : -1f) * w * (j == 0 ? period : period - ramp);
@@ -239,24 +302,32 @@ namespace SquishyBump.Hazards
             if (k == 0) return angle + w * into;
             if (into < ramp)
             {
-                // ∫ of a line from −sign·w to +sign·w over [0, into].
                 var x = into / ramp;
                 return angle + sign * w * ramp * (x * x - x);
             }
             return angle + sign * w * (into - ramp);
         }
 
-        public static float RingDegreesPerSecond(float t, HazardProfile h) =>
-            -TurntableDegreesPerSecond(t, h) * h.ObstacleRingDegreesPerSecond / h.TurntableDegreesPerSecond;
-
-        public static float RingAngle(float t, HazardProfile h) =>
-            -TurntableAngle(t, h) * h.ObstacleRingDegreesPerSecond / h.TurntableDegreesPerSecond;
-
-        public static bool InReversalWarning(float t, HazardProfile h)
+        public static float RingDegreesPerSecond(float t, HazardProfile h, float overdriveStartSeconds = 105f)
         {
-            var next = (Mathf.FloorToInt(t / h.TurntableReversalSeconds) + 1) * h.TurntableReversalSeconds;
-            return next - t <= h.TurntableWarningSeconds;
+            var ratio = t >= overdriveStartSeconds
+                ? h.OverdriveObstacleRingDegreesPerSecond / h.OverdriveTurntableDegreesPerSecond
+                : h.ObstacleRingDegreesPerSecond / h.TurntableDegreesPerSecond;
+            return -TurntableDegreesPerSecond(t, h, overdriveStartSeconds) * ratio;
         }
+
+        public static float RingAngle(float t, HazardProfile h, float overdriveStartSeconds = 105f)
+        {
+            var normalRatio = h.ObstacleRingDegreesPerSecond / h.TurntableDegreesPerSecond;
+            if (t <= overdriveStartSeconds) return -TurntableAngle(t, h, overdriveStartSeconds) * normalRatio;
+            var baseTurn = TurntableAngle(overdriveStartSeconds, h, overdriveStartSeconds);
+            var odRatio = h.OverdriveObstacleRingDegreesPerSecond / h.OverdriveTurntableDegreesPerSecond;
+            var extraTurn = TurntableAngle(t, h, overdriveStartSeconds) - baseTurn;
+            return -(baseTurn * normalRatio + extraTurn * odRatio);
+        }
+
+        public static bool InReversalWarning(float t, HazardProfile h, float overdriveStartSeconds = 105f) =>
+            NextReversalSeconds(t, h, overdriveStartSeconds) - t <= h.TurntableWarningSeconds;
 
         /// <summary>v = ω × r_c with ω about +y in rad/s (GDD 6.5).</summary>
         public static Vector3 SurfaceVelocity(float degreesPerSecond, Vector3 offsetFromCentre)
@@ -279,9 +350,10 @@ namespace SquishyBump.Hazards
 
             public Vector3 VelocityAt(Vector3 worldPoint)
             {
+                var od = owner.OverdriveStartSeconds;
                 var rate = isTurntable
-                    ? TurntableDegreesPerSecond(owner.Seconds, owner.hazards)
-                    : RingDegreesPerSecond(owner.Seconds, owner.hazards);
+                    ? TurntableDegreesPerSecond(owner.Seconds, owner.hazards, od)
+                    : RingDegreesPerSecond(owner.Seconds, owner.hazards, od);
                 return SurfaceVelocity(rate, worldPoint - owner.transform.position);
             }
         }

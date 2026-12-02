@@ -122,7 +122,7 @@ namespace SquishyBump.App
             var every = Mathf.Max(1, Mathf.RoundToInt(setup.Balance.InputRateHz / setup.Balance.SnapshotRateHz));
             if (tick % every == 0)
                 app.Sync.BroadcastSnapshot(new WorldSnapshot(tick, 0, avatars.Select(p => new FighterSnapshot((ushort)p.Key,
-                    p.Value.Fruit < 0 ? byte.MaxValue : (byte)p.Value.Fruit, p.Value.Body.position, p.Value.Body.linearVelocity, 0, 1, 0,
+                    p.Value.Fruit < 0 ? byte.MaxValue : (byte)p.Value.Fruit, p.Value.Body.position, p.Value.Body.linearVelocity, 1, 0,
                     inboxes.TryGetValue(p.Key, out var box) ? box.LastProcessed : 0)).ToArray()));
         }
         private Vector3 Spawn(ulong id, float radius)

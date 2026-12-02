@@ -31,10 +31,10 @@ namespace SquishyBump.Core
         System.Collections.Generic.IReadOnlyCollection<ulong> FighterIds { get; }
         Vector3 GetPosition(ulong fighterId);
         bool TryGetFighter(Collider collider, out ulong fighterId);
-        int GetWobble(ulong fighterId);
         /// <summary>Adds an impulse in N·s (Δv = J / m).</summary>
         void AddImpulse(ulong fighterId, Vector3 impulse);
-        void AddWobble(ulong fighterId, int amount);
+        /// <summary>Applies a burning-patch hot-foot hop (vertical speed + horizontal nudge).</summary>
+        void ApplyHotFootHop(ulong fighterId, Vector3 horizontalNudge, float verticalSpeed);
     }
 
     /// <summary>A moving floor that reports its surface velocity (GDD 6.5: v_surface = ω × r_c).</summary>
