@@ -81,3 +81,35 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D52 · 30/11/2026** · Replace Wobble (`h`, `K(h)`, decay, overhead `×h`, dizzy cue, Most Wobble) with Elastic Squish-Charge (`< 0.15 s` Quick Dash vs `0.15–0.80 s` hold charge), velocity-scaled stun (`0.15–0.38 s`), pure-physics hazard rebalance (`185 N` air / `115 N·s` fire + `0.5 s` burning-patch hop / `60 N·s` obstacles), `105 s` Arena Overdrive on L2–L5, `140 s`/`150 s` Golden Centre Ring XZ-distance tie-breaker, Biggest Bump highlight, and updated Net/HUD/Audio/Tutorial/Bot AI (`UtilityTargeting` `c_t`, D3–D5 charge/interrupt, D5 center contest) per v1.5 spec. · Scope: GDD 3.6, 4.4, 6.1–6.5, 7.1–7.5, 10.4, 14.3, PF03/PF05/PF06, H02–H07, App. A · Issue: #137
 
 **D53 · 30/11/2026** · Streamline v1.5 Squish-Charge (`D52`) to single-press Newtonian Dash (`2.5 s` cooldown, `0.35 s` window, 5-arg `InputCommand`, 35-byte `FighterSnapshot`, 13 SFX), restore rolling fighter movement (`upright = false` in `PresentationProfile.asset` & `AnimalSwap.cs`, superseding upright pose in `D39`), and apply interim playtest tuning (`dashImpulse = 50 N·s`, `dashBonus = 1.0`, `restitution = 1.0`). NOTE: Dash/Push tuning and discarding the Elastic Charging Logic (Squish-Charge) are not finalized and will be modified further in the near future. · Scope: GDD 6.1–6.3, 10.4, 12, 14.3, PF03, PF06, App. A · Issue: #140
+
+**D59 · 01/12/2026** · Map 3 chỉ chơi trên đĩa xám nổi, cùng bán kính 12 m với bãi cát Map 1. Lòng xám trũng và vỏ đỏ là vùng rơi. Dời spawn theo tỷ lệ mới và đặt bốn pháo ngoài sàn ở bán kính 13,2 m. · Phạm vi: GDD 7.3, 9.2.3, H04, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D60 · 01/12/2026** · Gắn họng pháo khí và pháo lửa vào miệng bốn cá đồ chơi ở vành đỏ Map 3. Chỉnh vùng quét và tầm bắn theo vị trí mới để luồng khí và đạn đều hướng vào đĩa nổi. · Phạm vi: GDD 7.3, 9.2.3, H04, H05, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D61 · 01/12/2026** · Tăng bán kính vòng cảnh báo và vùng nổ pháo lửa Map 3 từ 3 m lên 4,5 m. Tâm nổ trùng điểm đã báo. · Phạm vi: GDD 7.3, 9.2.3, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D62 · 01/12/2026** · Dùng vòng cảnh báo điểm rơi làm hiệu ứng nổ đỏ Map 3. Đạn lớn dần đến đường kính 8,1 m khi bay, bằng 90% đường kính vòng. · Phạm vi: GDD 7.3, 9.2.3, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D63 · 01/12/2026** · Vệt cháy Map 3 dùng cùng bán kính 4,5 m với vòng cảnh báo và vùng nổ. Hình hiển thị, tác động Wobble và vùng nguy hiểm cho bot đều dùng bán kính này. · Phạm vi: GDD 7.3, 9.2.3, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D64 · 01/12/2026** · Giảm bán kính vòng cảnh báo, vùng nổ và vệt cháy Map 3 từ 4,5 m xuống 4 m. Đường kính viên đạn đạt 7,2 m, bằng 90% đường kính vòng. · Phạm vi: GDD 7.3, 9.2.3, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D65 · 01/12/2026** · Mở góc phễu pháo khí Map 3 từ 30° lên 48°. Cảnh báo màu vàng, khi đẩy vùng chuyển xanh nhạt và có vệt gió từ miệng cá. · Phạm vi: GDD 7.3, 9.2.3, H04 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D66 · 01/12/2026** · Tăng tầm cơ sở phễu khí Map 3 từ 10 m lên 16 m kể từ mép gần nhất. Hình phễu, vệt gió và vùng đẩy dùng chung tầm mới. · Phạm vi: GDD 7.3, H04 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D67 · 01/12/2026** · Tăng lực cơ sở phễu khí Map 3 từ 150 N lên 300 N và thu góc mở từ 48° về 30°. Tầm cơ sở vẫn là 16 m. · Phạm vi: GDD 7.3, 9.2.3, H04 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D68 · 01/12/2026** · Pháo Map 3 bắn phát đầu ở giây 4 rồi bắn luân phiên mỗi 2 giây, tức mỗi khẩu lặp sau 8 giây. · Phạm vi: GDD 7.3, 9.2.3, H04, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D69 · 01/12/2026** · Giãn khoảng cách giữa các phát pháo Map 3 từ 2 giây lên 4 giây. Phát đầu vẫn ở giây 4 và mỗi khẩu lặp sau 16 giây. · Phạm vi: GDD 7.3, 9.2.3, H04, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D70 · 01/12/2026** · Phễu Map 3 chọn ngẫu nhiên một trong bốn miệng cá theo seed trận, tránh lặp ngay và ngắm qua tâm đĩa. Giữ lịch đạn lửa và phễu xen kẽ mỗi 4 giây. · Phạm vi: GDD 7.3, 9.2.3, H04 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D71 · 01/12/2026** · Tăng tầm phễu Map 3 từ 16 m lên 20 m tính từ mép gần pháo và lực cơ sở từ 300 N lên 450 N. · Phạm vi: GDD 7.3, H04 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D72 · 01/12/2026** · Thêm texture cháy xém CC0 lên vệt cháy pháo lửa Map 3. Mép vùng tác động vẫn hiện bằng lớp đỏ cam. · Phạm vi: GDD 7.3, Phụ lục C, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D73 · 01/12/2026** · Gỡ texture cháy xém của D72, khôi phục vệt cháy đỏ cam bán kính 4 m trong Map 3. · Phạm vi: GDD 7.3, Phụ lục C, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
+
+**D74 · 01/12/2026** · Tăng xung lực nổ pháo lửa Map 3 lên 135 N·s cố định trong bán kính 4 m, không phụ thuộc khoảng cách hay Wobble. · Phạm vi: GDD 7.3, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.

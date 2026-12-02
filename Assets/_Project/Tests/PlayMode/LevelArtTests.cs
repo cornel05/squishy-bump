@@ -146,9 +146,53 @@ namespace SquishyBump.Tests.PlayMode
                     }
                     break;
                 case 3:
-                    var floor = GameObject.Find("Floor r 9 m");
+                    var floor = GameObject.Find("Cannon Court Floor");
                     Assert.That(floor.GetComponent<Renderer>().enabled, Is.False);
-                    Assert.That(floor.GetComponent<Collider>().enabled, Is.True);
+                    var l3FloorCollider = floor.GetComponent<Collider>();
+                    Assert.That(l3FloorCollider.enabled, Is.True);
+                    var greyDisc = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Cylinder.001");
+                    Assert.That(greyDisc.bounds.extents.x, Is.EqualTo(12f).Within(0.02f));
+                    Assert.That(greyDisc.bounds.extents.z, Is.EqualTo(12f).Within(0.02f));
+                    Assert.That(greyDisc.bounds.max.y, Is.EqualTo(l3FloorCollider.bounds.max.y).Within(0.02f));
+                    Assert.That(l3FloorCollider.Raycast(new Ray(new Vector3(11.75f, 1f, 0f), Vector3.down),
+                        out _, 2f), Is.True, "The grey raised disc supports fighters.");
+                    Assert.That(UnityEngine.Physics.Raycast(new Vector3(12.25f, 1f, 0f), Vector3.down, 8f),
+                        Is.False, "The lower grey bowl has no supporting collider.");
+                    var l3Cannons = Object.FindFirstObjectByType<Cannons>();
+                    Assert.That(l3Cannons.Count, Is.EqualTo(6));
+                    var mouths = artRoot.GetComponentsInChildren<Transform>(true)
+                        .Where(t => t.name == "Cannon mouth").ToArray();
+                    Assert.That(mouths, Has.Length.EqualTo(4));
+                    for (var i = 0; i < l3Cannons.Count; i++)
+                    {
+                        var muzzle = l3Cannons.Muzzle(i);
+                        Assert.That(mouths.Any(t => Vector3.Distance(t.position, muzzle) < 0.01f), Is.True);
+                        Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.GreaterThan(12f));
+                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i == 0 || i == 2 ? CannonKind.Fire : CannonKind.Air));
+                    }
+
+                    var nozzles = l3Cannons.GetComponentsInChildren<Transform>(true)
+                        .Where(t => t.name.EndsWith("fish nozzle", StringComparison.Ordinal)).ToArray();
+                    Assert.That(nozzles, Has.Length.EqualTo(6));
+                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(4));
+                    foreach (var nozzle in nozzles)
+                    {
+                        Assert.That(nozzle.GetComponentsInChildren<Collider>(), Is.Empty);
+                        Assert.That(nozzle.GetComponentsInChildren<MeshRenderer>().All(r =>
+                            r.sharedMaterial.shader.name == "Universal Render Pipeline/Lit"), Is.True);
+                    }
+
+                    for (var tick = 0; tick <= 960; tick++)
+                        l3Cannons.StepOnHost(tick, (uint)tick, 1f / 60f);
+                    for (var i = 0; i < l3Cannons.Count; i++)
+                    {
+                        if (l3Cannons.Kind(i) == CannonKind.Air && l3Cannons.LockedFireTick(i) < 0) continue;
+                        Assert.That(l3Cannons.LockedFireTick(i), Is.GreaterThan(0));
+                        var aim = l3Cannons.Aim(i);
+                        Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThan(12f),
+                            $"Cannon {i} should aim into the playable disc.");
+                    }
+
                     var sphere = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Sphere");
                     Assert.That(sphere.enabled, Is.False);
                     break;
