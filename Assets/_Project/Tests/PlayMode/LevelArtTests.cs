@@ -71,6 +71,37 @@ namespace SquishyBump.Tests.PlayMode
                     visibleRenderers.Where(r => r.sharedMaterials.Length == 0 || r.sharedMaterials.Any(m => m == null))
                         .Select(r => string.Join("/", r.GetComponentsInParent<Transform>(true).Reverse().Select(t => t.name)))));
 
+            if (level == 4)
+            {
+                var arenaWater = scene.GetRootGameObjects().Single(g => g.name == "Water");
+                var surface = arenaWater.GetComponent<MeshRenderer>();
+                Assert.That(surface.enabled, Is.True);
+                Assert.That(surface.sharedMaterial.name, Is.EqualTo("PreviewWater"));
+                Assert.That(surface.bounds.max.y, Is.LessThan(0f));
+                Assert.That(arenaWater.GetComponentsInChildren<Collider>(true), Is.Empty,
+                    "Water is decorative and must let fighters fall through.");
+                var globe = scene.GetRootGameObjects().Single(g => g.name == "Snow Globe");
+                Assert.That(globe.GetComponentsInChildren<Collider>(true), Is.Empty);
+                var glass = globe.transform.Find("Glass shell").GetComponent<MeshRenderer>();
+                var globeRadius = glass.bounds.extents.x;
+                var waterRadius = surface.bounds.extents.x;
+                var waterOffset = surface.bounds.max.y - glass.bounds.center.y;
+                Assert.That(Mathf.Sqrt(waterRadius * waterRadius + waterOffset * waterOffset), Is.LessThan(globeRadius));
+                Assert.That(globe.GetComponentInChildren<ParticleSystem>(), Is.Not.Null);
+                var store = scene.GetRootGameObjects().Single(g => g.name == "Winter Toy Store");
+                Assert.That(store.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(store.transform.Find("Display tabletop"), Is.Not.Null);
+                Assert.That(store.transform.Find("Shop wall 1/Winter window glass"), Is.Not.Null);
+                Assert.That(store.transform.Find("Shop wall 1/Window wreath"), Is.Not.Null);
+                var tree = store.transform.Find("Christmas display tree");
+                Assert.That(tree, Is.Not.Null);
+                var ceiling = store.transform.Find("Shop ceiling").GetComponent<Renderer>().bounds.min.y;
+                var floor = store.transform.Find("Shop floor").GetComponent<Renderer>().bounds.max.y;
+                var treeTop = tree.Find("Gold topper").GetComponent<Renderer>().bounds.max.y;
+                Assert.That((ceiling - treeTop) / (ceiling - floor), Is.EqualTo(0.10f).Within(0.015f));
+                Assert.That(store.transform.Cast<Transform>().Count(t => t.name.StartsWith("Shop wall ")), Is.EqualTo(4));
+            }
+
             switch (level)
             {
                 case 1:

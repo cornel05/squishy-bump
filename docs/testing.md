@@ -911,3 +911,19 @@ PlayMode đạt 6/6. Ca pháo cá xác nhận texture được nạp, hiển th�
 ### Xác minh nhánh map-3 · 01/12/2026
 
 Trên nhánh tách trực tiếp từ main: check_repo PASS, tools/verify.ps1 PASS (377 EditMode, 0 lỗi, 0 cảnh báo mã dự án). PlayMode đạt 6/6 cho pháo, scene Map 3 và hồi quy Map 5. Ca pháo lửa xác nhận xung lực cố định 135 N·s ở 1 m và 3,9 m.
+
+### D75 · Quả cầu tuyết Map 4 · 01/12/2026
+
+check_repo PASS. PlayMode đạt 6/6 cho scene L4, kiểm tra mặt nước nằm trong vỏ kính, trang trí không có collider, sàn giữ ít nhất 37 ô chịu lực và các pha nứt/rơi. Build Windows thành công với 0 lỗi.
+
+### D77 · Hậu cảnh cửa hàng Map 4 · 02/12/2026
+
+check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra bốn mặt tường, bàn, cửa sổ, hậu cảnh không có collider và hồi quy các pha ô băng nứt/rơi. Build Windows thành công với 0 lỗi.
+
+### D78 · Trang trí Noel Map 4 · 02/12/2026
+
+check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra cây thông và vòng nguyệt quế có mặt trong scene, toàn bộ hậu cảnh không có collider và các ca hồi quy sàn băng. Build Windows thành công với 0 lỗi.
+
+### Xác minh nhánh map-4 · 02/12/2026
+
+Trên nhánh tách từ main: check_repo PASS, verify PASS với 377/377 EditMode và 0 cảnh báo mã dự án. PlayMode 6/6 cho Frost Ring, gồm quả cầu, hậu cảnh Noel, khoảng hở cây thông và các pha nứt/rơi của băng.

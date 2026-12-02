@@ -244,3 +244,9 @@ tổng hợp SB-61 sau tích hợp và xác minh build; chưa gắn trạng thá
 SB-71 dùng lại UI kit hiện hữu cho storyboard B01/B09. Xem CUT-STORY-001
 trong danh mục asset. Kịch bản và phụ đề phỏng theo B.2/B.4, chuyển cảnh
 và chuyển động chân dung dựng trong uGUI. Không dùng seed hoặc tạo ảnh mới.
+
+**D75 · Quả cầu tuyết L4.** Vỏ cầu, đế và vệt tuyết dựng procedural bằng Unity 6000.3.28f1, C# và HLSL với hỗ trợ Codex. Dùng lại `WoodPlank.mat` và `Water.mat` từ L1. Shader `SnowGlobeGlass.shader` và hai material `SnowGlobeGlass.mat`, `SnowGlobeFlakes.mat` là nội dung nội bộ dự án, dùng tại scene L4. Nguồn vật liệu tái sử dụng theo các mục hiện có. Prompt: yêu cầu quả cầu tuyết Map 4 ngày 01/12/2026. Tuyết dùng seed tự động của Unity.
+
+**D77 · Khu trưng bày mùa đông L4.** Bàn, tường, cửa sổ, hộp quà và dây đèn dựng bằng primitive của Unity 6000.3.28f1 qua C# với hỗ trợ Codex. Chín material `WinterDisplay*.mat` dùng shader URP Lit hoặc Unlit. Nguồn nội bộ dự án, dùng tại scene L4. Prompt: hậu cảnh khu trưng bày mùa đông đã duyệt ngày 02/12/2026. Không dùng seed.
+
+**D78 · Trang trí Noel L4.** Dây lá thông, quả châu, vòng nguyệt quế và cây thông dựng procedural bằng Unity 6000.3.28f1 và C# với hỗ trợ Codex. Cây dùng mesh `WinterDisplayTreeCone.asset` và vật liệu `WinterDisplayPine.mat`, tái sử dụng các vật liệu của D77. Nội dung nội bộ dự án, dùng ở hậu cảnh scene L4. Prompt: yêu cầu trang trí Noel Map 4 ngày 02/12/2026. Không dùng seed.
