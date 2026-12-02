@@ -129,9 +129,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.Velocity.y, Is.Zero);
         }
 
-        [TestCase("Heavy", 5.3f)]
-        [TestCase("Normal", 8.0f)]
-        [TestCase("Light", 11.4f)]
+        [TestCase("Heavy", 3.3f)]
+        [TestCase("Normal", 5.0f)]
+        [TestCase("Light", 7.1f)]
         public void Dash_AddsImpulseOverMass(string fighter, float deltaV)
         {
             var state = new MotorState();
@@ -144,7 +144,7 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void Dash_DuringCooldown_IsRejectedUntilThreeSeconds()
+        public void Dash_DuringCooldown_IsRejectedUntilTwoPointFiveSeconds()
         {
             var state = new MotorState();
             var cooldownTicks = Mathf.RoundToInt(Balance.DashCooldownSeconds / Dt);
@@ -188,10 +188,13 @@ namespace SquishyBump.Tests.EditMode
 
             Tick(ref state, Command(Vector2.right, jump: true, dash: true), Floor);
 
-            // Jump first (still grounded for the dash), dash along the steer, then traction pulls
-            // the overspeed back toward v_max by one tick of a_max.
+            // Jump first (still grounded for the dash), dash along the steer, then traction steps
+            // the post-dash velocity toward v_max by one tick of a_max.
             Assert.That(state.Velocity.y, Is.EqualTo(Balance.JumpSpeed));
-            var expected = Balance.DashDeltaV(normal) - Balance.MaxAcceleration(normal, Balance.FloorFriction) * Dt;
+            var expected = PlayerMotor.Traction(
+                Vector3.right * Balance.DashDeltaV(normal),
+                Vector3.right * normal.MaxSpeed,
+                Balance.MaxAcceleration(normal, Balance.FloorFriction) * Dt).x;
             Assert.That(state.Velocity.x, Is.EqualTo(expected).Within(1e-4f));
             Assert.That(state.AirDashUsed, Is.False);
         }
@@ -228,7 +231,7 @@ namespace SquishyBump.Tests.EditMode
             var state = new MotorState { StunTicks = bufferTicks + 2 };
 
             Tick(ref state, Command(dash: true), Floor);
-            for (var i = 0; i < bufferTicks + 3; i++) Tick(ref state, Command(dash: true), Floor);
+            for (var i = 0; i < bufferTicks + 3; i++) Tick(ref state, Command(), Floor);
 
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(state.DashCooldownTicks, Is.Zero);

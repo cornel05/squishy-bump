@@ -17,6 +17,10 @@ MonoBehaviour:
   minimumSolid: 37
   waveSeconds: 3
   chaosWaveSeconds: 3.5
+  overdriveStartSeconds: 105
+  overdriveMinimumSolid: 28
+  overdriveWaveSeconds: 2.2
+  overdriveChaosWaveSeconds: 2.5
   secondPhaseSeconds: 30
   thirdPhaseSeconds: 60
   chaosPhaseSeconds: 45

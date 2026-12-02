@@ -2,10 +2,11 @@ using UnityEngine;
 
 namespace SquishyBump.Presentation
 {
-    /// <summary>The twelve placeholder effects of GDD 12.7, in the order of <see cref="PresentationProfile"/>'s list.</summary>
+    /// <summary>The thirteen placeholder effects of GDD 12.7 / v1.6, in the order of <see cref="PresentationProfile"/>'s list.</summary>
     public enum Sfx
     {
         Bump, SquishBump, Dash, Jump, Cannon, IceCrack, RingDrop, ObstacleWhoosh, PusherHorn, FallOff, Respawn, Win,
+        Overdrive,
     }
 
     /// <summary>

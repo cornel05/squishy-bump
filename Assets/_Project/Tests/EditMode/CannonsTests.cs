@@ -19,10 +19,13 @@ namespace SquishyBump.Tests.EditMode
             Assert.That((H.CannonRimRadius, H.CannonSweepDegrees, H.CannonSweepDegreesPerSecond, H.CannonPeriodSeconds,
                 H.CannonChaosPeriodSeconds, H.CannonStaggerSeconds, H.CannonTelegraphSeconds),
                 Is.EqualTo((9.9f, 60f, 30f, 5f, 4f, 1.25f, 1f)));
-            Assert.That((H.AirConeHalfAngle, H.AirRange, H.AirGustSeconds, H.AirForce), Is.EqualTo((15f, 10f, 0.6f, 150f)));
+            Assert.That((H.OverdriveCannonPeriodSeconds, H.OverdriveCannonStaggerSeconds, H.OverdriveCannonChaosPeriodSeconds),
+                Is.EqualTo((3.5f, 0.875f, 3f)));
+            Assert.That((H.AirConeHalfAngle, H.AirRange, H.AirGustSeconds, H.AirForce), Is.EqualTo((15f, 10f, 0.6f, 185f)));
             Assert.That((H.FireLaunchAngle, H.FireMinRange, H.FireMaxRange, H.FireFallbackRange), Is.EqualTo((45f, 10f, 16f, 13f)));
-            Assert.That((H.BlastRadius, H.BlastImpulse, H.BlastUpShare, H.BlastWobble, H.PatchRadius, H.PatchSeconds),
-                Is.EqualTo((3f, 90f, 0.3f, 2, 2f, 3f)));
+            Assert.That((H.BlastRadius, H.BlastImpulse, H.BlastUpShare, H.PatchRadius, H.PatchSeconds,
+                H.PatchHopIntervalSeconds, H.PatchHopVerticalSpeed, H.PatchHopHorizontalSpeed),
+                Is.EqualTo((3f, 115f, 0.3f, 2f, 3f, 0.5f, 3.2f, 1.5f)));
         }
 
         [Test]
@@ -46,22 +49,21 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void Gust_FallsOffLinearlyAndScalesWithWobble()
+        public void Gust_FallsOffLinearly()
         {
-            Assert.That(Cannons.GustForce(0f, 0, B, H), Is.EqualTo(150f));
-            Assert.That(Cannons.GustForce(5f, 0, B, H), Is.EqualTo(75f));
-            Assert.That(Cannons.GustForce(10f, 0, B, H), Is.EqualTo(0f));
-            Assert.That(Cannons.GustForce(5f, 5, B, H), Is.EqualTo(75f * B.Knockback(5)).Within(1e-3f));
-            Assert.That(Cannons.GustForce(0f, 0, B, H) * H.AirGustSeconds, Is.EqualTo(90f).Within(1e-3f), "J = F·t_g");
+            Assert.That(Cannons.GustForce(0f, H), Is.EqualTo(185f));
+            Assert.That(Cannons.GustForce(5f, H), Is.EqualTo(92.5f));
+            Assert.That(Cannons.GustForce(10f, H), Is.EqualTo(0f));
+            Assert.That(Cannons.GustForce(0f, H) * H.AirGustSeconds, Is.EqualTo(111f).Within(1e-3f), "J = F·t_g");
         }
 
         [Test]
         public void Blast_IsOutwardWithThirtyPercentUp()
         {
-            var j = Cannons.BlastImpulse(new Vector3(1.5f, 0f, 0f), 0, B, H);
-            Assert.That(j.magnitude, Is.EqualTo(45f).Within(1e-3f));
+            var j = Cannons.BlastImpulse(new Vector3(1.5f, 0f, 0f), H);
+            Assert.That(j.magnitude, Is.EqualTo(57.5f).Within(1e-3f));
             Assert.That(j.y / j.x, Is.EqualTo(0.3f).Within(1e-4f));
-            Assert.That(Cannons.BlastImpulse(new Vector3(0f, 0f, 3.1f), 0, B, H).magnitude, Is.EqualTo(0f));
+            Assert.That(Cannons.BlastImpulse(new Vector3(0f, 0f, 3.1f), H).magnitude, Is.EqualTo(0f));
         }
 
         [Test]

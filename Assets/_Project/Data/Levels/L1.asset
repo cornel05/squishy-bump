@@ -26,3 +26,6 @@ MonoBehaviour:
   hazards: 01000000
   endTrigger: 1
   endTriggerSeconds: 135
+  supportsOverdrive: 0
+  supportsGoldenCentreRing: 0
+  goldenCentreRingRadius: 2.5

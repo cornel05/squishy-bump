@@ -3,6 +3,7 @@ using NUnit.Framework;
 using SquishyBump.App;
 using SquishyBump.Core;
 using SquishyBump.Match;
+using UnityEngine;
 
 namespace SquishyBump.Tests.EditMode
 {
@@ -85,19 +86,22 @@ namespace SquishyBump.Tests.EditMode
         [TestCase(3)]
         [TestCase(4)]
         [TestCase(5)]
-        public void IdleSurvival_EndsAt150SecondsAndRanksByWobble(int level)
+        public void T07_IdleSurvival_EndsAt150SecondsAndRanksByCenterDistance(int level)
         {
-            using var match = Create(level);
+            var hub = new GameEventHub(() => true);
+            var hazards = new System.Collections.Generic.List<HazardEvent>();
+            hub.HazardRaised += hazards.Add;
+            using var match = Create(level, hub);
             Assert.That(match.Phase, Is.EqualTo(MatchPhase.Intro));
             match.FinishIntro(0);
             Tick(match, 1, Countdown - 1);
             Assert.That(match.Phase, Is.EqualTo(MatchPhase.Countdown));
             Tick(match, Countdown, Countdown);
             Assert.That(match.Phase, Is.EqualTo(MatchPhase.Playing));
-            match.SetWobble(1, 5);
-            match.SetWobble(2, 1);
-            match.SetWobble(3, 1);
-            match.SetWobble(4, 3);
+            match.SetPosition(1, new Vector3(5f, 0f, 0f));
+            match.SetPosition(2, new Vector3(1.00f, 0f, 0f));
+            match.SetPosition(3, new Vector3(0f, 0f, 1.03f)); // within 0.05 m of fighter 2 -> ties for 1st
+            match.SetPosition(4, new Vector3(3f, 0f, 0f));
             var end = Countdown + 150 * TickRate;
             Tick(match, Countdown + 1, end - 1);
             Assert.That(match.Phase, Is.EqualTo(MatchPhase.Playing));
@@ -107,6 +111,8 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(match.Placements.Select(p => p.FighterId), Is.EqualTo(new[] { 2UL, 3UL, 4UL, 1UL }));
             Assert.That(match.Placements.Select(p => p.Rank), Is.EqualTo(new[] { 1, 1, 3, 4 }));
             Assert.That(match.GetSinglePlayerOutcome(2), Is.EqualTo(SurvivalOutcome.Retry));
+            Assert.That(hazards.Any(e => e.Kind == HazardEventKind.OverdriveStart && e.HostTick == Countdown + 105 * TickRate), Is.True);
+            Assert.That(hazards.Any(e => e.Kind == HazardEventKind.GoldenCentreRing && e.HostTick == Countdown + 140 * TickRate), Is.True);
         }
 
         [TestCase(2, SurvivalOutcome.Advance)]

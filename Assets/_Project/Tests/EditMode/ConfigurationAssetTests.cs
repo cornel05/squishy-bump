@@ -25,6 +25,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(EditorBuildSettings.scenes.Any(scene => scene.enabled && scene.path == level.ScenePath), Is.True);
             Assert.That(level.EndTrigger, Is.EqualTo(trigger));
             Assert.That(level.EndTriggerSeconds, Is.EqualTo(seconds));
+            Assert.That(level.SupportsOverdrive, Is.EqualTo(number >= 2));
+            Assert.That(level.SupportsGoldenCentreRing, Is.EqualTo(number >= 2));
+            Assert.That(level.GoldenCentreRingRadius, Is.EqualTo(2.5f));
             Assert.That(string.Join(",", level.Hazards.Select(id => (int)id)), Is.EqualTo(hazardIds));
             Assert.That(level.SpawnPoints.Count, Is.EqualTo(6));
 
@@ -63,6 +66,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(bot.IceHandling, Is.EqualTo(ice));
             Assert.That(bot.IceEdgeMarginMultiplier, Is.EqualTo(iceMargin));
             Assert.That(bot.ClassTactics, Is.EqualTo(tactics));
+            Assert.That(bot.ContestCenterInEndgame, Is.EqualTo(tier == 5));
         }
     }
 }

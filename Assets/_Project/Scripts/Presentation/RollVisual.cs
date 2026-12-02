@@ -15,12 +15,17 @@ namespace SquishyBump.Presentation
         [Tooltip("Rolling radius in metres (the class radius).")]
         [SerializeField] private float radius;
 
+        private const float StretchSeconds = 0.15f;
+
         private Vector3 baseScale;
+        private Vector3 bodyBaseScale = Vector3.one;
         private Vector3 basePosition;
         private Vector3 lastPosition;
         private float lastVerticalSpeed;
         private float squashElapsed = float.PositiveInfinity;
+        private float stretchElapsed = float.PositiveInfinity;
         private float yaw;
+        private bool wasDashing;
 
         public Transform Body => body;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
@@ -31,7 +36,11 @@ namespace SquishyBump.Presentation
             baseScale = transform.localScale;
             basePosition = transform.localPosition;
             lastPosition = transform.parent != null ? transform.parent.position : transform.position;
-            if (body != null) yaw = body.eulerAngles.y;
+            if (body != null)
+            {
+                yaw = body.eulerAngles.y;
+                bodyBaseScale = body.localScale;
+            }
         }
 
         public void Configure(PresentationProfile presentationProfile, float rollRadius)
@@ -42,6 +51,13 @@ namespace SquishyBump.Presentation
 
         /// <summary>Starts the jelly squash; called on host-confirmed hits and on landings.</summary>
         public void PlaySquash() => squashElapsed = 0f;
+
+        /// <summary>Triggers jelly stretch on dash start (host & interpolated clients).</summary>
+        public void SetDashing(bool dashing)
+        {
+            if (dashing && !wasDashing) stretchElapsed = 0f;
+            wasDashing = dashing;
+        }
 
         private void LateUpdate()
         {
@@ -75,9 +91,21 @@ namespace SquishyBump.Presentation
 
             var factor = SquashFactor(squashElapsed, profile.SquashScale, profile.SquashSeconds);
             squashElapsed += dt;
+
             transform.localScale = Vector3.Scale(baseScale, factor);
             // Keep the bottom on the floor while the height shrinks.
             transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * radius);
+
+            var stretch = StretchFactor(stretchElapsed, StretchSeconds);
+            stretchElapsed += dt;
+            if (body != null) body.localScale = Vector3.Scale(bodyBaseScale, stretch);
+            else transform.localScale = Vector3.Scale(transform.localScale, stretch);
+        }
+
+        public static Vector3 StretchFactor(float elapsed, float seconds)
+        {
+            var t = seconds > 0f ? Mathf.Clamp01(elapsed / seconds) : 1f;
+            return Vector3.Lerp(new Vector3(0.85f, 0.85f, 1.35f), Vector3.one, t);
         }
 
         /// <summary>Rolling without slipping: ω = (ŷ × v) / r (GDD 6.2).</summary>

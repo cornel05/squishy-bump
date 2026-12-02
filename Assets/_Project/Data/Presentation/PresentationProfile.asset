@@ -15,7 +15,7 @@ MonoBehaviour:
   squashScale: {x: 1.15, y: 0.85}
   squashSeconds: 0.12
   landingSpeed: 2
-  upright: 1
+  upright: 0
   turnDegreesPerSecond: 720
   leanMaxDegrees: 14
   leanFullSpeed: 6
@@ -44,5 +44,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 0cfe870157eb93548b9018e7422aea80, type: 3}
   - {fileID: 8300000, guid: 18a611c92918caa4a8de296d8a872ed3, type: 3}
   - {fileID: 8300000, guid: 844c39acfc2f7c94ab4e58745f79da0f, type: 3}
+  - {fileID: 8300000, guid: 80918ad997460f248b4621f6affbe312, type: 3}
   perfMedianFps: 60
   perfP95Milliseconds: 25

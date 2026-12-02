@@ -40,6 +40,7 @@ namespace SquishyBump.Core
         [SerializeField] private BotIceHandling iceHandling;
         [SerializeField] private float iceEdgeMarginMultiplier;
         [SerializeField] private BotClassTactics classTactics;
+        [SerializeField] private bool contestCenterInEndgame;
 
         public int Tier => tier;
         public float DecisionRateHz => decisionRateHz;
@@ -54,5 +55,6 @@ namespace SquishyBump.Core
         public BotIceHandling IceHandling => iceHandling;
         public float IceEdgeMarginMultiplier => iceEdgeMarginMultiplier;
         public BotClassTactics ClassTactics => classTactics;
+        public bool ContestCenterInEndgame => contestCenterInEndgame;
     }
 }

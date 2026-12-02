@@ -12,7 +12,6 @@ namespace SquishyBump.Physics
         public Vector3 Velocity;
         public float Mass;
         public float Radius;
-        public int Wobble;
         public bool Dashing;
     }
 
@@ -34,23 +33,20 @@ namespace SquishyBump.Physics
     /// <summary>A hit between two registered fighters, for score (last touch) and feedback.</summary>
     public readonly struct FighterHit
     {
-        public FighterHit(ulong receiverId, ulong otherId, float impulse, int wobble)
+        public FighterHit(ulong receiverId, ulong otherId, float impulse)
         {
             ReceiverId = receiverId;
             OtherId = otherId;
             Impulse = impulse;
-            Wobble = wobble;
         }
 
         public ulong ReceiverId { get; }
         public ulong OtherId { get; }
         public float Impulse { get; }
-        /// <summary>Wobble of the receiver after the hit.</summary>
-        public int Wobble { get; }
     }
 
     /// <summary>
-    /// Fighter-to-fighter contacts on the host (GDD 6.3; PF05, PF06). PhysX never sees them:
+    /// Fighter-to-fighter contacts on the host (GDD 6.3, v1.5; PF05, PF06). PhysX never sees them:
     /// fighters sit on a layer that ignores itself, and every pair is tested here each tick.
     /// The host loop calls <see cref="Step"/> once per tick, after the motors.
     /// </summary>
@@ -66,8 +62,6 @@ namespace SquishyBump.Physics
             public PlayerMotor Motor;
             public Rigidbody Body;
             public SphereCollider Sphere;
-            public int Wobble;
-            public int TicksSinceHit;
         }
 
         private readonly List<Entry> fighters = new List<Entry>();
@@ -77,12 +71,10 @@ namespace SquishyBump.Physics
 
         public static int FighterLayer => LayerMask.NameToLayer(FighterLayerName);
 
-        /// <summary>Raised on the host for every hit, after Wobble and stun were applied.</summary>
+        /// <summary>Raised on the host for every hit, after stun was applied.</summary>
         public event Action<FighterHit> Hit;
-        /// <summary>Mọi tiếp xúc quả-quả, kể cả xung lực dưới ngưỡng Wobble, cho luật chạm cuối.</summary>
+        /// <summary>Mọi tiếp xúc quả-quả, kể cả xung lực dưới ngưỡng hit, cho luật chạm cuối.</summary>
         public event Action<ulong, ulong> Contact;
-        /// <summary>Fighter id and its new Wobble.</summary>
-        public event Action<ulong, int> WobbleChanged;
 
         private void Awake() => UnityEngine.Physics.IgnoreLayerCollision(FighterLayer, FighterLayer, true);
 
@@ -103,26 +95,6 @@ namespace SquishyBump.Physics
 
         public void Unregister(ulong fighterId) => fighters.RemoveAll(f => f.Id == fighterId);
 
-        public int GetWobble(ulong fighterId) => Find(fighterId)?.Wobble ?? 0;
-
-        /// <summary>Wobble from a source other than a fighter hit, e.g. +2 for a fire blast (PF05).</summary>
-        public void AddWobble(ulong fighterId, int amount)
-        {
-            var fighter = Find(fighterId);
-            if (fighter == null || fighter.Motor.Invulnerable) return;
-            fighter.TicksSinceHit = 0;
-            SetWobble(fighter, fighter.Wobble + amount);
-        }
-
-        /// <summary>Start of a match and every respawn (PF05).</summary>
-        public void ResetWobble(ulong fighterId)
-        {
-            var fighter = Find(fighterId);
-            if (fighter == null) return;
-            fighter.TicksSinceHit = 0;
-            SetWobble(fighter, 0);
-        }
-
         public void Step(float fixedDeltaTime)
         {
             active.Clear();
@@ -138,23 +110,15 @@ namespace SquishyBump.Physics
                 if (offset.sqrMagnitude <= radius * radius) Contact?.Invoke(active[a].Id, active[b].Id);
             }
 
-            var decayTicks = Mathf.RoundToInt(balance.WobbleDecaySeconds / fixedDeltaTime);
             for (var i = 0; i < active.Count; i++)
             {
                 var fighter = active[i];
-                if (++fighter.TicksSinceHit >= decayTicks)
-                {
-                    fighter.TicksSinceHit = 0;
-                    SetWobble(fighter, fighter.Wobble - 1);
-                }
-
                 bodies[i] = new FighterBody
                 {
                     Position = fighter.Body.position + fighter.Sphere.center,
                     Velocity = fighter.Body.linearVelocity,
                     Mass = fighter.Body.mass,
                     Radius = fighter.Sphere.radius,
-                    Wobble = fighter.Wobble,
                     Dashing = fighter.Motor.IsDashing,
                 };
             }
@@ -171,21 +135,9 @@ namespace SquishyBump.Physics
             foreach (var hit in hits)
             {
                 var receiver = active[hit.Receiver];
-                receiver.TicksSinceHit = 0;
-                SetWobble(receiver, receiver.Wobble + 1);
-                receiver.Motor.Stun(balance.StunSeconds(receiver.Wobble));
-                Hit?.Invoke(new FighterHit(receiver.Id, active[hit.Other].Id, hit.Impulse, receiver.Wobble));
+                receiver.Motor.Stun(balance.StunSeconds(hit.Impulse, receiver.Body.mass));
+                Hit?.Invoke(new FighterHit(receiver.Id, active[hit.Other].Id, hit.Impulse));
             }
-        }
-
-        private Entry Find(ulong fighterId) => fighters.Find(f => f.Id == fighterId);
-
-        private void SetWobble(Entry fighter, int value)
-        {
-            value = Mathf.Clamp(value, 0, balance.WobbleMax);
-            if (value == fighter.Wobble) return;
-            fighter.Wobble = value;
-            WobbleChanged?.Invoke(fighter.Id, value);
         }
 
         /// <summary>Tests every pair once, in index order (15 pairs for six fighters). Pure.</summary>
@@ -201,8 +153,8 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>
-        /// One pair (GDD 6.3): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
-        /// j · K(h_i) · b_i, then 80% of the overlap beyond the slop is removed by inverse mass.
+        /// One pair (v1.6): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
+        /// j · b_i where b_i = balance.DashBonus when the other fighter is dashing (else 1.0), then 80% of overlap beyond slop is removed.
         /// Returns false when the spheres do not touch.
         /// </summary>
         public static bool Resolve(ref FighterBody a, ref FighterBody b, BalanceProfile balance,
@@ -224,8 +176,10 @@ namespace SquishyBump.Physics
             if (approach < 0f)
             {
                 var impulse = -(1f + balance.Restitution) * approach / inverseSum;
-                impulseA = impulse * balance.Knockback(a.Wobble) * (b.Dashing ? balance.DashBonus : 1f);
-                impulseB = impulse * balance.Knockback(b.Wobble) * (a.Dashing ? balance.DashBonus : 1f);
+                var bonusA = b.Dashing ? balance.DashBonus : 1f;
+                var bonusB = a.Dashing ? balance.DashBonus : 1f;
+                impulseA = impulse * bonusA;
+                impulseB = impulse * bonusB;
                 a.Velocity -= impulseA * inverseA * normal;
                 b.Velocity += impulseB * inverseB * normal;
             }

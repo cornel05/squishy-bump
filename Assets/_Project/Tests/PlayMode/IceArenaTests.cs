@@ -26,9 +26,8 @@ namespace SquishyBump.Tests.PlayMode
             public IReadOnlyCollection<ulong> FighterIds { get; } = new ulong[0];
             public Vector3 GetPosition(ulong id) => Vector3.zero;
             public bool TryGetFighter(Collider c, out ulong id) { id = 0; return false; }
-            public int GetWobble(ulong id) => 0;
             public void AddImpulse(ulong id, Vector3 impulse) { }
-            public void AddWobble(ulong id, int amount) { }
+            public void ApplyHotFootHop(ulong id, Vector3 lateralVelocity, float upSpeed) { }
         }
         [UnityTest]
         public IEnumerator T10_L4WithoutFruits120SimulatedSeconds_PreservesRealFloor()
@@ -53,7 +52,8 @@ namespace SquishyBump.Tests.PlayMode
                         Assert.That(c.enabled, Is.EqualTo(expected), $"tick {tick}, tile {i}");
                         if (c.enabled) colliderCount++;
                     }
-                    Assert.That(colliderCount, Is.GreaterThanOrEqualTo(37), $"tick {tick}");
+                    var minSolid = tick < 6300 ? 37 : 28;
+                    Assert.That(colliderCount, Is.GreaterThanOrEqualTo(minSolid), $"tick {tick}");
                     Assert.That(ice.Field.SolidConnected(), Is.True);
                     if (tick % 60 == 0) yield return null;
                 }

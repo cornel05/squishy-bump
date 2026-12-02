@@ -14,9 +14,11 @@ Every hazard is simulated by the host, scheduled from the match seed and announc
 | H06 | Cracking ice tiles | L4, L5 | Slippery ice tiles crack, fall and respawn |
 | H07 | Obstacle ring | L2 | Outer ring turns against the turntable; its boxes push fighters off |
 
-## 7.1 H01 Ring drop (Training Ring)
+## 7.1 H01 Nước tràn Training Ring
 
-The Training Ring floor is a arena island of radius 12 m painted as four concentric bands, each 3 m wide. At 45, 75, 105 and 135 s the outermost remaining band drops away, so the radius goes 12 → 9 → 6 → 3 → 0 m. Each drop is announced 3 s ahead: the band's inner seam flashes amber, then red at 2 Hz in the last 1.0 s, with a rising creak. A fighter still on the band when it drops falls with it. Because the third drop (105 s) leaves only a 3 m disc, respawns under Rank stop from that moment. The fourth drop removes the last disc, so the match ends by about 136 s. The other levels have no shrinking floor; they end at the 150 s time limit (Section 3.6).
+Đảo có bán kính 12 m và chia thành bốn vành đồng tâm rộng 3 m. Ở giây 45, 75, 105 và 135, nước tràn từ mép ngoài vào giữa và phủ lần lượt từng vành. Viền bọt mỏng xuất hiện ở mép ngoài khoảng 0,25 giây trước mỗi đợt. Đúng mốc H01, collider tắt và viền sóng bắt đầu quét vào trong khoảng 1,2 giây. Nước phủ dần phía sau viền sóng. Mực nước cuối trận chỉ dâng lên sau khi sóng đã quét hết đĩa giữa. Sàn giữ nguyên vị trí. Khi mép sóng chạm một chướng ngại, nó chìm xuống rồi khuất. Cây cọ đổ về phía giữa đảo theo hướng sóng, xoay quanh gốc rồi chìm. Thân và tán xoay cùng nhau. Khi vành ngập hết, phần hình ảnh còn lại của vành cũng được ẩn. Khi đợt tràn bắt đầu, host tắt collider của sàn và vật thể trên vành đó, khiến nhân vật còn đứng ở đó rơi xuống. Bán kính chơi giảm theo các mốc 12 → 9 → 6 → 3 → 0 m. Mép mesh cát và lớp nước tràn dùng cùng đường biên với collider. Mặt nước nền ở cao độ −0,025 m, sát mặt cát +0,02 m. Viền bọt nhấp nhô dọc mép cát khi nước yên. Shader URP riêng cho L1 chuyển nước xanh ngọc ở vùng nông sát cát sang xanh đậm ở xa. Các dải gợn tiến vào bờ và tan thành mảng bọt theo mép phần cát còn khô. Đợt cuối nâng mặt nước qua mặt sàn đảo.
+
+Cảnh báo bắt đầu trước 3 giây. Mép trong của vành chuyển vàng hổ phách, rồi nháy đỏ 2 Hz trong giây cuối. Rank ngừng hồi sinh sau đợt thứ ba ở giây 105. Sau đợt cuối, trận kết thúc khoảng giây 136. Các màn còn lại có giới hạn 150 giây (mục 3.6).
 
 ## 7.2 H02 Turntable, H07 obstacle ring and H03 pusher blocks (Moving Ground)
 

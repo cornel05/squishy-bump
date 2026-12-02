@@ -8,14 +8,15 @@ namespace SquishyBump.Hazards
     public enum CannonKind { Air, Fire }
 
     /// <summary>
-    /// H04 air and H05 fire cannons on the rim (GDD 7.3, 6.5). Each cannon sweeps ±60° around its home direction at
-    /// 30°/s and fires in rotation starting at 4 s on L3, every 4 s across the four fish cannons. Chaos Core retains its 4 s per-cannon period. 1.0 s before a shot
-    /// it locks its aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim point and
-    /// the fire tick, so clients pose every shot from (fire tick, aim).
-    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L)·K(h), +1 Wobble once the gust's J reaches the hit threshold.
+    /// H04 air and H05 fire cannons on the rim (GDD 7.3, 6.5, v1.5). Each cannon sweeps ±60° around its home direction at
+    /// 30°/s and fires every period (5 s -> 3.5 s Overdrive on L3 with stagger 1.25 -> 0.875 s; 4 s -> 3.0 s Overdrive on L5;
+    /// L3 fish cannons fire in rotation starting at 4 s, every 4 s across the four mounts). 1.0 s before a shot it locks its
+    /// aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim point and the fire tick, so
+    /// clients pose every shot from (fire tick, aim).
+    /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L).
     /// Fire: lobbed at 45° to the fruit nearest its sweep line at 10–16 m (else a floor point 13 m out), integrated
-    /// with fixed-step gravity; blast R 3 m, J = J₀(1 − d/R)·K(h) outward with 30% up, +2 Wobble; burning patch
-    /// 4 m on L3 or 2 m on L5 for 3 s, +1 Wobble per full second inside.
+    /// with fixed-step gravity; blast R 3 m (4 m on L3 fish cannons), J = J₀(1 − d/R) outward with 30% up; burning patch
+    /// 4 m on L3 fish cannons or 2 m on L5 for 3 s, hot-foot hop every 0.5 s.
     /// </summary>
     public sealed class Cannons : MonoBehaviour, IHazard, IHazardZones, IBotHazardHints
     {
@@ -50,9 +51,11 @@ namespace SquishyBump.Hazards
             public Renderer Cone, Marker, Patch, Ball;
             public int Shot;               // index of the next shot
             public int FireTick = -1;      // playing tick of the locked shot, −1 none
+            public int NextFireTick = -1;  // playing tick of the next scheduled shot
+            public int LastFireTick = -1;
+            public bool OverdriveStarted;
             public Vector3 Aim;            // floor point (fire) or end of the cone axis (air)
             // Host simulation of the current shot.
-            public readonly Dictionary<ulong, float> Gust = new();
             public bool Flying;
             public Vector3 BallPosition, BallVelocity;
             public int PatchUntilTick = -1;
@@ -67,11 +70,17 @@ namespace SquishyBump.Hazards
         private float stagger;
         private float firstShotDelay;
         private readonly List<int> fishAirIndices = new();
+        private System.Random rng = new(0);
         private System.Random fishRandom = new(0);
         private int fishAirShot;
         private int lastFishAir = -1;
 
-        public void SetSeed(uint seed) => fishRandom = new System.Random(unchecked((int)seed));
+        public void SetSeed(uint seed)
+        {
+            rng = new System.Random(unchecked((int)seed));
+            fishRandom = new System.Random(unchecked((int)seed));
+        }
+
         [SerializeField] private float rimRadiusOverride;
         [SerializeField] private float fishArenaRadius;
         [SerializeField] private Material cannonPlastic;
@@ -91,7 +100,6 @@ namespace SquishyBump.Hazards
             if (cannonPlastic != null) renderer.sharedMaterial = cannonPlastic;
             renderer.material.color = color;
         }
-
 
         private const float FishBlastFlashSeconds = 0.45f;
         private float BlastRadius => fishArenaRadius > 0f ? 4f : hazards.BlastRadius;
@@ -367,25 +375,74 @@ namespace SquishyBump.Hazards
                 }
                 if (playingTicks == fireTick) fishAirShot++;
             }
+            var overdriveTick = Mathf.RoundToInt(balance.OverdriveStartSeconds / dt);
             for (var i = 0; i < cannons.Count; i++)
             {
                 var c = cannons[i];
-                var next = FireTick(i, c.Shot, period, stagger, dt, firstShotDelay);
-                if ((fishArenaRadius <= 0f || c.Mount.Kind == CannonKind.Fire) &&
-                    c.FireTick != next && playingTicks >= next - lead)
+                if (fishArenaRadius > 0f)
                 {
-                    var aim = c.Mount.Kind == CannonKind.Air
-                        ? c.Muzzle + SweepDirection(c, playingTicks * dt) * c.AirRange
-                        : PickTarget(c, playingTicks * dt);
-                    LockAim(i, aim, next, hostTick + (uint)(next - playingTicks));
-                }
+                    var next = FireTick(i, c.Shot, period, stagger, dt, firstShotDelay);
+                    if (c.Mount.Kind == CannonKind.Fire && c.FireTick != next && playingTicks >= next - lead)
+                    {
+                        LockAim(i, PickTarget(c, playingTicks * dt), next, hostTick + (uint)(next - playingTicks));
+                    }
 
-                if (playingTicks == c.FireTick)
+                    if (playingTicks == c.FireTick)
+                    {
+                        c.Shot++;
+                        c.LastFireTick = c.FireTick;
+                        sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
+                        if (c.Mount.Kind == CannonKind.Fire) Launch(c);
+                    }
+                }
+                else
                 {
-                    c.Shot++;
-                    sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
-                    if (c.Mount.Kind == CannonKind.Air) c.Gust.Clear();
-                    else Launch(c);
+                    if (c.NextFireTick < 0)
+                        c.NextFireTick = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
+                    if (!c.OverdriveStarted && playingTicks >= overdriveTick)
+                    {
+                        c.OverdriveStarted = true;
+                        // Only reschedule if the next shot has not already locked its telegraph aim.
+                        if (c.FireTick != c.NextFireTick)
+                        {
+                            if (!chaosPeriod)
+                            {
+                                c.NextFireTick = overdriveTick + Mathf.RoundToInt(
+                                    (hazards.OverdriveCannonPeriodSeconds + hazards.OverdriveCannonStaggerSeconds * i) / dt);
+                            }
+                            else if (c.LastFireTick >= 0)
+                            {
+                                var odPeriod = Mathf.RoundToInt(hazards.OverdriveCannonChaosPeriodSeconds / dt);
+                                c.NextFireTick = Mathf.Max(playingTicks + lead, Mathf.Min(c.NextFireTick, c.LastFireTick + odPeriod));
+                            }
+                        }
+                    }
+
+                    var next = c.NextFireTick;
+                    if (c.FireTick != next && playingTicks >= next - lead)
+                    {
+                        var aim = c.Mount.Kind == CannonKind.Air
+                            ? c.Muzzle + SweepDirection(c, playingTicks * dt) * c.AirRange
+                            : PickTarget(c, playingTicks * dt);
+                        LockAim(i, aim, next, hostTick + (uint)(next - playingTicks));
+                    }
+
+                    if (playingTicks == c.FireTick)
+                    {
+                        c.Shot++;
+                        c.LastFireTick = c.FireTick;
+                        if (c.OverdriveStarted)
+                        {
+                            var odPeriod = chaosPeriod ? hazards.OverdriveCannonChaosPeriodSeconds : hazards.OverdriveCannonPeriodSeconds;
+                            c.NextFireTick = c.LastFireTick + Mathf.RoundToInt(odPeriod / dt);
+                        }
+                        else
+                        {
+                            c.NextFireTick = FireTick(i, c.Shot, period, hazards.CannonStaggerSeconds, dt);
+                        }
+                        sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick, HazardEventKind.CannonFire, i, c.Aim));
+                        if (c.Mount.Kind == CannonKind.Fire) Launch(c);
+                    }
                 }
 
                 if (fighters != null)
@@ -423,13 +480,8 @@ namespace SquishyBump.Hazards
                 if (d > c.AirRange || Vector3.Angle(axis, to) > c.AirHalfAngle) continue;
                 var distance = Mathf.Max(0f, d - c.RimOffset);
                 var forceMultiplier = c.Mount.Mouth != null ? 3f : 1f;
-                var j = GustForce(distance, fighters.GetWobble(id), balance, hazards, c.AirRange - c.RimOffset)
-                    * forceMultiplier * dt;
+                var j = GustForce(distance, hazards, c.AirRange - c.RimOffset) * forceMultiplier * dt;
                 fighters.AddImpulse(id, axis * j);
-                c.Gust.TryGetValue(id, out var total);
-                // +1 Wobble once this gust's impulse reaches the hit threshold.
-                if (total < balance.HitThreshold && total + j >= balance.HitThreshold) fighters.AddWobble(id, 1);
-                c.Gust[id] = total + j;
             }
         }
 
@@ -459,7 +511,7 @@ namespace SquishyBump.Hazards
             }
 
             if (tick >= c.PatchUntilTick) return;
-            var second = Mathf.RoundToInt(1f / dt);
+            var hopTicks = Mathf.Max(1, Mathf.RoundToInt(hazards.PatchHopIntervalSeconds / dt));
             foreach (var id in fighters.FighterIds)
             {
                 if (Flat(fighters.GetPosition(id) - c.PatchCentre).magnitude > PatchRadius)
@@ -469,7 +521,12 @@ namespace SquishyBump.Hazards
                 }
                 c.PatchTicks.TryGetValue(id, out var inside);
                 c.PatchTicks[id] = ++inside;
-                if (inside % second == 0) fighters.AddWobble(id, 1);
+                if (inside % hopTicks == 0)
+                {
+                    var angle = (float)(rng.NextDouble() * Math.PI * 2.0);
+                    var nudge = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * hazards.PatchHopHorizontalSpeed;
+                    fighters.ApplyHotFootHop(id, nudge, hazards.PatchHopVerticalSpeed);
+                }
             }
         }
 
@@ -482,9 +539,8 @@ namespace SquishyBump.Hazards
                 if (d > BlastRadius) continue;
                 var impulse = fishArenaRadius > 0f
                     ? BlastDirection(offset, hazards.BlastUpShare) * 135f
-                    : BlastImpulse(offset, fighters.GetWobble(id), balance, hazards);
+                    : BlastImpulse(offset, hazards);
                 fighters.AddImpulse(id, impulse);
-                fighters.AddWobble(id, hazards.BlastWobble);
             }
         }
 
@@ -612,18 +668,17 @@ namespace SquishyBump.Hazards
         public static int FireTick(int index, int shot, float period, float stagger, float dt, float? firstShotDelay = null) =>
             Mathf.RoundToInt(((firstShotDelay ?? period) + period * shot + stagger * index) / dt);
 
-        /// <summary>F(d) = F₀ · (1 − d/L) · K(h) (GDD 6.5).</summary>
-        public static float GustForce(float distance, int wobble, BalanceProfile b, HazardProfile h, float range = 0f) =>
-            h.AirForce * Mathf.Max(0f, 1f - distance / (range > 0f ? range : h.AirRange)) * b.Knockback(wobble);
+        /// <summary>F(d) = F₀ · (1 − d/L) (v1.5).</summary>
+        public static float GustForce(float distance, HazardProfile h, float range = 0f) =>
+            h.AirForce * Mathf.Max(0f, 1f - distance / (range > 0f ? range : h.AirRange));
 
-        /// <summary>J(d) = J₀ · (1 − d/R_b) · K(h), outward with a 30% upward share (GDD 6.5).</summary>
-        public static Vector3 BlastImpulse(Vector3 offsetFromBlast, int wobble, BalanceProfile b, HazardProfile h,
-            float radius = 0f)
+        /// <summary>J(d) = J₀ · (1 − d/R_b), outward with a 30% upward share (v1.5).</summary>
+        public static Vector3 BlastImpulse(Vector3 offsetFromBlast, HazardProfile h, float radius = 0f)
         {
             var flat = Flat(offsetFromBlast);
             var d = flat.magnitude;
             var dir = BlastDirection(flat, h.BlastUpShare);
-            return dir * (h.BlastImpulse * Mathf.Max(0f, 1f - d / (radius > 0f ? radius : h.BlastRadius)) * b.Knockback(wobble));
+            return dir * (h.BlastImpulse * Mathf.Max(0f, 1f - d / (radius > 0f ? radius : h.BlastRadius)));
         }
 
         private static Vector3 BlastDirection(Vector3 flatOffset, float upShare)

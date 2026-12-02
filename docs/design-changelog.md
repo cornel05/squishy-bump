@@ -56,6 +56,32 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 
 **D40 · 23/11/2026** · Lobby gets the team's console UI kit and LAN room options: capacity (2–6), private/public, password and a LAN room list. LAN only; Relay stays cut (D36). Reason: Team Creative delivered the lobby/Find Server mockups with these controls. · Scope: GDD 3.1, 3.5, 10.2, 11 · Issue: #115
 
+**D41 · 29/11/2026** · Thân rương và thân cây cọ trên đảo L1 có collider. Khi H01 làm rụng một vành, collider của vật thể trên vành đó tắt cùng sàn. Tán lá, phao và nước vẫn là phần trang trí. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D42 · 29/11/2026** · L1 thêm collider cho đá nhô trên đảo, căn phao theo mặt nước và thay hình ảnh rụng vành bằng nước tràn có viền bọt. Vành giữ nguyên vị trí, collider ngắt theo lịch H01 cũ và đợt cuối nhấn chìm mặt sàn. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D43 · 29/11/2026** · H01 ẩn chướng ngại khi mép nước phủ qua và ẩn phần hình ảnh còn lại khi vành ngập hết. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D44 · 29/11/2026** · Chướng ngại L1 hạ dần xuống dưới mặt nước khi mép tràn phủ qua rồi khuất. Sàn giữ nguyên vị trí và collider tắt ngay khi đợt tràn bắt đầu. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D45 · 29/11/2026** · H01 báo trước bằng viền bọt, phủ cả vành đúng khi collider ngắt, sau đó quét sóng vào trong. Thân và tán cây chìm đồng bộ theo mép sóng. · Phạm vi: GDD 7.1, H01 · Nguồn: đề xuất được người dùng duyệt ngày 29/11/2026.
+
+**D46 · 29/11/2026** · Khi sóng H01 chạm cây cọ, thân và tán xoay quanh gốc theo hướng sóng vào tâm đảo rồi chìm xuống cùng nhau. · Phạm vi: GDD 7.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D47 · 29/11/2026** · Căn bốn mesh cát L1 theo biên collider và mặt nước tràn. Mép cát trên các vành ở bán kính 12, 9, 6 và 3 m; chân thành cát không xòe sang vùng nước cạnh vành. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D48 · 29/11/2026** · Nâng mặt nước nền sát mép cát L1 và thêm viền bọt nhấp nhô tại ranh giới cát–nước. Phao được nâng tương ứng với mực nước mới. · Phạm vi: GDD 7.1, 9.2.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D49 · 29/11/2026** · L1 cho nước phủ phía sau mép sóng và dời mực nước dâng cuối trận về sau khi sóng tới tâm. Thêm shader URP sinh gợn nước và phản sáng chuyển động tại L1. · Phạm vi: GDD 7.1, H01 · Nguồn: góp ý trực tiếp ngày 29/11/2026.
+
+**D50 · 29/11/2026** · Nước L1 có dải màu nước nông ven cát, sóng nhỏ tiến vào bờ và bọt vỡ thành từng mảng. Ranh giới nước nông thu theo phần đảo còn khô. · Phạm vi: GDD 7.1, H01 · Nguồn: yêu cầu trực tiếp ngày 29/11/2026.
+
+**D51 · 29/11/2026** · Thêm viền bể đồ chơi và hậu cảnh cửa hàng pastel cho L1. Thành bể, tường và kệ được dựng ngoài đảo và chỉ để hiển thị. · Phạm vi: GDD 9.2.1, 12 · Nguồn: hướng mỹ thuật được người dùng chọn ngày 29/11/2026.
+
+**D52 · 30/11/2026** · Replace Wobble (`h`, `K(h)`, decay, overhead `×h`, dizzy cue, Most Wobble) with Elastic Squish-Charge (`< 0.15 s` Quick Dash vs `0.15–0.80 s` hold charge), velocity-scaled stun (`0.15–0.38 s`), pure-physics hazard rebalance (`185 N` air / `115 N·s` fire + `0.5 s` burning-patch hop / `60 N·s` obstacles), `105 s` Arena Overdrive on L2–L5, `140 s`/`150 s` Golden Centre Ring XZ-distance tie-breaker, Biggest Bump highlight, and updated Net/HUD/Audio/Tutorial/Bot AI (`UtilityTargeting` `c_t`, D3–D5 charge/interrupt, D5 center contest) per v1.5 spec. · Scope: GDD 3.6, 4.4, 6.1–6.5, 7.1–7.5, 10.4, 14.3, PF03/PF05/PF06, H02–H07, App. A · Issue: #137
+
+**D53 · 30/11/2026** · Streamline v1.5 Squish-Charge (`D52`) to single-press Newtonian Dash (`2.5 s` cooldown, `0.35 s` window, 5-arg `InputCommand`, 35-byte `FighterSnapshot`, 13 SFX), restore rolling fighter movement (`upright = false` in `PresentationProfile.asset` & `AnimalSwap.cs`, superseding upright pose in `D39`), and apply interim playtest tuning (`dashImpulse = 50 N·s`, `dashBonus = 1.0`, `restitution = 1.0`). NOTE: Dash/Push tuning and discarding the Elastic Charging Logic (Squish-Charge) are not finalized and will be modified further in the near future. · Scope: GDD 6.1–6.3, 10.4, 12, 14.3, PF03, PF06, App. A · Issue: #140
+
 **D59 · 01/12/2026** · Map 3 chỉ chơi trên đĩa xám nổi, cùng bán kính 12 m với bãi cát Map 1. Lòng xám trũng và vỏ đỏ là vùng rơi. Dời spawn theo tỷ lệ mới và đặt bốn pháo ngoài sàn ở bán kính 13,2 m. · Phạm vi: GDD 7.3, 9.2.3, H04, H05 · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.
 
 **D60 · 01/12/2026** · Gắn họng pháo khí và pháo lửa vào miệng bốn cá đồ chơi ở vành đỏ Map 3. Chỉnh vùng quét và tầm bắn theo vị trí mới để luồng khí và đạn đều hướng vào đĩa nổi. · Phạm vi: GDD 7.3, 9.2.3, H04, H05, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 01/12/2026.

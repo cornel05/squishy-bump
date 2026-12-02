@@ -17,17 +17,16 @@ namespace SquishyBump.Net.Sync
         Respawning = 16,
     }
 
-    /// <summary>One fighter in a world snapshot (GDD 10.4).</summary>
+    /// <summary>One fighter in a world snapshot (GDD 10.4, v1.6).</summary>
     public readonly struct FighterSnapshot
     {
-        public FighterSnapshot(ushort id, byte fruit, Vector3 position, Vector3 velocity, byte wobble, byte lives,
+        public FighterSnapshot(ushort id, byte fruit, Vector3 position, Vector3 velocity, byte lives,
             FighterFlags flags, uint lastInput, ushort dashCooldownTicks = 0)
         {
             Id = id;
             Fruit = fruit;
             Position = position;
             Velocity = velocity;
-            Wobble = wobble;
             Lives = lives;
             Flags = flags;
             LastInput = lastInput;
@@ -40,7 +39,6 @@ namespace SquishyBump.Net.Sync
         public byte Fruit { get; }
         public Vector3 Position { get; }
         public Vector3 Velocity { get; }
-        public byte Wobble { get; }
         public byte Lives { get; }
         public FighterFlags Flags { get; }
         /// <summary>Last InputCommand.Sequence the host applied for this fighter.</summary>
@@ -75,7 +73,7 @@ namespace SquishyBump.Net.Sync
         public const int MaxFighters = 8;
         const int CommandBytes = 4 + 4 + 4 + 1 + 4;
         const int SnapshotHeader = 4 + 4 + 1;
-        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 1 + 4 + 2;
+        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 4 + 2;
 
         public static byte[] WriteInput(IReadOnlyList<InputCommand> commands)
         {
@@ -131,7 +129,6 @@ namespace SquishyBump.Net.Sync
                 w.Write(f.Fruit);
                 Write(w, f.Position);
                 Write(w, f.Velocity);
-                w.Write(f.Wobble);
                 w.Write(f.Lives);
                 w.Write((byte)f.Flags);
                 w.Write(f.LastInput);
@@ -152,7 +149,7 @@ namespace SquishyBump.Net.Sync
             r.ReadByte();
             var fighters = new FighterSnapshot[count];
             for (var i = 0; i < count; i++)
-                fighters[i] = new FighterSnapshot(r.ReadUInt16(), r.ReadByte(), Read(r), Read(r), r.ReadByte(),
+                fighters[i] = new FighterSnapshot(r.ReadUInt16(), r.ReadByte(), Read(r), Read(r),
                     r.ReadByte(), (FighterFlags)r.ReadByte(), r.ReadUInt32(), r.ReadUInt16());
             snapshot = new WorldSnapshot(tick, go, fighters);
             return true;
@@ -160,9 +157,9 @@ namespace SquishyBump.Net.Sync
 
         const int HazardBytes = 4 + 4 + 1 + 4 + 12 + 1;
 
-        // Header: id/tick/kind/fighter/credit/value/count. Tối đa 6 dòng, mỗi dòng 24 byte.
+        // Header: id/tick/kind/fighter/credit/value/count. Tối đa 6 dòng, mỗi dòng 28 byte.
         private const int MatchHeaderBytes = 30;
-        private const int StandingBytes = 24;
+        private const int StandingBytes = 28;
         private const int MatchFighterLimit = 6;
 
         public static byte[] WriteMatch(MatchEvent e)
@@ -173,7 +170,7 @@ namespace SquishyBump.Net.Sync
             w.Write(e.EventId); w.Write(e.HostTick); w.Write((byte)e.Kind);
             w.Write(e.FighterId); w.Write(e.CreditedFighterId); w.Write(e.Value); w.Write((byte)e.Standings.Count);
             foreach (var s in e.Standings)
-            { w.Write(s.FighterId); w.Write(s.Rank); w.Write(s.Points); w.Write(s.Lives); w.Write(s.SurvivalTicks); }
+            { w.Write(s.FighterId); w.Write(s.Rank); w.Write(s.Points); w.Write(s.Lives); w.Write(s.SurvivalTicks); w.Write(s.BiggestBump); }
             return stream.ToArray();
         }
 
@@ -187,7 +184,7 @@ namespace SquishyBump.Net.Sync
             var id = r.ReadUInt32(); var tick = r.ReadUInt32(); var kind = (MatchEventKind)r.ReadByte();
             var fighter = r.ReadUInt64(); var credit = r.ReadUInt64(); var value = r.ReadInt32(); r.ReadByte();
             var rows = new MatchStanding[count];
-            for (var i = 0; i < count; i++) rows[i] = new MatchStanding(r.ReadUInt64(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+            for (var i = 0; i < count; i++) rows[i] = new MatchStanding(r.ReadUInt64(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadSingle());
             switch (kind)
             {
                 case MatchEventKind.Countdown: gameEvent = MatchEvent.Countdown(id, tick, value); break;
@@ -217,7 +214,8 @@ namespace SquishyBump.Net.Sync
                 var ids = new HashSet<ulong>();
                 foreach (var s in e.Standings)
                     if (s.FighterId == MatchEvent.NoFighter || !ids.Add(s.FighterId) || s.Rank < 1 ||
-                        s.Rank > e.Standings.Count || s.Points < 0 || s.Lives < 0 || s.Lives > 3 || s.SurvivalTicks < 0) return false;
+                        s.Rank > e.Standings.Count || s.Points < 0 || s.Lives < 0 || s.Lives > 3 || s.SurvivalTicks < 0 ||
+                        float.IsNaN(s.BiggestBump) || float.IsInfinity(s.BiggestBump) || s.BiggestBump < 0f) return false;
                 return true;
             }
             if (e.Standings.Count != 0) return false;

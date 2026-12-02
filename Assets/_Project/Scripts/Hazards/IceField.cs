@@ -12,10 +12,12 @@ namespace SquishyBump.Hazards
     {
         public readonly int Rings, MinimumSolid, WaveTicks, CrackTicks, ReturnTicks, FadeTicks;
         public readonly int PhaseTwoTicks, PhaseThreeTicks, FirstCount, SecondCount, ThirdCount;
+        public readonly int OverdriveStartTick, OverdriveMinimumSolid, OverdriveWaveTicks;
         public readonly double FighterWeight;
         public IceRules(int rings, int minimumSolid, int waveTicks, int crackTicks, int returnTicks,
             int fadeTicks, int phaseTwoTicks, int phaseThreeTicks, int firstCount, int secondCount,
-            int thirdCount, double fighterWeight)
+            int thirdCount, double fighterWeight, int overdriveStartTick = int.MaxValue,
+            int overdriveMinimumSolid = -1, int overdriveWaveTicks = -1)
         {
             if (rings < 1 || minimumSolid < 1 || minimumSolid > 1 + 3 * rings * (rings + 1) ||
                 waveTicks < 1 || crackTicks < 1 || returnTicks < 1 || fadeTicks < 1 ||
@@ -26,6 +28,9 @@ namespace SquishyBump.Hazards
             ReturnTicks = returnTicks; FadeTicks = fadeTicks; PhaseTwoTicks = phaseTwoTicks;
             PhaseThreeTicks = phaseThreeTicks; FirstCount = firstCount; SecondCount = secondCount;
             ThirdCount = thirdCount; FighterWeight = fighterWeight;
+            OverdriveStartTick = overdriveStartTick;
+            OverdriveMinimumSolid = overdriveMinimumSolid > 0 ? overdriveMinimumSolid : minimumSolid;
+            OverdriveWaveTicks = overdriveWaveTicks > 0 ? overdriveWaveTicks : waveTicks;
         }
         public static IceRules FromProfile(IceProfile p, float dt, bool chaos = false)
         {
@@ -34,9 +39,13 @@ namespace SquishyBump.Hazards
                 T(p.CrackSeconds), T(p.ReturnSeconds), T(p.FadeSeconds),
                 T(chaos ? p.ChaosPhaseSeconds : p.SecondPhaseSeconds),
                 chaos ? int.MaxValue : T(p.ThirdPhaseSeconds), p.FirstWaveCount,
-                p.SecondWaveCount, p.ThirdWaveCount, p.FighterWeight);
+                p.SecondWaveCount, p.ThirdWaveCount, p.FighterWeight,
+                T(p.OverdriveStartSeconds), p.OverdriveMinimumSolid,
+                T(chaos ? p.OverdriveChaosWaveSeconds : p.OverdriveWaveSeconds));
         }
         public int WaveCount(int tick) => tick < PhaseTwoTicks ? FirstCount : tick < PhaseThreeTicks ? SecondCount : ThirdCount;
+        public int MinSolidAt(int tick) => tick >= OverdriveStartTick ? OverdriveMinimumSolid : MinimumSolid;
+        public int WaveIntervalAt(int tick) => tick >= OverdriveStartTick ? OverdriveWaveTicks : WaveTicks;
     }
 
     /// <summary>H06 thuần dữ liệu. Chỉ App/host gọi Step; client nhận từng chuyển trạng thái.</summary>
@@ -88,11 +97,14 @@ namespace SquishyBump.Hazards
                 else if (stages[i] == IceStage.Fading && age >= rules.FadeTicks && !overlaps(i) &&
                     neighbours[i].Any(n => stages[n] == IceStage.Solid)) Set(i, IceStage.Solid, tick);
             }
+            if (tick == rules.OverdriveStartTick)
+                nextWave = Math.Min(nextWave, tick + rules.OverdriveWaveTicks);
             if (tick < nextWave) return;
-            nextWave = tick + rules.WaveTicks;
+            nextWave = tick + rules.WaveIntervalAt(tick);
+            var minSolid = rules.MinSolidAt(tick);
             var candidates = Enumerable.Range(0, Count).Where(i => stages[i] == IceStage.Solid).ToList();
             var picked = 0;
-            while (picked < rules.WaveCount(tick) && candidates.Count > 0 && ReservedSolidCount > rules.MinimumSolid)
+            while (picked < rules.WaveCount(tick) && candidates.Count > 0 && ReservedSolidCount > minSolid)
             {
                 double Weight(int i) => 1 + rules.FighterWeight * Math.Max(0, standingFighters(i));
                 var roll = random.NextDouble() * candidates.Sum(Weight);
@@ -107,7 +119,7 @@ namespace SquishyBump.Hazards
         // Toàn bộ sàn được giữ liên thông từ trạng thái ban đầu, mạnh hơn kiểm tra từng ô riêng lẻ.
         public bool CanRemove(int index)
         {
-            if (stages[index] != IceStage.Solid || ReservedSolidCount <= rules.MinimumSolid) return false;
+            if (stages[index] != IceStage.Solid || ReservedSolidCount <= rules.MinSolidAt(lastTick)) return false;
             return Connected(i => i != index && stages[i] == IceStage.Solid);
         }
         public bool SolidConnected(bool reserveCracks = false) => Connected(i => stages[i] == IceStage.Solid ||

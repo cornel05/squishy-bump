@@ -215,7 +215,11 @@ namespace SquishyBump.Tests.PlayMode
             var previous = app.Launcher.Match;
             var start = Time.realtimeSinceStartupAsDouble;
             var deadline = start + level.EndTriggerSeconds / RunTimeScale + DeadlineSlackSeconds;
-            if (startSession) app.Launcher.StartSinglePlayer(number);
+            if (startSession)
+            {
+                app.Saved.TutorialCompleted = true;
+                app.Launcher.StartSinglePlayer(number);
+            }
             else app.Launcher.LoadLevel(number);
             bool Started() => app.Launcher.Match != previous && app.Launcher.Match?.Started == true;
             while (!Started() && Time.realtimeSinceStartupAsDouble < deadline)
@@ -327,6 +331,7 @@ namespace SquishyBump.Tests.PlayMode
                 public int? ProtectedUntil;
                 public int? ClosedFallAt;
                 public uint? EliminatedAt;
+                public Vector3 LastPos;
             }
 
             private readonly MatchHost match;
@@ -336,6 +341,8 @@ namespace SquishyBump.Tests.PlayMode
             private readonly Dictionary<ulong, FighterEvidence> fighters;
             private readonly Dictionary<Check, string> failures = new();
             private readonly int delay, protection, window, closeTick, pointsPerRingOut;
+            private readonly float tieToleranceMeters;
+            private readonly Vector3 arenaCenter;
             private readonly int floorMask = UnityEngine.Physics.DefaultRaycastLayers &
                 ~(1 << CollisionResolver.FighterLayer);
             private IReadOnlyList<MatchStanding> result;
@@ -360,6 +367,9 @@ namespace SquishyBump.Tests.PlayMode
                 window = Ticks(balance, balance.LastTouchWindowSeconds);
                 closeTick = CloseTick(balance, level);
                 pointsPerRingOut = balance.PointsPerRingOut;
+                tieToleranceMeters = balance.GoldenCentreRingTieMeters;
+                var bounds = Object.FindAnyObjectByType<TrainingRingBounds>();
+                arenaCenter = bounds != null ? bounds.transform.position : Vector3.zero;
                 fighters = match.Fighters.ToDictionary(f => (ulong)f.Id, f =>
                     new FighterEvidence { Lives = balance.Lives, Points = session.PointsFor(f.Id), WasActive = !f.Out });
 
@@ -506,6 +516,7 @@ namespace SquishyBump.Tests.PlayMode
                 {
                     var fighter = fighters[f.Id];
                     if (tick > previousElapsed && fighter.WasActive) fighter.SurvivalTicks++;
+                    if (playing && !f.Out) fighter.LastPos = f.Motor.transform.position;
                     fighter.WasActive = !f.Out;
                     if (director.Lives(f.Id) != fighter.Lives)
                         Expect(Check.Lives, false, $"Fighter {f.Id} lives={director.Lives(f.Id)}, expected {fighter.Lives}");
@@ -543,10 +554,30 @@ namespace SquishyBump.Tests.PlayMode
             {
                 Expect(Check.MatchRanking, resultEvents == 1, $"Expected one MatchResult event, saw {resultEvents}");
                 if (result == null) return;
-                var survivors = fighters.Where(p => !p.Value.EliminatedAt.HasValue)
-                    .OrderByDescending(p => p.Value.Lives).ThenBy(p => director.Wobble(p.Key))
-                    .GroupBy(p => (p.Value.Lives, Wobble: director.Wobble(p.Key)))
-                    .Select(g => g.AsEnumerable());
+                var survivors = new List<IEnumerable<KeyValuePair<ulong, FighterEvidence>>>();
+                foreach (var byLives in fighters.Where(p => !p.Value.EliminatedAt.HasValue)
+                    .OrderByDescending(p => p.Value.Lives)
+                    .GroupBy(p => p.Value.Lives))
+                {
+                    var ordered = byLives.Select(p =>
+                    {
+                        var dx = (double)p.Value.LastPos.x - arenaCenter.x;
+                        var dz = (double)p.Value.LastPos.z - arenaCenter.z;
+                        return (pair: p, dist: System.Math.Sqrt(dx * dx + dz * dz));
+                    }).OrderBy(x => x.dist).ThenBy(x => x.pair.Key);
+                    var groups = new List<List<KeyValuePair<ulong, FighterEvidence>>>();
+                    var anchor = 0d;
+                    foreach (var item in ordered)
+                    {
+                        if (groups.Count == 0 || item.dist - anchor > tieToleranceMeters + 1e-5d)
+                        {
+                            groups.Add(new List<KeyValuePair<ulong, FighterEvidence>> { item.pair });
+                            anchor = item.dist;
+                        }
+                        else groups[groups.Count - 1].Add(item.pair);
+                    }
+                    survivors.AddRange(groups);
+                }
                 var eliminated = fighters.Where(p => p.Value.EliminatedAt.HasValue)
                     .OrderByDescending(p => p.Value.EliminatedAt).GroupBy(p => p.Value.EliminatedAt)
                     .Select(g => g.AsEnumerable());

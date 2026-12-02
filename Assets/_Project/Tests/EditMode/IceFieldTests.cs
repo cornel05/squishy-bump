@@ -25,6 +25,27 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(r.FirstCount, Is.EqualTo(2)); Assert.That(r.SecondCount, Is.EqualTo(3)); Assert.That(r.ThirdCount, Is.EqualTo(4));
             var chaos = IceRules.FromProfile(p, 1f / 60, true);
             Assert.That(chaos.WaveTicks, Is.EqualTo(210)); Assert.That(chaos.PhaseTwoTicks, Is.EqualTo(2700));
+            Assert.That(r.OverdriveStartTick, Is.EqualTo(6300));
+            Assert.That(r.OverdriveMinimumSolid, Is.EqualTo(28));
+            Assert.That(r.OverdriveWaveTicks, Is.EqualTo(132));
+            Assert.That(chaos.OverdriveWaveTicks, Is.EqualTo(150));
+        }
+
+        [TestCase(0u)] [TestCase(1u)] [TestCase(18u)] [TestCase(314159u)]
+        public void T10_FrostRing150SecondsWithOverdrive_PreservesMinimumAndConnectivity(uint seed)
+        {
+            var p = UnityEditor.AssetDatabase.LoadAssetAtPath<SquishyBump.Core.IceProfile>(
+                "Assets/_Project/Data/Hazards/IceProfile.asset");
+            var f = new IceField(IceRules.FromProfile(p, 1f / 60), seed);
+            for (var tick = 1; tick <= 9000; tick++)
+            {
+                f.Step(tick, _ => 0, _ => false);
+                var expectedMin = tick < 6300 ? 37 : 28;
+                Assert.That(f.SolidCount, Is.GreaterThanOrEqualTo(expectedMin), $"seed {seed}, tick {tick}");
+                Assert.That(f.ReservedSolidCount, Is.GreaterThanOrEqualTo(expectedMin), $"seed {seed}, tick {tick}");
+                Assert.That(f.SolidConnected(), Is.True, $"seed {seed}, tick {tick}");
+                Assert.That(f.SolidConnected(true), Is.True, $"seed {seed}, tick {tick}");
+            }
         }
         [Test]
         public void FourRings_Has61UniqueHexagonsAndWaveBoundaries()

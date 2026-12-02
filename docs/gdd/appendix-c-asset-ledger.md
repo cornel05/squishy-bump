@@ -29,6 +29,12 @@ This ledger lists only the active assets used in version 1.4 (Creative's 3D/UX-U
 | SB78-L3 | L3 Cannon Court: `Assets/_Project/Art/Levels/L3/Map3.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.60×` |
 | SB78-L4 | L4 Frost Ring: `Assets/_Project/Art/Levels/L4/map 4.glb` and ice tile `cuc bang 2.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.90×` |
 | SB78-L5 | L5 Chaos Core: `Assets/_Project/Art/Levels/L5/L5.glb` | Blender / glTF (Creative team, SB-78) | Internal team asset (approved); fighter visual scale `0.85×` |
+| SB80-WOOD | `Assets/_Project/Art/Levels/L1/WoodPlank.mat` và `WoodPlank.png` | Unity URP, nguồn SB-80 | Vật liệu dùng cho các tấm ván L1. |
+| L1-TOY-STORE | `Assets/_Project/Art/Levels/L1/ToyStore/` | Unity 6000.3.28f1 / Editor API và URP Lit | Prefab bể và cửa hàng pastel, cùng bảy material; dùng khối hình Unity, dựng procedural bằng `L1ToyStoreBuilder.cs` có Codex hỗ trợ. Không có texture ngoài hoặc seed. |
+| L1-ALIGNED-SAND | `Assets/_Project/Art/Levels/L1/Fixed_Vong1.asset` đến `Fixed_Vong4.asset` | Unity 6000.3.28f1 / Editor API | Mesh mặt cát sinh từ collider TrainingRingFloor và thành cát procedural có Codex hỗ trợ. Dùng material cát có sẵn, không dùng seed. |
+| L1-SUPPORT-STONE | `Assets/_Project/Art/Levels/L1/SupportStone.mat` | Unity 6000.3.28f1 / URP Lit | Màu đá xám sáng lấy theo màu gốc của đá lớn trong Map1.glb, dùng cho 19 khối đỡ Roundcube. Vật liệu procedural tạo bằng Editor API có Codex hỗ trợ. Không dùng seed hoặc texture bên ngoài. |
+| L1-ROUND-FLOAT | `PhaoTron1.glb`, `PhaoTron2.glb`, `PhaoTron3.glb` trong `Assets/_Project/Art/Levels/L1/` | Blender / glTF của Team Creative, chỉnh bằng Python có Codex hỗ trợ | Giữ vỏ ngoài và viền của các phao SB-79. Thân phao dùng nhựa bóng đục với màu gốc. Không dùng texture mới hoặc seed. |
+| L1-ACTIVE-WATER | `Assets/_Project/Art/Levels/L1/ActiveWater.mat` và `ActiveWater.shader` | Unity 6000.3.28f1 / URP HLSL | Gợn, phản sáng, màu nước nông và mảng bọt ven bờ procedural trên mặt nước và lớp ngập L1. Codex hỗ trợ code. Không dùng texture bên ngoài hay seed. |
 | A06 | Top-down physics layouts ×5 (L1–L5) | SVG (Python) | Procedural; dimensions from Chapters 6–7 |
 | A11 | Screen flow diagram | SVG (Python) | Procedural |
 | A14 | SFX placeholders ×12 (`Assets/_Project/Audio/SFX/*.wav`) | numpy (44.1 kHz mono WAV) | Procedural; wired in Unity |
@@ -199,3 +205,42 @@ code luồng/roster và helper Editor theo GDD 3.5/A.6; không thêm model/ảnh
 hay asset sinh ảnh. D39 giữ các slot/hạng cân khi đổi sang thú. Không dùng RNG
 để sinh asset; RNG gameplay do host giữ seed. Hash config trong asset-ledger.csv;
 nguồn/giấy phép tài nguyên UI/nhân vật tái dùng giữ nguyên.
+
+## Ghi bổ sung SB-47 ngày 22/11/2026 — đang kiểm chứng
+
+Ba cấu hình `Assets/_Project/Data/Classes/{Heavy,Normal,Light}.asset` được gán
+`FruitWeightClass` bằng Unity 6000.3.28f1 Editor API
+`Editor/BotDifficultySetup.ConfigureWeightClasses`. Giá trị vật lý GDD 6.1 không đổi.
+Nguồn: cấu hình nội bộ sẵn có, GDD A.5 và issue SB-47; Codex hỗ trợ mã C# gán metadata,
+không có công cụ tạo ảnh hoặc RNG. Prompt công việc và hash từng file được lưu tại
+`docs/asset-ledger.csv`, ID `CFG-WEIGHT-HEAVY/NORMAL/LIGHT`. Nguồn nội bộ chưa có LICENSE
+chung trong repo; package Unity theo điều khoản nhà cung cấp. Không bổ sung nguồn ngoài.
+Đây là khai báo nguồn và thay đổi cấu hình, chưa phải bằng chứng nghiệm thu hành vi AI.
+
+
+SB-47 (25/11/2026), `MAT-L1-DEFAULT`: Unity Editor API lưu bản sao material
+mặc định của glTFast hiện hữu thành `Art/Levels/L1/MapDefault.mat`, gán cho 19
+Roundcube mà nguồn Map1.glb không khai báo material. Không thêm mesh/texture,
+không sinh ảnh và không dùng RNG. Nguồn/giấy phép model Creative giữ nguyên;
+glTFast 6.20.0 theo Apache-2.0 (LICENSE.md) của package trong PackageCache (phiên bản trong packages-lock).
+Codex hỗ trợ mã C# lưu material bền vững; hash asset trong `docs/asset-ledger.csv`.
+
+Cập nhật kiểm chứng 25/11/2026: metadata hạng cân được bộ T13 tự động xác nhận;
+xem `docs/testing/sb47-bot-difficulty.md`. Trạng thái WIP22/11 ở trên là mốc lịch sử;
+feature hiện chờ PR review/merge, không thay thế bằng chứng LAN/playtest người thật.
+
+## Tutorial procedural đang triển khai — SB-50, 21/11/2026
+
+| Asset ID | Nguồn, công cụ và vị trí | Sử dụng/trạng thái |
+|---|---|---|
+| TUT-PROC-001 | Nhóm 18, code có hỗ trợ AI Codex; Unity primitive sphere/cylinder và material URP runtime trong `App/TutorialSession.cs` | Marker và bóng tập L1; chưa nghiệm thu build/hiển thị |
+| TUT-UI-001 | Nhóm 18, code có hỗ trợ AI Codex; uGUI/LegacyRuntime.ttf hiện hữu trong `UI/TutorialPanel.cs` | Lời nhắc và badge hình/ký tự, không dùng font/ảnh tải ngoài; chưa kiểm tra glyph trong build |
+
+Yêu cầu tạo: triển khai issue SB-50 theo GDD 3.7/9.3; không có prompt imagegen hoặc
+seed hình ảnh. Hình học không ngẫu nhiên. Không bổ sung nguồn/giấy phép bên ngoài;
+shader, primitive và font builtin theo thành phần Unity hiện hữu. Cập nhật ledger
+tổng hợp SB-61 sau tích hợp và xác minh build; chưa gắn trạng thái approved.
+
+SB-71 dùng lại UI kit hiện hữu cho storyboard B01/B09. Xem CUT-STORY-001
+trong danh mục asset. Kịch bản và phụ đề phỏng theo B.2/B.4, chuyển cảnh
+và chuyển động chân dung dựng trong uGUI. Không dùng seed hoặc tạo ảnh mới.

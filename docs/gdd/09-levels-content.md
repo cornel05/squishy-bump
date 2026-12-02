@@ -10,7 +10,7 @@ Single Player and Multiplayer use the same layouts. Single Player has one human 
 
 | Level | Design role | Key challenge |
 |---|---|---|
-| L1 Training Ring | Learn controls, collisions and watching the floor | Four-ring tropical island in an inflatable pool whose outer rings drop away, H01 (Section 7.1) · visual scale 0.95× |
+| L1 Training Ring | Learn controls, collisions and watching the floor | Four-ring tropical island in an inflatable pool whose outer rings flood in sequence, H01 (Section 7.1) · visual scale 0.95× |
 | L2 Moving Ground | Adjust position while the floor moves | Spinning circus music-box turntable H02, counter-rotating obstacle ring H07 and pusher blocks H03 (Section 7.2) · visual scale 0.80× |
 | L3 Cannon Court | Watch opponents and environmental danger at once | Toy fishing-game board with air cannons H04 and fire cannons H05 around the rim (Section 7.3) · visual scale 0.60× |
 | L4 Frost Ring | Control slides and leave floor that is about to vanish | Christmas snow-village frozen pond of 61 cracking hex ice tiles H06 (Section 7.4) · visual scale 0.90× |
@@ -36,7 +36,7 @@ All arenas share the movement, collision and ring-out rules. A fighter that fall
 
 Design goal. A wide, simple space where newcomers learn controls, collisions and the distance to the edge, then learn to watch the floor itself. Until the first ring drops at 45 s, pressure comes mainly from other fighters, so players feel how direction and position matter.
 
-Layout and spawns. A circular tropical island of radius 12 m set inside an inflatable pool (`Map1Demo.glb`), with no wall to stop fighters falling. It is split into four concentric 3 m rings (`Vong1.glb`–`Vong4.glb`: 12–9, 9–6, 6–3 and 3–0 m); each ring is one H01 drop. The six spawns sit on a circle of radius 6 m, 60° apart, on the inner edge of the second band, so the first drop never removes a spawn. Three round pool floats (`PhaoTron1.glb`–`PhaoTron3.glb`) and three unicorn floats (`PhaoUnicorn1.glb`–`PhaoUnicorn3.glb`) bob in the surrounding water alongside decorative palms and chests; decorations never touch the play area or hide the edge. Fighter visual scale on L1 is 0.95× (physics collider unchanged).
+Layout and spawns. Đảo nhiệt đới tròn bán kính 12 m trong bể đồ chơi đặt giữa cửa hàng Squishy Cup. Viền bể thấp, kệ và đồ chơi hậu cảnh dùng màu pastel dịu để vùng chơi dễ đọc. Thành bể ở ngoài vùng chơi và chỉ để hiển thị. It is split into four concentric 3 m rings (`Vong1.glb`–`Vong4.glb`: 12–9, 9–6, 6–3 and 3–0 m); each ring floods in one H01 wave. The six spawns sit on a circle of radius 6 m, 60° apart, on the inner edge of the second band, so the first drop never removes a spawn. Three round pool floats (`PhaoTron1.glb`–`PhaoTron3.glb`) and three unicorn floats (`PhaoUnicorn1.glb`–`PhaoUnicorn3.glb`) bob in the surrounding water. Trên đảo, đá, thân cây cọ và thân rương cản người chơi. Khi nước bắt đầu tràn vào một vành, collider trên vành đó tắt. Các vật thể chìm xuống rồi khuất khi nước phủ qua, còn sàn giữ nguyên vị trí. Tán lá, phao và nước là phần trang trí. Fighter visual scale on L1 is 0.95× (physics collider unchanged).
 
 *Figure 4: Training Ring layout*
 

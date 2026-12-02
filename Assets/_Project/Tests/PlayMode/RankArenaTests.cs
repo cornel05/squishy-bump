@@ -41,7 +41,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator T05_Partial_ContactWithoutWobble_CreditsFall_RespawnsAndProtectsFighter()
+        public IEnumerator T05_Partial_LightContact_CreditsFall_RespawnsAndProtectsFighter()
         {
             yield return SceneManager.LoadSceneAsync($"{Root}/Scenes/Boot.unity", LoadSceneMode.Single);
             yield return SceneManager.LoadSceneAsync($"{Root}/Scenes/Levels/L1.unity", LoadSceneMode.Additive);
@@ -67,8 +67,6 @@ namespace SquishyBump.Tests.PlayMode
             a.linearVelocity = b.linearVelocity = Vector3.zero;
             // Tiếp xúc nhẹ, cùng vận tốc: không có hit >= 30 N·s nhưng vẫn là chạm cuối.
             yield return new WaitForFixedUpdate();
-            Assert.That(resolver.GetWobble(victim.Id), Is.Zero);
-            resolver.AddWobble(victim.Id, 5);
             b.position = new Vector3(0, -6, 0);
             yield return Wait(() => host.Director.IsRespawning(victim.Id));
             Assert.That(victim.Out, Is.True);
@@ -79,16 +77,14 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(victim.Motor.transform.position.y, Is.GreaterThan(bounds.KillPlaneY),
                 $"Transform hồi sinh còn ở điểm rơi: body={b.position}, transform={victim.Motor.transform.position}");
             Assert.That(host.Director.IsInvulnerable(victim.Id), Is.True);
-            Assert.That(resolver.GetWobble(victim.Id), Is.Zero);
             Assert.That(victim.Motor.DashReady, Is.True);
             Assert.That(victim.Motor.IsStunned, Is.False);
             Assert.That(new Vector2(b.position.x, b.position.z).magnitude,
                 Is.LessThanOrEqualTo(bounds.OuterRadius - balance.RespawnEdgeMarginMeters));
             var adapter = new FighterPhysicsAdapter(resolver); adapter.Add(victim.Id, victim.Motor);
             var before = b.linearVelocity;
-            adapter.AddImpulse(victim.Id, Vector3.right * 100); adapter.AddWobble(victim.Id, 2);
+            adapter.AddImpulse(victim.Id, Vector3.right * 100);
             Assert.That(b.linearVelocity, Is.EqualTo(before));
-            Assert.That(resolver.GetWobble(victim.Id), Is.Zero);
             yield return Wait(() => !host.Director.IsInvulnerable(victim.Id));
             // Motor nhận trạng thái bảo vệ mới ở đầu tick kế tiếp.
             yield return new WaitForFixedUpdate();

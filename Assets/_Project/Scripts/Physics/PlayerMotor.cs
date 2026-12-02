@@ -54,6 +54,8 @@ namespace SquishyBump.Physics
         public bool IsStunned => state.StunTicks > 0;
         public bool DashReady => state.DashCooldownTicks == 0;
         public int DashCooldownTicks => state.DashCooldownTicks;
+        public bool Grounded => ProbeGround().Grounded;
+        public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
 
@@ -67,6 +69,7 @@ namespace SquishyBump.Physics
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
         }
+        public ClassProfile FighterClass => fighterClass;
 
         private void Awake()
         {
