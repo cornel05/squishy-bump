@@ -10,13 +10,14 @@ namespace SquishyBump.Hazards
     /// <summary>
     /// H04 air and H05 fire cannons on the rim (GDD 7.3, 6.5, v1.5). Each cannon sweeps ±60° around its home direction at
     /// 30°/s and fires every period (5 s -> 3.5 s Overdrive on L3 with stagger 1.25 -> 0.875 s; 4 s -> 3.0 s Overdrive on L5;
-    /// L3 fish cannons fire in rotation starting at 4 s, every 4 s across the four mounts). 1.0 s before a shot it locks its
+    /// L3 fish cannons fire in rotation starting at 4 s, every 4 s across the fire mounts). 1.0 s before a shot it locks its
     /// aim and glows; a reliable <see cref="HazardEventKind.CannonAim"/> event carries the aim point and the fire tick, so
     /// clients pose every shot from (fire tick, aim).
+    /// Fish rules (L3, L5): gusts pick a random mount; cone angle, reach and blast radius come from the fish fields.
     /// Air: cone 15° / 10 m, 0.6 s of F = F₀(1 − d/L).
     /// Fire: lobbed at 45° to the fruit nearest its sweep line at 10–16 m (else a floor point 13 m out), integrated
-    /// with fixed-step gravity; blast R 3 m (4 m on L3 fish cannons), J = J₀(1 − d/R) outward with 30% up; burning patch
-    /// 4 m on L3 fish cannons or 2 m on L5 for 3 s, hot-foot hop every 0.5 s.
+    /// with fixed-step gravity; blast R 3 m (2.5 m on fish cannons), J = J₀(1 − d/R) outward with 30% up; burning patch
+    /// the blast radius on fish cannons (else 2 m) for 3 s, hot-foot hop every 0.5 s.
     /// </summary>
     public sealed class Cannons : MonoBehaviour, IHazard, IHazardZones, IBotHazardHints
     {
@@ -84,9 +85,13 @@ namespace SquishyBump.Hazards
         [SerializeField] private float rimRadiusOverride;
         [SerializeField] private float fishArenaRadius;
         [SerializeField] private Material cannonPlastic;
+        [SerializeField] private bool fishRules;
+        [SerializeField] private float fishScale = 1f;
 
-        public void ConfigureFishMounts(Mount[] layout, float arenaRadius, Material plastic)
+        public void ConfigureFishMounts(Mount[] layout, float arenaRadius, Material plastic, float scale = 1f)
         {
+            fishRules = true;
+            fishScale = scale;
             mounts = layout;
             fishArenaRadius = arenaRadius;
             cannonPlastic = plastic;
@@ -102,10 +107,11 @@ namespace SquishyBump.Hazards
         }
 
         private const float FishBlastFlashSeconds = 0.45f;
-        private bool UsesCannonCourtRules => fishArenaRadius > 0f && !chaosPeriod;
-        private float BlastRadius => UsesCannonCourtRules ? 4f : hazards.BlastRadius;
+        // Fish rules share a fire + air nozzle with a random gust pick. Chaos Core keeps its own fire period and Overdrive.
+        private bool UsesFishRotation => fishRules && !chaosPeriod;
+        private float BlastRadius => fishRules ? hazards.FishBlastRadius : hazards.BlastRadius;
 
-        private float PatchRadius => UsesCannonCourtRules ? BlastRadius : hazards.PatchRadius;
+        private float PatchRadius => fishRules ? BlastRadius : hazards.PatchRadius;
 
         public int Count => cannons.Count;
         public CannonKind Kind(int i) => cannons[i].Mount.Kind;
@@ -151,13 +157,13 @@ namespace SquishyBump.Hazards
 
         private void Awake()
         {
-            stagger = UsesCannonCourtRules ? 4f : hazards.CannonStaggerSeconds;
-            period = UsesCannonCourtRules ? stagger * mounts.Length :
+            stagger = UsesFishRotation ? 4f : hazards.CannonStaggerSeconds;
+            period = UsesFishRotation ? stagger * mounts.Length :
                 chaosPeriod ? hazards.CannonChaosPeriodSeconds : hazards.CannonPeriodSeconds;
-            firstShotDelay = UsesCannonCourtRules ? 4f : period;
+            firstShotDelay = UsesFishRotation ? 4f : period;
             var rimRadius = rimRadiusOverride > 0f ? rimRadiusOverride : hazards.CannonRimRadius;
             foreach (var mount in mounts) AddCannon(mount, rimRadius);
-            if (UsesCannonCourtRules)
+            if (fishRules)
             {
                 for (var i = 0; i < mounts.Length; i++)
                 {
@@ -180,14 +186,14 @@ namespace SquishyBump.Hazards
             c.Muzzle = transform.TransformPoint(Compass(m.AngleDegrees) * rimRadius
                 + Vector3.up * hazards.CannonMuzzleHeight);
             c.AirRange = hazards.AirRange;
-            c.AirHalfAngle = UsesCannonCourtRules ? 15f : hazards.AirConeHalfAngle;
+            c.AirHalfAngle = fishRules ? hazards.FishAirHalfAngle : hazards.AirConeHalfAngle;
             if (m.Mouth != null)
             {
                 c.Muzzle = m.Mouth.position;
-                if (UsesCannonCourtRules)
+                if (fishRules)
                 {
                     c.RimOffset = Mathf.Max(0f, Flat(c.Muzzle - transform.position).magnitude - fishArenaRadius);
-                    c.AirRange = c.RimOffset + 20f;
+                    c.AirRange = c.RimOffset + fishArenaRadius * hazards.FishAirReachFactor;
                 }
                 c.Barrel = new GameObject($"{m.Kind} fish nozzle").transform;
                 c.Barrel.SetParent(transform, false);
@@ -238,7 +244,7 @@ namespace SquishyBump.Hazards
                 c.Ball = ball.GetComponent<Renderer>();
                 Tint(c.Ball, patchColor);
             }
-            if (UsesCannonCourtRules && m.Kind == CannonKind.Air) fishAirIndices.Add(cannons.Count);
+            if (fishRules && m.Kind == CannonKind.Air) fishAirIndices.Add(cannons.Count);
             cannons.Add(c);
         }
 
@@ -248,9 +254,9 @@ namespace SquishyBump.Hazards
             DestroyImmediate(part.GetComponent<Collider>());
             part.name = name;
             part.transform.SetParent(parent, false);
-            part.transform.localPosition = Vector3.forward * z;
+            part.transform.localPosition = Vector3.forward * (z * fishScale);
             part.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            part.transform.localScale = new Vector3(diameter, length * 0.5f, diameter);
+            part.transform.localScale = new Vector3(diameter, length * 0.5f, diameter) * fishScale;
             var renderer = part.GetComponent<Renderer>();
             Tint(renderer, color);
             return renderer;
@@ -367,7 +373,9 @@ namespace SquishyBump.Hazards
             var lead = Mathf.RoundToInt(hazards.CannonTelegraphSeconds / dt);
             if (fishAirIndices.Count > 0)
             {
-                var fireTick = FireTick(0, fishAirShot, 2f * stagger, stagger, dt, firstShotDelay + stagger);
+                // shortcut: Chaos gusts keep one per base period through Overdrive; speed them up if playtest asks.
+                var gustPeriod = chaosPeriod ? period : 2f * stagger;
+                var fireTick = FireTick(0, fishAirShot, gustPeriod, stagger, dt, firstShotDelay + stagger);
                 if (playingTicks == fireTick - lead)
                 {
                     var previous = fishAirIndices.IndexOf(lastFishAir);
@@ -384,7 +392,8 @@ namespace SquishyBump.Hazards
             for (var i = 0; i < cannons.Count; i++)
             {
                 var c = cannons[i];
-                if (UsesCannonCourtRules)
+                // Fish gusts are scheduled by the random pick above; only their release is handled here.
+                if (UsesFishRotation || fishRules && c.Mount.Kind == CannonKind.Air)
                 {
                     var next = FireTick(i, c.Shot, period, stagger, dt, firstShotDelay);
                     if (c.Mount.Kind == CannonKind.Fire && c.FireTick != next && playingTicks >= next - lead)
@@ -484,7 +493,7 @@ namespace SquishyBump.Hazards
                 var d = to.magnitude;
                 if (d > c.AirRange || Vector3.Angle(axis, to) > c.AirHalfAngle) continue;
                 var distance = Mathf.Max(0f, d - c.RimOffset);
-                var forceMultiplier = UsesCannonCourtRules ? 3f : 1f;
+                var forceMultiplier = fishRules ? 3f : 1f;
                 var j = GustForce(distance, hazards, c.AirRange - c.RimOffset) * forceMultiplier * dt;
                 fighters.AddImpulse(id, axis * j);
             }
@@ -542,7 +551,7 @@ namespace SquishyBump.Hazards
                 var offset = Flat(fighters.GetPosition(id) - at);
                 var d = offset.magnitude;
                 if (d > BlastRadius) continue;
-                var impulse = UsesCannonCourtRules
+                var impulse = fishRules
                     ? BlastDirection(offset, hazards.BlastUpShare) * 135f
                     : BlastImpulse(offset, hazards);
                 fighters.AddImpulse(id, impulse);
@@ -555,14 +564,14 @@ namespace SquishyBump.Hazards
             var best = float.PositiveInfinity;
             var bestId = ulong.MaxValue;
             var target = c.Muzzle + sweep * hazards.FireFallbackRange;
-            if (UsesCannonCourtRules)
+            if (fishRules)
                 target = c.Muzzle - sweep * Vector3.Dot(Flat(c.Muzzle - transform.position), sweep);
             if (fighters != null)
                 foreach (var id in fighters.FighterIds)
                 {
                     var p = fighters.GetPosition(id);
                     var to = Flat(p - c.Muzzle);
-                    if (UsesCannonCourtRules && Flat(p - transform.position).sqrMagnitude > fishArenaRadius * fishArenaRadius)
+                    if (fishRules && Flat(p - transform.position).sqrMagnitude > fishArenaRadius * fishArenaRadius)
                         continue;
                     var distance = to.magnitude - c.RimOffset;
                     if (distance < hazards.FireMinRange || distance > hazards.FireMaxRange) continue;
@@ -639,11 +648,11 @@ namespace SquishyBump.Hazards
 
         private Vector3 SweepDirection(Cannon c, float t)
         {
-            if (UsesCannonCourtRules && c.Mount.Kind == CannonKind.Air)
+            if (fishRules && c.Mount.Kind == CannonKind.Air)
                 return Flat(transform.position - c.Muzzle).normalized;
             var home = -Compass(c.Mount.AngleDegrees);
             var yaw = SweepOffset(t, hazards);
-            if (UsesCannonCourtRules)
+            if (fishRules)
             {
                 var radius = Flat(c.Muzzle - transform.position).magnitude;
                 var limit = Mathf.Asin(Mathf.Clamp01(fishArenaRadius * 0.55f / radius)) * Mathf.Rad2Deg;

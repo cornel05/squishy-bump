@@ -256,6 +256,22 @@ namespace SquishyBump.Editor
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
         }
 
+        private const float FishModelScale = 0.7f;
+
+        private static Renderer CloneRenderer(Renderer source, string name)
+        {
+            var clone = Object.Instantiate(source.gameObject, source.transform.parent).GetComponent<Renderer>();
+            clone.name = name;
+            return clone;
+        }
+
+        private static void ScaleAboutCentre(Renderer renderer, float factor)
+        {
+            var centre = renderer.bounds.center;
+            renderer.transform.localScale *= factor;
+            renderer.transform.position += centre - renderer.bounds.center;
+        }
+
         [MenuItem("Squishy Bump/Build Level Art/L3 (Cannon Court)")]
         public static void BuildL3()
         {
@@ -283,10 +299,20 @@ namespace SquishyBump.Editor
             var centerSphere = renderers.SingleOrDefault(r => r.name == "Sphere");
             if (centerSphere != null) centerSphere.enabled = false;
 
-            var fishNames = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" };
-            var mounts = fishNames.Select((name, index) =>
+            float Angle(Renderer r) => Mathf.Atan2(r.bounds.center.x - targetTop.x, r.bounds.center.z - targetTop.z) * Mathf.Rad2Deg;
+            var fishModels = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" }
+                .Select(name => renderers.Single(renderer => renderer.name == name)).ToList();
+            fishModels.Add(CloneRenderer(fishModels[0], "Cube.001 extra"));
+            fishModels.Add(CloneRenderer(fishModels[2], "Cube.005 extra"));
+            var firstAngle = Angle(fishModels[0]);
+            // Six mounts, 60° apart, clockwise from the first authored fish.
+            var order = new[] { 0, 1, 4, 2, 3, 5 };
+            var mounts = order.Select((modelIndex, index) =>
             {
-                var fish = renderers.Single(renderer => renderer.name == name).transform;
+                var model3 = fishModels[modelIndex];
+                var fish = model3.transform;
+                fish.RotateAround(targetTop, Vector3.up, Mathf.DeltaAngle(Angle(model3), firstAngle + index * 60f));
+                ScaleAboutCentre(model3, FishModelScale);
                 var mouth = new GameObject("Cannon mouth").transform;
                 mouth.SetParent(fish, false);
                 mouth.localPosition = new Vector3(0f, -0.16f, 0.96f);
@@ -299,7 +325,7 @@ namespace SquishyBump.Editor
                 };
             }).ToArray();
             Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, target.extents.x,
-                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"));
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), FishModelScale);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
@@ -387,22 +413,28 @@ namespace SquishyBump.Editor
             }).ToArray();
             UnityEngine.Physics.SyncTransforms();
 
-            // Object_20 and Object_20.001 are the opposing cannons. The third model stays decorative.
+            // Object_20 and Object_20.001 are the authored cannons; two clones fill north and south. The third model stays decorative.
             Debug.Log("[LevelArtSceneBuilder] L5 non-brick renderers: " +
                 string.Join(", ", renderers.Except(board).Select(renderer => renderer.name)));
             var fish = new[] { "Object_20", "Object_20.001" }
                 .Select(name => renderers.Single(renderer => renderer.name == name))
-                .OrderBy(renderer => renderer.bounds.center.x).ToArray();
+                .OrderBy(renderer => renderer.bounds.center.x).ToList();
+            fish.Add(CloneRenderer(fish[0], "Object_20 extra"));
+            fish.Add(CloneRenderer(fish[1], "Object_20.001 extra"));
+            var angles = new[] { 270f, 90f, 0f, 180f };
             var hazardProfile = LoadAsset<HazardProfile>($"{ProjectRoot}/Data/Hazards/HazardProfile.asset");
+            var heights = fish.Select(renderer => renderer.bounds.size.y).ToArray(); // before any turn
             var mounts = fish.Select((renderer, index) =>
             {
-                var angle = index == 0 ? 270f : 90f;
+                var angle = angles[index];
+                // Clones turn with their new slot so the barrel still faces the centre.
+                if (index >= 2) renderer.transform.RotateAround(renderer.bounds.center, Vector3.up, angle - angles[index - 2]);
                 var mouth = new GameObject("Cannon mouth").transform;
                 mouth.SetParent(renderer.transform, false);
                 // Local centre of the barrel lip, measured on the imported cannon mesh.
                 mouth.localPosition = new Vector3(-18.24646f, 19.10247f, 0f);
                 // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
-                renderer.transform.localScale *= (iceProfile.FlatToFlat * 0.75f) / renderer.bounds.size.y;
+                renderer.transform.localScale *= FishModelScale * iceProfile.FlatToFlat * 0.75f / heights[index];
                 // The profile rim is authored for the four-ring board; keep the same ratio on the bigger one.
                 var rim = hazardProfile.CannonRimRadius * level.ArenaRadiusMeters / iceBounds.extents.x;
                 var muzzle = Cannons.Compass(angle) * rim +
@@ -410,13 +442,13 @@ namespace SquishyBump.Editor
                 renderer.transform.position += muzzle - mouth.position;
                 return new Cannons.Mount
                 {
-                    Kind = index == 0 ? CannonKind.Air : CannonKind.Fire,
+                    Kind = index % 2 == 0 ? CannonKind.Air : CannonKind.Fire,
                     AngleDegrees = angle,
                     Mouth = mouth,
                 };
             }).ToArray();
             Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, level.ArenaRadiusMeters,
-                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"));
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), FishModelScale);
 
             var binder = root.AddComponent<LevelArtBinder>();
             binder.ConfigureIceBricks(entries);

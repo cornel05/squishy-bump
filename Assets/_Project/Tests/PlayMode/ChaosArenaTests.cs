@@ -38,7 +38,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(ice, Is.Not.Null, "L5 phải được tạo bằng IceSceneBuilder.BuildL5.");
             Assert.That(ice.TileCount, Is.EqualTo(91));
             Assert.That(cannons, Is.Not.Null);
-            Assert.That(cannons.Count, Is.EqualTo(2));
+            Assert.That(cannons.Count, Is.EqualTo(6));
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
             Assert.That(cannons.Muzzle(0).x, Is.EqualTo(-11.88f).Within(0.001f));
@@ -92,16 +92,25 @@ namespace SquishyBump.Tests.PlayMode
                 Assert.That(waves[i].Count(), Is.EqualTo(waves[i].Key < 2700 ? 2 : 3));
                 Assert.That(waves[i].All(x => x.e.HostTick - x.sentAt == 90), Is.True);
             }
-            for (var index = 0; index < 2; index++)
+            var fired = arena.Events.Where(x => x.e.Kind == HazardEventKind.CannonFire).ToArray();
+            var gusts = fired.Where(x => cannons.Kind(x.e.Index) == CannonKind.Air).ToArray();
+            Assert.That(gusts, Is.Not.Empty);
+            for (var i = 1; i < gusts.Length; i++)
             {
-                var shots = arena.Events.Where(x => x.e.Kind == HazardEventKind.CannonFire && x.e.Index == index)
-                    .Select(x => x.e.HostTick).ToArray();
-                Assert.That(shots.Length, Is.EqualTo(index == 0 ? 41 : 40));
-                var preOverdriveCutoff = 6240u + (uint)(index * 75);
+                Assert.That(gusts[i].e.HostTick - gusts[i - 1].e.HostTick, Is.EqualTo(240u), "one gust per Chaos period");
+                Assert.That(gusts[i].e.Index, Is.Not.EqualTo(gusts[i - 1].e.Index));
+            }
+            for (var index = 0; index < cannons.Count; index++)
+            {
+                if (cannons.Kind(index) != CannonKind.Fire) continue;
+                var shots = fired.Where(x => x.e.Index == index).Select(x => x.e.HostTick).ToArray();
+                Assert.That(shots.Length, Is.GreaterThan(30));
                 for (var i = 1; i < shots.Length; i++)
                 {
-                    var expectedGap = shots[i] <= preOverdriveCutoff ? 240u : 180u;
-                    Assert.That(shots[i] - shots[i - 1], Is.EqualTo(expectedGap));
+                    var gap = shots[i] - shots[i - 1];
+                    if (shots[i] <= 6300u) Assert.That(gap, Is.EqualTo(240u));
+                    else if (shots[i - 1] >= 6300u) Assert.That(gap, Is.EqualTo(180u));
+                    else Assert.That(gap, Is.InRange(60u, 240u));
                 }
                 foreach (var shot in shots)
                     Assert.That(arena.Events.Any(x => x.e.Kind == HazardEventKind.CannonAim &&

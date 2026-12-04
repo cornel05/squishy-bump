@@ -107,9 +107,11 @@ namespace SquishyBump.Tests.PlayMode
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
             var cannons = Object.FindFirstObjectByType<Cannons>();
-            Assert.That(cannons.Count, Is.EqualTo(2));
+            Assert.That(cannons.Count, Is.EqualTo(6), "four mounts plus a gust nozzle on each fire mount");
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
+            Assert.That(Enumerable.Range(0, 4).Select(cannons.Mouth).Distinct().Count(), Is.EqualTo(4));
+            AssertSmallGustCones(cannons, 10.8f);
             for (var i = 0; i < cannons.Count; i++)
             {
                 Assert.That(cannons.Mouth(i), Is.Not.Null);
@@ -118,6 +120,19 @@ namespace SquishyBump.Tests.PlayMode
             }
             Assert.That(cannons.Muzzle(0).x, Is.LessThan(0f));
             Assert.That(cannons.Muzzle(1).x, Is.GreaterThan(0f));
+        }
+
+        private static void AssertSmallGustCones(Cannons cannons, float arenaRadius)
+        {
+            var hints = new System.Collections.Generic.List<SquishyBump.Core.BotHazardWarning>();
+            var dt = Time.fixedDeltaTime;
+            for (var i = 0; i < cannons.Count; i++)
+                if (cannons.Kind(i) == CannonKind.Air) cannons.ApplyAim(i, Vector3.zero, 100);
+            cannons.CollectBotWarnings(hints, 99, dt);
+            Assert.That(hints, Is.Not.Empty);
+            foreach (var hint in hints)
+                Assert.That(hint.Size.y * Mathf.Deg2Rad * hint.Size.x * hint.Size.x,
+                    Is.LessThan(0.25f * Mathf.PI * arenaRadius * arenaRadius));
         }
 
         [UnityTearDown]
@@ -313,22 +328,22 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(UnityEngine.Physics.Raycast(new Vector3(12.25f, 1f, 0f), Vector3.down, 8f),
                         Is.False, "The lower grey bowl has no supporting collider.");
                     var l3Cannons = Object.FindFirstObjectByType<Cannons>();
-                    Assert.That(l3Cannons.Count, Is.EqualTo(6));
+                    Assert.That(l3Cannons.Count, Is.EqualTo(9));
                     var mouths = artRoot.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name == "Cannon mouth").ToArray();
-                    Assert.That(mouths, Has.Length.EqualTo(4));
+                    Assert.That(mouths, Has.Length.EqualTo(6));
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
                         var muzzle = l3Cannons.Muzzle(i);
                         Assert.That(mouths.Any(t => Vector3.Distance(t.position, muzzle) < 0.01f), Is.True);
                         Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.GreaterThan(12f));
-                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i == 0 || i == 2 ? CannonKind.Fire : CannonKind.Air));
+                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i < 6 && i % 2 == 0 ? CannonKind.Fire : CannonKind.Air));
                     }
 
                     var nozzles = l3Cannons.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name.EndsWith("fish nozzle", StringComparison.Ordinal)).ToArray();
-                    Assert.That(nozzles, Has.Length.EqualTo(6));
-                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(4));
+                    Assert.That(nozzles, Has.Length.EqualTo(9));
+                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(6));
                     foreach (var nozzle in nozzles)
                     {
                         Assert.That(nozzle.GetComponentsInChildren<Collider>(), Is.Empty);
@@ -336,7 +351,7 @@ namespace SquishyBump.Tests.PlayMode
                             r.sharedMaterial.shader.name == "Universal Render Pipeline/Lit"), Is.True);
                     }
 
-                    for (var tick = 0; tick <= 960; tick++)
+                    for (var tick = 0; tick <= 1260; tick++) // past the third fire mount's first lock
                         l3Cannons.StepOnHost(tick, (uint)tick, 1f / 60f);
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
@@ -346,6 +361,8 @@ namespace SquishyBump.Tests.PlayMode
                         Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThan(12f),
                             $"Cannon {i} should aim into the playable disc.");
                     }
+
+                    AssertSmallGustCones(l3Cannons, 12f);
 
                     var sphere = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Sphere");
                     Assert.That(sphere.enabled, Is.False);
