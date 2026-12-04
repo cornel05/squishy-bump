@@ -115,10 +115,10 @@ namespace SquishyBump.Hazards
             for (var i = 0; i < field.Count; i++)
             {
                 var stage = field.Stage(i);
-                if (stage != IceStage.Cracking && stage != IceStage.PermanentHole) continue;
+                // Permanent holes have no collider, so floor raycasts already see them; their hex may overlap real bricks.
+                if (stage != IceStage.Cracking) continue;
                 var center = TileCenter(i);
-                var remaining = stage == IceStage.PermanentHole ? 0f :
-                    profile.CrackSeconds - (playingTicks - field.ChangedAt(i)) * dt;
+                var remaining = profile.CrackSeconds - (playingTicks - field.ChangedAt(i)) * dt;
                 warnings.Add(new BotHazardWarning(BotAwareness.IceTiles, BotHazardShape.Hex,
                     new Vector2(center.x, center.z), new Vector2(profile.FlatToFlat, 0),
                     transform.eulerAngles.y, Mathf.Max(0, remaining)));

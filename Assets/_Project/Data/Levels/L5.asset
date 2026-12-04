@@ -15,7 +15,7 @@ MonoBehaviour:
   levelNumber: 5
   arenaName: Chaos Core
   scenePath: Assets/_Project/Scenes/Levels/L5.unity
-  arenaRadiusMeters: 10.8
+  arenaRadiusMeters: 14.5
   spawnPoints:
   - {x: 0, y: 0, z: 7.2}
   - {x: 6.23538, y: 0, z: 3.6}

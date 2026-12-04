@@ -257,6 +257,20 @@ namespace SquishyBump.Editor
         }
 
         private const float FishModelScale = 0.7f;
+        private const float L5CannonHeight = 3f;
+        private const float L5CannonEdgeGap = 1.2f;
+        private const float L5NozzleScale = 0.45f; // a coloured ring on the snout, not a barrel over the head
+
+        private static void AddPillar(Renderer cannon, float groundY, Material material)
+        {
+            var model = cannon.bounds;
+            var pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(pillar.GetComponent<Collider>()); // scenery only
+            pillar.name = "Cannon pillar";
+            pillar.transform.position = new Vector3(model.center.x, (groundY + model.min.y) * 0.5f, model.center.z);
+            pillar.transform.localScale = new Vector3(1.4f, model.min.y - groundY, 1.4f);
+            pillar.GetComponent<Renderer>().sharedMaterial = material;
+        }
 
         private static Renderer CloneRenderer(Renderer source, string name)
         {
@@ -405,8 +419,9 @@ namespace SquishyBump.Editor
 
             FitArt(root, BoundsOf(board), iceBounds, coverDepth: true);
             UnityEngine.Physics.SyncTransforms();
-            // Art is fitted to the inner four rings; the extra Chaos ring copies the authored pattern outward.
-            var entries = board.Concat(CloneOuterRing(board, iceProfile)).Select(brick => new LevelArtBinder.IceBrickEntry
+            // Art is fitted to the authored four-ring size; the Chaos field is wider and the extra cells are carriers.
+            var allBricks = board.Concat(AddBrickFrame(board)).ToArray();
+            var entries = allBricks.Select(brick => new LevelArtBinder.IceBrickEntry
             {
                 Renderer = brick,
                 Color = ReadArtColor(brick.sharedMaterial),
@@ -424,6 +439,10 @@ namespace SquishyBump.Editor
             var angles = new[] { 270f, 90f, 0f, 180f };
             var hazardProfile = LoadAsset<HazardProfile>($"{ProjectRoot}/Data/Hazards/HazardProfile.asset");
             var heights = fish.Select(renderer => renderer.bounds.size.y).ToArray(); // before any turn
+            UnityEngine.Physics.SyncTransforms();
+            var field = BoundsOf(allBricks);
+            // The scenery baseplate sits far below the floating board; pillars stand on it.
+            var ground = renderers.Single(r => r.name == "375_mod_Green_0");
             var mounts = fish.Select((renderer, index) =>
             {
                 var angle = angles[index];
@@ -434,12 +453,13 @@ namespace SquishyBump.Editor
                 // Local centre of the barrel lip, measured on the imported cannon mesh.
                 mouth.localPosition = new Vector3(-18.24646f, 19.10247f, 0f);
                 // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
-                renderer.transform.localScale *= FishModelScale * iceProfile.FlatToFlat * 0.75f / heights[index];
-                // The profile rim is authored for the four-ring board; keep the same ratio on the bigger one.
-                var rim = hazardProfile.CannonRimRadius * level.ArenaRadiusMeters / iceBounds.extents.x;
-                var muzzle = Cannons.Compass(angle) * rim +
+                renderer.transform.localScale *= L5CannonHeight / heights[index];
+                // Just outside the board edge on each side.
+                var half = angle % 180f == 0f ? field.extents.z : field.extents.x;
+                var muzzle = Cannons.Compass(angle) * (half + L5CannonEdgeGap) +
                     Vector3.up * hazardProfile.CannonMuzzleHeight;
                 renderer.transform.position += muzzle - mouth.position;
+                AddPillar(renderer, ground.bounds.max.y, ground.sharedMaterial);
                 return new Cannons.Mount
                 {
                     Kind = index % 2 == 0 ? CannonKind.Air : CannonKind.Fire,
@@ -447,8 +467,8 @@ namespace SquishyBump.Editor
                     Mouth = mouth,
                 };
             }).ToArray();
-            Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, level.ArenaRadiusMeters,
-                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), FishModelScale);
+            Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, Mathf.Max(field.extents.x, field.extents.z),
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), L5NozzleScale);
 
             var binder = root.AddComponent<LevelArtBinder>();
             binder.ConfigureIceBricks(entries);
@@ -459,44 +479,38 @@ namespace SquishyBump.Editor
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
         }
 
-        private static List<Renderer> CloneOuterRing(Renderer[] board, IceProfile profile)
+        // One more ring of bricks on the art's own square grid, so new floor never overlaps the authored bricks.
+        // The authored edge notches stay empty and become pits.
+        private static List<Renderer> AddBrickFrame(Renderer[] board)
         {
-            var cells = new IceField(IceRules.FromProfile(profile, 1f / 60f, true), 0).Cells;
-            var width = profile.FlatToFlat;
-            Vector3 Center(int q, int r) => new(width * (q + r * 0.5f), 0f, width * Mathf.Sqrt(3f) * 0.5f * r);
-            int Ring(int q, int r) => Mathf.Max(Mathf.Abs(q), Mathf.Abs(r), Mathf.Abs(q + r));
+            var minX = board.Min(b => b.bounds.center.x);
+            var minZ = board.Min(b => b.bounds.center.z);
+            var width = board.Max(b => b.bounds.center.x) - minX;
+            var depth = board.Max(b => b.bounds.center.z) - minZ;
+            // Bricks are square and sit one footprint apart.
+            var footprint = board[0].bounds.size.x;
+            var columns = Mathf.RoundToInt(width / footprint);
+            var rows = Mathf.RoundToInt(depth / footprint);
+            var pitch = new Vector2(width / columns, depth / rows);
+            (int I, int J) Cell(Renderer b) => (Mathf.RoundToInt((b.bounds.center.x - minX) / pitch.x),
+                Mathf.RoundToInt((b.bounds.center.z - minZ) / pitch.y));
 
-            var inner = cells.Where(h => Ring(h.Q, h.R) <= profile.Rings).ToArray();
-            var byCell = new Dictionary<(int, int), List<Renderer>>();
-            foreach (var brick in board)
+            var frame = new List<Renderer>();
+            for (var i = -1; i <= columns + 1; i++)
+            for (var j = -1; j <= rows + 1; j++)
             {
-                var at = brick.bounds.center;
-                float Distance(IceField.Hex h) => Vector2.Distance(new Vector2(at.x, at.z),
-                    new Vector2(Center(h.Q, h.R).x, Center(h.Q, h.R).z));
-                var nearest = inner.OrderBy(Distance).First();
-                if (Distance(nearest) > 0.6f * width) continue;
-                if (!byCell.TryGetValue((nearest.Q, nearest.R), out var list))
-                    byCell[(nearest.Q, nearest.R)] = list = new List<Renderer>();
-                list.Add(brick);
+                if (i != -1 && i != columns + 1 && j != -1 && j != rows + 1) continue;
+                var target = new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
+                // Same checker parity keeps the colour and height pattern.
+                var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0)
+                    .OrderBy(b => Vector2.Distance(new Vector2(b.bounds.center.x, b.bounds.center.z), target))
+                    .ThenBy(b => b.name, StringComparer.Ordinal).First();
+                var clone = CloneRenderer(source, $"Brick2x_frame_{frame.Count}");
+                clone.transform.position += new Vector3(target.x - source.bounds.center.x, 0f,
+                    target.y - source.bounds.center.z);
+                frame.Add(clone);
             }
-
-            var clones = new List<Renderer>();
-            var directions = new[] { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
-            foreach (var cell in cells.Where(h => Ring(h.Q, h.R) > profile.Rings))
-            {
-                var (q, r) = directions.Select(d => (cell.Q + d.Item1, cell.R + d.Item2))
-                    .First(n => Ring(n.Item1, n.Item2) == profile.Rings);
-                if (!byCell.TryGetValue((q, r), out var source)) continue; // hole stays a hole
-                var offset = Center(cell.Q, cell.R) - Center(q, r);
-                foreach (var brick in source)
-                {
-                    var clone = Object.Instantiate(brick.gameObject, brick.transform.parent).GetComponent<Renderer>();
-                    clone.name = $"Brick2x_ring5_{clones.Count}";
-                    clone.transform.position = brick.transform.position + offset;
-                    clones.Add(clone);
-                }
-            }
-            return clones;
+            return frame;
         }
 
         [MenuItem("Squishy Bump/Repair L1 Default Materials")]

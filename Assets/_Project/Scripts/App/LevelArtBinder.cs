@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SquishyBump.Hazards;
 using UnityEngine;
 
@@ -294,6 +295,7 @@ namespace SquishyBump.App
 
             runtimeMaterial = CreateIceMaterial(carriers[0].sharedMaterial, "L5 Creative Lego Runtime");
             var matched = new List<Renderer>[carriers.Length];
+            var colours = new Dictionary<Renderer, Color>();
             var maxMatchDistance = 0.6f * ice.TilePitch;
             for (var i = 0; i < carriers.Length; i++)
                 if (carriers[i] != null) carriers[i].forceRenderingOff = true;
@@ -327,8 +329,11 @@ namespace SquishyBump.App
                 brick.sharedMaterial = runtimeMaterial;
                 brick.transform.position += Vector3.up * (nearest.bounds.max.y - brick.bounds.max.y);
                 brick.transform.SetParent(nearest.transform, true);
-                skins.Add((nearest, brick, bricks[i].Color));
+                colours[brick] = bricks[i].Color;
             }
+
+            // The ice rules only drop tiles while the floor is one piece: hand stray carriers' bricks to the main one.
+            MergeStrayCarriers(ice, carriers, matched);
 
             // Match by scene geometry and fixed tile index on every peer.
             for (var i = 0; i < matched.Length; i++)
@@ -339,10 +344,45 @@ namespace SquishyBump.App
                     continue;
                 }
                 MatchedIceCarrierCount++;
+                foreach (var brick in matched[i]) skins.Add((carriers[i], brick, colours[brick]));
                 FitColliderToBricks((MeshCollider)ice.TileCollider(i), matched[i]);
             }
             SyncTileSkins();
             IsBound = skins.Count > 0;
+        }
+
+        private static void MergeStrayCarriers(IceTiles ice, Renderer[] carriers, List<Renderer>[] matched)
+        {
+            var cells = ice.Field.Cells;
+            bool Adjacent(int a, int b)
+            {
+                int q = cells[a].Q - cells[b].Q, r = cells[a].R - cells[b].R;
+                return Mathf.Max(Mathf.Abs(q), Mathf.Abs(r), Mathf.Abs(q + r)) == 1;
+            }
+
+            var left = Enumerable.Range(0, matched.Length).Where(i => matched[i] != null).ToList();
+            var main = new List<int>();
+            while (left.Count > 0)
+            {
+                var group = new List<int> { left[0] };
+                left.RemoveAt(0);
+                for (var g = 0; g < group.Count; g++)
+                {
+                    var next = left.Where(i => Adjacent(i, group[g])).ToArray();
+                    group.AddRange(next);
+                    left.RemoveAll(next.Contains);
+                }
+                if (group.Count > main.Count) main = group;
+            }
+
+            for (var i = 0; i < matched.Length; i++)
+            {
+                if (matched[i] == null || main.Contains(i)) continue;
+                var target = main.OrderBy(m => (ice.TileCenter(m) - ice.TileCenter(i)).sqrMagnitude).ThenBy(m => m).First();
+                foreach (var brick in matched[i]) brick.transform.SetParent(carriers[target].transform, true);
+                matched[target].AddRange(matched[i]);
+                matched[i] = null;
+            }
         }
 
         // The hex prism is wider than its bricks: rebuild the collider so art gaps are real holes.

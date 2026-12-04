@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: IceProfile
   m_EditorClassIdentifier: SquishyBump.Core::SquishyBump.Core.IceProfile
   rings: 4
-  chaosRings: 5
+  chaosRings: 7
   flatToFlat: 2
   minimumSolid: 37
   waveSeconds: 3

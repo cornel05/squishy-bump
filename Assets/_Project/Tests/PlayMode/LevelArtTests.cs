@@ -56,28 +56,26 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator L5_CollidersFollowBricks_AndOuterRingCopiesItsNeighbours()
+        public IEnumerator L5_CollidersFollowBricks_AndTheFrameDoesNotOverlap()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
             yield return null;
             UnityEngine.Physics.SyncTransforms();
             var ice = Object.FindFirstObjectByType<IceTiles>();
-            Assert.That(ice.TileCount, Is.EqualTo(91));
-
-            var cells = ice.Field.Cells;
-            int Ring(int q, int r) => Mathf.Max(Mathf.Abs(q), Mathf.Abs(r), Mathf.Abs(q + r));
-            var directions = new[] { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
-            for (var i = 0; i < cells.Count; i++)
-            {
-                if (Ring(cells[i].Q, cells[i].R) != 5) continue;
-                var (q, r) = directions.Select(d => (cells[i].Q + d.Item1, cells[i].R + d.Item2))
-                    .First(n => Ring(n.Item1, n.Item2) == 4);
-                var inward = Enumerable.Range(0, cells.Count).First(n => cells[n].Q == q && cells[n].R == r);
-                Assert.That(ice.IsPermanentHole(i), Is.EqualTo(ice.IsPermanentHole(inward)), $"cell {cells[i].Q},{cells[i].R}");
-            }
+            Assert.That(ice.TileCount, Is.EqualTo(169));
+            Assert.That(ice.Field.SolidConnected(), Is.True, "Waves only drop tiles from a one-piece floor.");
 
             var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
-            Assert.That(bricks, Is.Not.Empty);
+            Assert.That(bricks, Has.Length.EqualTo(130), "84 authored bricks plus the 13x12 frame");
+            for (var a = 0; a < bricks.Length; a++)
+            for (var b = a + 1; b < bricks.Length; b++)
+            {
+                var d = bricks[a].bounds.center - bricks[b].bounds.center;
+                var side = bricks[a].bounds.size.x * 0.9f;
+                Assert.That(Mathf.Abs(d.x) > side || Mathf.Abs(d.z) > side, Is.True, $"{bricks[a].name} over {bricks[b].name}");
+            }
+            var arena = Object.FindFirstObjectByType<SquishyBump.Match.TrainingRingBounds>();
+            Assert.That(bricks.All(b => !arena.IsRingOut(b.bounds.center + Vector3.up)), Is.True);
             foreach (var brick in bricks)
             {
                 var carrier = brick.transform.parent.parent.GetComponent<Collider>();
@@ -111,7 +109,18 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
             Assert.That(Enumerable.Range(0, 4).Select(cannons.Mouth).Distinct().Count(), Is.EqualTo(4));
-            AssertSmallGustCones(cannons, 10.8f);
+            AssertSmallGustCones(cannons, 10.6f);
+            var pillars = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                .Where(t => t.name == "Cannon pillar").ToArray();
+            Assert.That(pillars, Has.Length.EqualTo(4));
+            Assert.That(pillars.All(t => t.GetComponent<Collider>() == null), Is.True);
+            for (var i = 0; i < 4; i++)
+            {
+                var muzzle = cannons.Muzzle(i);
+                Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.InRange(10f, 12.5f), "just outside the board");
+                var model = cannons.Mouth(i).parent.GetComponent<Renderer>();
+                Assert.That(model.bounds.size.y, Is.EqualTo(3f).Within(0.6f));
+            }
             for (var i = 0; i < cannons.Count; i++)
             {
                 Assert.That(cannons.Mouth(i), Is.Not.Null);

@@ -123,3 +123,7 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D78 · 02/12/2026** · Thêm cây thông Noel ngoài quả cầu Map 4, dây lá thông và quả châu quanh tường, cùng vòng nguyệt quế treo trước cửa kính. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
 
 **D79 · 02/12/2026** · Tăng bề ngang cây thông Noel Map 4 thêm 16%. Ngọn cây cách trần khoảng 10% chiều cao phòng. · Phạm vi: GDD 9.2.4 · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
+
+**D80 · 05/12/2026** · Map 2 miễn đẩy (vật cản và quả khác) 2,5 giây sau GO và sau mỗi lần hồi sinh, để không bị hất khỏi sàn ngay khi xuất hiện. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 05/12/2026.
+
+**D81 · 05/12/2026** · Map 5 thêm một khung gạch ngoài (13×12), bán kính đấu trường 14,5 m, cannon Peashooter cao 3 m đứng trên trụ sát mép bàn. · Phạm vi: GDD 7.3, 7.4, 9.2.5 · Nguồn: phản hồi playtest ngày 05/12/2026.

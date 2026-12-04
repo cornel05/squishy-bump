@@ -7,7 +7,7 @@ namespace SquishyBump.Core
     public sealed class IceProfile : ScriptableObject
     {
         [SerializeField] private int rings = 4;
-        [SerializeField] private int chaosRings = 5;
+        [SerializeField] private int chaosRings = 7;
         [SerializeField] private float flatToFlat = 2f;
         [SerializeField] private int minimumSolid = 37;
         [SerializeField] private float waveSeconds = 3f;
