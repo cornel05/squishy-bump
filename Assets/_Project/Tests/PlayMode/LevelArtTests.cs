@@ -66,7 +66,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(ice.Field.SolidConnected(), Is.True, "Waves only drop tiles from a one-piece floor.");
 
             var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
-            Assert.That(bricks, Has.Length.EqualTo(130), "84 authored bricks plus the 13x12 frame");
+            Assert.That(bricks, Has.Length.EqualTo(150), "84 authored, 46 frame, 20 filled edge notches");
             for (var a = 0; a < bricks.Length; a++)
             for (var b = a + 1; b < bricks.Length; b++)
             {
@@ -390,7 +390,7 @@ namespace SquishyBump.Tests.PlayMode
                     var ice5 = Object.FindFirstObjectByType<IceTiles>();
                     Assert.That(binder5, Is.Not.Null);
                     Assert.That(binder5.IsBound, Is.True);
-                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(130));
+                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(150));
                     Assert.That(ice5.GetComponentsInChildren<Renderer>(true)
                         .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled),
                         Is.EqualTo(binder5.BoundTileCount));

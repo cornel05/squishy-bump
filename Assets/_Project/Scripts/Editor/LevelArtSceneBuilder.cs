@@ -480,7 +480,7 @@ namespace SquishyBump.Editor
         }
 
         // One more ring of bricks on the art's own square grid, so new floor never overlaps the authored bricks.
-        // The authored edge notches stay empty and become pits.
+        // Authored notches along the old edge are filled too; only the inner ones stay as small pits.
         private static List<Renderer> AddBrickFrame(Renderer[] board)
         {
             var minX = board.Min(b => b.bounds.center.x);
@@ -496,10 +496,12 @@ namespace SquishyBump.Editor
                 Mathf.RoundToInt((b.bounds.center.z - minZ) / pitch.y));
 
             var frame = new List<Renderer>();
+            var taken = new HashSet<(int, int)>(board.Select(Cell));
             for (var i = -1; i <= columns + 1; i++)
             for (var j = -1; j <= rows + 1; j++)
             {
-                if (i != -1 && i != columns + 1 && j != -1 && j != rows + 1) continue;
+                var oldEdgeOrFrame = i <= 0 || i >= columns || j <= 0 || j >= rows;
+                if (!oldEdgeOrFrame || taken.Contains((i, j))) continue;
                 var target = new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
                 // Same checker parity keeps the colour and height pattern.
                 var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0)
