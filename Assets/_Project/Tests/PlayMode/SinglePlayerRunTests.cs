@@ -78,6 +78,8 @@ namespace SquishyBump.Tests.PlayMode
             keyboard = InputSystem.AddDevice<Keyboard>();
             keyboard.MakeCurrent();
             yield return null;
+            Assert.That(match.LookEnabled, Is.False, "Mouse look stays locked during the flyover.");
+            Assert.That(GameObject.Find("Skip Hint"), Is.Not.Null);
             MatchEvent countdown = default;
             uint? skipTick = null;
             app.Events.MatchRaised += e =>
@@ -94,6 +96,8 @@ namespace SquishyBump.Tests.PlayMode
                 Assert.That(skipTick, Is.Not.Null);
                 Assert.That(countdown.HostTick, Is.EqualTo(skipTick.Value + 1));
             }
+            Assert.That(match.LookEnabled, Is.True);
+            Assert.That(GameObject.Find("Skip Hint"), Is.Null);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             Time.timeScale = 5f;
             yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing, message: "Countdown did not reach GO.");

@@ -66,7 +66,7 @@ namespace SquishyBump.Core
         public float CameraPitchMinOverride => cameraPitchMinOverride;
         public float CameraPitchMaxOverride => cameraPitchMaxOverride;
         public bool FaceCenterOnSpawn => faceCenterOnSpawn;
-        public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.6f;
-        public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 0.8f;
+        public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.5f;
+        public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 1.4f;
     }
 }

@@ -14,7 +14,7 @@ namespace SquishyBump.UI.Menus
     public sealed class MatchOverlay : MonoBehaviour
     {
         private RectTransform card;
-        private Text cardTitle, cardLine, banner;
+        private Text cardTitle, cardLine, banner, skipHint;
         private float cardUntil, bannerUntil;
         private Text result;
         private Text actionText, spectating;
@@ -80,7 +80,18 @@ namespace SquishyBump.UI.Menus
             spectatorRect.sizeDelta = new Vector2(700f, 45f);
             spectating.raycastTarget = false;
             spectating.gameObject.SetActive(false);
+
+            skipHint = UiFactory.Outlined(UiFactory.Label(canvas, "Click to skip", 26));
+            skipHint.name = "Skip Hint";
+            var hintRect = skipHint.rectTransform;
+            hintRect.anchorMin = hintRect.anchorMax = new Vector2(0.5f, 0f);
+            hintRect.anchoredPosition = new Vector2(0f, 40f);
+            hintRect.sizeDelta = new Vector2(400f, 45f);
+            skipHint.raycastTarget = false;
+            skipHint.gameObject.SetActive(false);
         }
+
+        public void ShowSkipHint(bool visible) => skipHint.gameObject.SetActive(visible);
 
         public void ShowCard(string title, string line, float seconds)
         {

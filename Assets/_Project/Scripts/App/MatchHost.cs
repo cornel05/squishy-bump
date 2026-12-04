@@ -64,6 +64,9 @@ namespace SquishyBump.App
         private string arenaName, arenaCardLine;
         private bool finalWarningShown;
         private uint? introStartTick;
+        private bool overviewPlaying;
+        /// <summary>False while a menu or the intro flyover owns the camera.</summary>
+        public bool LookEnabled => localInput != null && localInput.LookEnabled;
         private AudioDirector sfxPlayer;
         private readonly HashSet<ulong> dashing = new();
         private readonly HashSet<Collider> nearBoxes = new();
@@ -186,7 +189,13 @@ namespace SquishyBump.App
         private void PresentIntro(float overviewDuration)
         {
             if (overviewDuration > 0f)
+            {
                 cameraRig?.PlayOverview(bounds.transform.position, overviewRadius, overviewHeight, overviewDuration);
+                overviewPlaying = true;
+                UpdateInputMode();
+                // Only the host's buttons end the intro, so clients get no hint.
+                overlay.ShowSkipHint(Director != null);
+            }
             cardShowAt = Time.time + Mathf.Max(0f, overviewDuration - cardSeconds);
             UpdateArenaCard();
         }
@@ -235,7 +244,7 @@ namespace SquishyBump.App
             var paused = pause != null && pause.IsOpen;
             var cursorFree = paused || survivalResult || earlyRetryOffered;
             localInput.Suspended = paused || survivalResult && singleRoster == null;
-            localInput.LookEnabled = !cursorFree;
+            localInput.LookEnabled = !cursorFree && !overviewPlaying;
             Cursor.lockState = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = cursorFree;
         }
@@ -767,6 +776,12 @@ namespace SquishyBump.App
                 cardShowAt = float.PositiveInfinity;
                 overlay.HideCard();
                 cameraRig?.StopOverview();
+                overlay.ShowSkipHint(false);
+                if (overviewPlaying)
+                {
+                    overviewPlaying = false;
+                    UpdateInputMode();
+                }
                 overlay.ShowBanner(e.Value == 0 ? "GO!" : e.Value.ToString(), 1f);
             }
             if (e.Kind == MatchEventKind.MatchResult)
