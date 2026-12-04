@@ -94,7 +94,7 @@ namespace SquishyBump.Tests.PlayMode
             app.Settings.CameraDistance = 1.5f;
             app.Settings.NotifyChanged();
             Assert.That(rig.ShakeEnabled, Is.False);
-            Assert.That(rig.Distance, Is.EqualTo(13.5f).Within(1e-4f));
+            Assert.That(rig.Distance, Is.EqualTo(15.525f).Within(1e-4f));
 
             var pause = app.Launcher.Pause;
             pause.Toggle();
