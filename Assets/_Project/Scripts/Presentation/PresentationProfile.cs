@@ -36,6 +36,10 @@ namespace SquishyBump.Presentation
         [Tooltip("Degrees of orbit per unit of look input.")]
         [SerializeField] private float lookSensitivity;
 
+        [Header("Intro flyover: starts high, spins once, closes in on the level's overview pose")]
+        [SerializeField] private float overviewStartPitchDegrees = 80f;
+        [SerializeField] private float overviewStartDistanceScale = 2f;
+
         [Header("Screen shake")]
         [Tooltip("Shake force per N·s of received impulse.")]
         [SerializeField] private float shakePerImpulse;
@@ -76,6 +80,8 @@ namespace SquishyBump.Presentation
         public float CameraDistance => cameraDistance;
         public float ZoomMin => zoomMin;
         public float ZoomMax => zoomMax;
+        public float OverviewStartPitchDegrees => overviewStartPitchDegrees;
+        public float OverviewStartDistanceScale => overviewStartDistanceScale;
         public float ZoomStep => zoomStep;
         public float PitchMinDegrees => pitchMinDegrees;
         public float PitchMaxDegrees => pitchMaxDegrees;

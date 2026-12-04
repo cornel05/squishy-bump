@@ -26,6 +26,8 @@ MonoBehaviour:
   pitchDefaultDegrees: 45
   zoomMax: 1.8
   lookSensitivity: 0.1
+  overviewStartPitchDegrees: 80
+  overviewStartDistanceScale: 2
   shakePerImpulse: 0.05
   hitStopSeconds: 0.04
   strongHitImpulse: 60

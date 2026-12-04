@@ -152,8 +152,13 @@ namespace SquishyBump.Presentation
 
         private void PositionOverview()
         {
-            var azimuth = overviewElapsed / overviewDuration * 360f;
-            var offset = Quaternion.Euler(0f, azimuth, 0f) * new Vector3(0f, overviewHeight, -overviewRadius);
+            var progress = overviewElapsed / overviewDuration;
+            var t = Mathf.SmoothStep(0f, 1f, progress);
+            var endPitch = Mathf.Atan2(overviewHeight, overviewRadius) * Mathf.Rad2Deg;
+            var endDistance = new Vector2(overviewRadius, overviewHeight).magnitude;
+            var pitch = Mathf.Lerp(profile.OverviewStartPitchDegrees, endPitch, t);
+            var distance = endDistance * Mathf.Lerp(profile.OverviewStartDistanceScale, 1f, t);
+            var offset = Quaternion.Euler(pitch, progress * 360f, 0f) * (Vector3.back * distance);
             overviewCamera.transform.SetPositionAndRotation(overviewCenter + offset, Quaternion.LookRotation(-offset));
         }
 

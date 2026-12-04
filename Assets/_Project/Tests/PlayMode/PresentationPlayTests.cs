@@ -159,6 +159,27 @@ namespace SquishyBump.Tests.PlayMode
             Object.Destroy(target);
         }
 
+        [UnityTest]
+        public IEnumerator Overview_StartsHighAndClosesIn()
+        {
+            cameraObject = new GameObject("Main Camera", typeof(Camera));
+            rigObject = new GameObject("Rig");
+            rigObject.SetActive(false);
+            var rig = rigObject.AddComponent<CameraRig>();
+            SetField(rig, "profile", Profile);
+            SetField(rig, "outputCamera", cameraObject.GetComponent<Camera>());
+            rigObject.SetActive(true);
+            rig.PlayOverview(Vector3.zero, 12f, 9f, 0.5f);
+            var overview = rigObject.transform.Find("Overview Camera");
+            var startHeight = overview.position.y;
+            var startDistance = overview.position.magnitude;
+            Assert.That(startDistance, Is.EqualTo(30f).Within(0.5f));
+            yield return new WaitForSeconds(0.7f);
+            Assert.That(overview.position.y, Is.EqualTo(9f).Within(0.1f));
+            Assert.That(overview.position.y, Is.LessThan(startHeight));
+            Assert.That(overview.position.magnitude, Is.EqualTo(15f).Within(0.1f));
+        }
+
         static Bounds AnimalSwapBounds(Transform root)
         {
             var renderers = root.GetComponentsInChildren<Renderer>();
