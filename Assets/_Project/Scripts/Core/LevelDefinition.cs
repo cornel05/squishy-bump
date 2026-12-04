@@ -45,6 +45,8 @@ namespace SquishyBump.Core
         [SerializeField] private bool faceCenterOnSpawn;
         [SerializeField] private float overviewRadius;
         [SerializeField] private float overviewHeight;
+        [Tooltip("Seconds after GO and after each respawn with no obstacle or fruit pushes.")]
+        [SerializeField] private float spawnShieldSeconds;
 
         public int LevelNumber => levelNumber;
         public string ArenaName => arenaName;
@@ -66,6 +68,7 @@ namespace SquishyBump.Core
         public float CameraPitchMinOverride => cameraPitchMinOverride;
         public float CameraPitchMaxOverride => cameraPitchMaxOverride;
         public bool FaceCenterOnSpawn => faceCenterOnSpawn;
+        public float SpawnShieldSeconds => spawnShieldSeconds;
         public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.5f;
         public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 1.4f;
     }

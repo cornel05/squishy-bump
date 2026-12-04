@@ -66,6 +66,28 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MovingGround_SpawnShield_CoversTheFirstSecondsAfterGo()
+        {
+            yield return Boot();
+            app.Saved.TutorialCompleted = true;
+            app.Launcher.StartSinglePlayer(2);
+            yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
+            var match = app.Launcher.Match;
+            Time.timeScale = 5f;
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing, 8f);
+            yield return new WaitForFixedUpdate();
+            var fruit = GameObject.FindObjectsByType<SquishyBump.Physics.PlayerMotor>(FindObjectsSortMode.None);
+            var box = Object.FindFirstObjectByType<SquishyBump.Hazards.MovingGround>().GetComponentInChildren<BoxCollider>();
+            Assert.That(match.IsShielded(0), Is.True);
+            Assert.That(fruit.All(m => m.Invulnerable), Is.True);
+            Assert.That(fruit.All(m => UnityEngine.Physics.GetIgnoreCollision(m.GetComponent<SphereCollider>(), box)), Is.True);
+            yield return WaitFor(() => match.Director.ElapsedTicks * Time.fixedDeltaTime > 3f, 8f);
+            Assert.That(match.IsShielded(0), Is.False);
+            var alive = Object.FindObjectsByType<SquishyBump.Physics.PlayerMotor>(FindObjectsSortMode.None);
+            Assert.That(alive.Any(m => m.Invulnerable), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator SingleSurvival_IntroKeySkipsAndResultKeepsOnlyLocalInput()
         {
             yield return Boot();

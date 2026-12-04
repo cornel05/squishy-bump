@@ -65,6 +65,8 @@ namespace SquishyBump.App
         private bool finalWarningShown;
         private uint? introStartTick;
         private bool overviewPlaying;
+        private float spawnShieldSeconds;
+        private readonly Dictionary<ulong, int> shieldUntil = new(); // playing ticks
         /// <summary>False while a menu or the intro flyover owns the camera.</summary>
         public bool LookEnabled => localInput != null && localInput.LookEnabled;
         private AudioDirector sfxPlayer;
@@ -184,6 +186,22 @@ namespace SquishyBump.App
             overviewRadius = radius;
             overviewHeight = height;
             overviewSeconds = firstEntry ? seconds : 0f;
+        }
+
+        public void ConfigureSpawnShield(float seconds) => spawnShieldSeconds = seconds;
+
+        private void Shield(ulong id) =>
+            shieldUntil[id] = Director.ElapsedTicks + Mathf.RoundToInt(spawnShieldSeconds / Time.fixedDeltaTime);
+
+        public bool IsShielded(ulong id, int ticksAhead = 0) =>
+            shieldUntil.TryGetValue(id, out var until) && Director.ElapsedTicks + ticksAhead < until;
+
+        // Obstacle boxes are kinematic: skipping their impulse is not enough, contacts must be off too.
+        private void SetObstacleContacts(Collider fighter, bool ignore)
+        {
+            foreach (var ground in hazardList.OfType<MovingGround>())
+                foreach (var box in ground.GetComponentsInChildren<BoxCollider>())
+                    UnityEngine.Physics.IgnoreCollision(fighter, box, ignore);
         }
 
         private void PresentIntro(float overviewDuration)
@@ -435,7 +453,7 @@ namespace SquishyBump.App
             foreach (var f in fighters)
             {
                 if (f.Out) continue;
-                var visible = Director == null || !Director.IsInvulnerable(f.Id) || Mathf.Repeat(Time.time, 0.5f) < 0.25f;
+                var visible = Director == null || !Director.IsInvulnerable(f.Id) && !IsShielded(f.Id) || Mathf.Repeat(Time.time, 0.5f) < 0.25f;
                 foreach (var renderer in f.VisibleRenderers) renderer.enabled = visible;
             }
             if (clientView != null && clientView.TryPlayingSeconds(Time.time, out var seconds))
@@ -571,6 +589,9 @@ namespace SquishyBump.App
                 nextNavigationTick += period;
             }
 
+            if (playing && goTick == 0 && spawnShieldSeconds > 0f)
+                foreach (var f in fighters) Shield(f.Id);
+
             foreach (var f in fighters)
             {
                 if (f.Out || disconnected.Contains(f.Id)) continue;
@@ -579,7 +600,10 @@ namespace SquishyBump.App
                     if (disconnected.Add(f.Id)) Director.ReportDisconnect(f.Id, tick);
                     continue;
                 }
-                f.Motor.Invulnerable = Director.IsInvulnerable(f.Id, 1);
+                // Before GO a fruit spawned against a box must not be squeezed out either.
+                var shielded = spawnShieldSeconds > 0f && (!playing || IsShielded(f.Id, 1));
+                f.Motor.Invulnerable = shielded || Director.IsInvulnerable(f.Id, 1);
+                if (spawnShieldSeconds > 0f) SetObstacleContacts(f.Motor.GetComponent<SphereCollider>(), shielded);
                 // Hazards are stationary until GO. Ignore the moving ground's predicted velocity here.
                 f.Motor.UseSurfaceVelocity = playing;
                 var input = f.Id == 0 ? local : inboxes.TryGetValue(f.Id, out var inbox) ? inbox.Take() : default;
@@ -670,7 +694,7 @@ namespace SquishyBump.App
             var body = f.Motor.GetComponent<Rigidbody>();
             var flags = (f.Motor.IsDashing ? FighterFlags.Dashing : 0) | (f.Motor.IsStunned ? FighterFlags.Stunned : 0)
                 | (f.Out ? FighterFlags.Out : 0) | (Director.IsRespawning(f.Id) ? FighterFlags.Respawning : 0)
-                | (Director.IsInvulnerable(f.Id) ? FighterFlags.Invulnerable : 0);
+                | (Director.IsInvulnerable(f.Id) || IsShielded(f.Id) ? FighterFlags.Invulnerable : 0);
             var lastInput = inboxes.TryGetValue(f.Id, out var inbox) ? inbox.LastProcessed : 0u;
             return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, (byte)Director.Lives(f.Id),
                 flags, lastInput, (ushort)f.Motor.DashCooldownTicks);
@@ -704,6 +728,7 @@ namespace SquishyBump.App
                 point => HasRespawnFloor(point, sphere.radius))) return false;
             f.Motor.ResetForRespawn(position + Vector3.up * sphere.radius);
             f.Motor.Invulnerable = true;
+            if (spawnShieldSeconds > 0f) Shield(f.Id);
             f.Motor.gameObject.SetActive(true);
             f.Out = false;
             resolver.Register(f.Id, f.Motor);
