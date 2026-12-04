@@ -63,6 +63,25 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void SpeedScale_RaisesTopSpeedAndKeepsRampTime()
+        {
+            const float scale = 1.3f;
+            var normal = new MotorState();
+            var faster = new MotorState();
+            var fighter = Class("Normal");
+            var command = Command(Vector2.up);
+
+            for (var i = 0; i < 60; i++)
+            {
+                PlayerMotor.Tick(ref normal, command, Floor, Balance, fighter, Dt);
+                PlayerMotor.Tick(ref faster, command, Floor, Balance, fighter, Dt, speedScale: scale);
+                Assert.That(faster.Velocity.z, Is.EqualTo(normal.Velocity.z * scale).Within(1e-4f));
+            }
+
+            Assert.That(faster.Velocity.z, Is.EqualTo(fighter.MaxSpeed * scale).Within(1e-4f));
+        }
+
+        [Test]
         public void Move_WithYaw_IsCameraRelative()
         {
             var state = new MotorState();

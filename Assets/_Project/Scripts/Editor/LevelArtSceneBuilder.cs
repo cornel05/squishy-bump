@@ -380,6 +380,35 @@ namespace SquishyBump.Editor
             FitArt(root, BoundsOf(board), iceBounds, coverDepth: true);
             UnityEngine.Physics.SyncTransforms();
 
+            // Object_20 and Object_20.001 are the opposing cannons. The third model stays decorative.
+            Debug.Log("[LevelArtSceneBuilder] L5 non-brick renderers: " +
+                string.Join(", ", renderers.Except(board).Select(renderer => renderer.name)));
+            var fish = new[] { "Object_20", "Object_20.001" }
+                .Select(name => renderers.Single(renderer => renderer.name == name))
+                .OrderBy(renderer => renderer.bounds.center.x).ToArray();
+            var hazardProfile = LoadAsset<HazardProfile>($"{ProjectRoot}/Data/Hazards/HazardProfile.asset");
+            var mounts = fish.Select((renderer, index) =>
+            {
+                var angle = index == 0 ? 270f : 90f;
+                var mouth = new GameObject("Cannon mouth").transform;
+                mouth.SetParent(renderer.transform, false);
+                // Local centre of the barrel lip, measured on the imported cannon mesh.
+                mouth.localPosition = new Vector3(-18.24646f, 19.10247f, 0f);
+                // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
+                renderer.transform.localScale *= (iceProfile.FlatToFlat * 0.75f) / renderer.bounds.size.y;
+                var muzzle = Cannons.Compass(angle) * hazardProfile.CannonRimRadius +
+                    Vector3.up * hazardProfile.CannonMuzzleHeight;
+                renderer.transform.position += muzzle - mouth.position;
+                return new Cannons.Mount
+                {
+                    Kind = index == 0 ? CannonKind.Air : CannonKind.Fire,
+                    AngleDegrees = angle,
+                    Mouth = mouth,
+                };
+            }).ToArray();
+            Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, iceBounds.extents.x,
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"));
+
             var entries = board.Select(brick => new LevelArtBinder.IceBrickEntry
             {
                 Renderer = brick,

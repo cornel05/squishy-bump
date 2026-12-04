@@ -39,6 +39,7 @@ namespace SquishyBump.App
         private uint singleSeed;
         private bool singleResultHandled, singleLoadPending;
         private bool singleWon;
+        private readonly HashSet<int> enteredLevels = new();
         public SinglePlayerRun SingleRun => singleRun;
 
         private void ResetRankSession()
@@ -125,6 +126,7 @@ namespace SquishyBump.App
         {
             singlePlayer = true;
             singleRun = null;
+            enteredLevels.Clear();
             singleSeed = unchecked((uint)System.Environment.TickCount);
             singleResultHandled = singleLoadPending = false;
             ResetRankSession();
@@ -226,6 +228,17 @@ namespace SquishyBump.App
             singleLoadPending = true;
             if (!TryLoadLevel(next)) { singleLoadPending = false; return; }
             singleRun.Continue(singleWon);
+        }
+
+        public void RetrySinglePlayerNow()
+        {
+            if (singleLoadPending || singleRun == null || singleRun.Finished ||
+                singleRun.Rule != MatchRule.Survival || Match?.Director?.Phase != MatchPhase.Playing ||
+                Match.Director.AliveFighters.Contains(0UL)) return;
+            singleWon = false;
+            singleResultHandled = true;
+            ContinueSinglePlayer();
+            if (!singleLoadPending) singleResultHandled = false;
         }
 
         private void ContinueSurvival()
@@ -332,6 +345,7 @@ namespace SquishyBump.App
                 evaluatedPeers = -1;
                 singleRun = null;
                 singleLoadPending = singleResultHandled = false;
+                enteredLevels.Clear();
             }
             if (state != SessionState.Idle || bootstrap.Session.LastEndReason == SessionEndReason.LocalLeave)
                 return;
@@ -415,7 +429,7 @@ namespace SquishyBump.App
             var roster = lanSurvival ? setup.Roster : MatchRoster();
             Match.Configure(bootstrap, setup.Balance, bounds, FindInScene<RingDrop>(scene), rig, roster,
                 level.LevelNumber, autoHost: false);
-            Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale);
+            Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
             if (lanSurvival)
             {
                 var contestants = survivalRun == null ? null : bootstrap.LobbySelection.Players
@@ -434,7 +448,7 @@ namespace SquishyBump.App
             Match.ConfigureTutorial(setup.Tutorial);
             Pause = hostObject.AddComponent<PauseMenu>();
             Pause.Init(bootstrap.Settings, singlePlayer);
-            Match.AttachPause(Pause, singlePlayer, LeaveToMenu);
+            Match.AttachPause(Pause, singlePlayer, LeaveToMenu, singlePlayer ? RetrySinglePlayerNow : null);
             Audio = hostObject.AddComponent<AudioDirector>();
             Audio.Configure(setup.Presentation);
             Match.AttachAudio(Audio);
@@ -442,7 +456,8 @@ namespace SquishyBump.App
             Overlay = hostObject.AddComponent<MatchOverlay>();
             Overlay.Init();
             Match.AttachOverlay(Overlay, setup.CardSeconds, setup.BannerSeconds, setup.FinalWarningSeconds);
-            Overlay.ShowCard(level.ArenaName, setup.CardLine(level.LevelNumber), setup.CardSeconds);
+            Match.ConfigureIntro(level.ArenaName, setup.CardLine(level.LevelNumber), level.OverviewRadius,
+                level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber));
             if (perfSeconds > 0d)
                 hostObject.AddComponent<FrameStatsRecorder>().Configure(setup.Presentation, perfSeconds);
             hostObject.SetActive(true);

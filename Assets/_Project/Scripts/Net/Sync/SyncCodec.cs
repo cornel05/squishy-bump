@@ -188,6 +188,7 @@ namespace SquishyBump.Net.Sync
             switch (kind)
             {
                 case MatchEventKind.Countdown: gameEvent = MatchEvent.Countdown(id, tick, value); break;
+                case MatchEventKind.Intro: gameEvent = MatchEvent.Intro(id, tick, value); break;
                 case MatchEventKind.RingOut: gameEvent = MatchEvent.RingOut(id, tick, fighter, credit); break;
                 case MatchEventKind.Respawn: gameEvent = MatchEvent.Respawn(id, tick, fighter); break;
                 case MatchEventKind.Elimination: gameEvent = MatchEvent.Elimination(id, tick, fighter, value); break;
@@ -219,7 +220,7 @@ namespace SquishyBump.Net.Sync
                 return true;
             }
             if (e.Standings.Count != 0) return false;
-            if (e.Kind == MatchEventKind.Countdown) return e.Value >= 0;
+            if (e.Kind == MatchEventKind.Countdown || e.Kind == MatchEventKind.Intro) return e.Value >= 0;
             if (e.FighterId == MatchEvent.NoFighter) return false;
             if (e.Kind == MatchEventKind.RingOut) return e.FighterId != e.CreditedFighterId;
             return e.Kind != MatchEventKind.Elimination || (e.Value >= 1 && e.Value <= MatchFighterLimit);

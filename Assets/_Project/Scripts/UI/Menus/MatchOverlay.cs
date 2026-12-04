@@ -131,22 +131,24 @@ namespace SquishyBump.UI.Menus
         /// local fighter highlighted, and the local score ribbon. Chỉ trình bày kết quả đã được host xác nhận; không tự xếp lại thứ hạng.
         /// </summary>
         public void ShowResult(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit = null,
-            int round = 0, ulong localId = 0)
+            int round = 0, ulong localId = 0, bool docked = false)
         {
-            BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
+            if (docked) BuildDockedRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
+            else BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
             var bump = standings.OrderByDescending(s => s.BiggestBump).FirstOrDefault();
             var bumpLine = bump.BiggestBump > 0f
                 ? $"\nBIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)"
                 : "";
             if (bump.BiggestBump > 0f)
             {
-                var highlight = UiFactory.Outlined(UiFactory.Label(resultPage, $"BIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)", 28), 2);
+                var highlight = UiFactory.Outlined(UiFactory.Label(resultPage, $"BIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)", docked ? 22 : 28), 2);
                 highlight.name = "Biggest Bump Highlight";
                 highlight.color = new Color(1f, 0.84f, 0.2f);
                 var hRect = highlight.rectTransform;
-                hRect.anchorMin = hRect.anchorMax = hRect.pivot = new Vector2(0.5f, 0f);
-                hRect.anchoredPosition = new Vector2(0f, 36f);
-                hRect.sizeDelta = new Vector2(900f, 44f);
+                hRect.anchorMin = hRect.anchorMax = hRect.pivot = docked ? Vector2.right : new Vector2(0.5f, 0f);
+                hRect.anchoredPosition = docked ? new Vector2(-25f, 10f) : new Vector2(0f, 36f);
+                hRect.sizeDelta = new Vector2(docked ? 570f : 900f, 44f);
+                highlight.raycastTarget = false;
             }
             ShowResultText("RESULTS\n" + string.Join("\n", standings.Select(s =>
                 $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")) + bumpLine);
@@ -187,6 +189,7 @@ namespace SquishyBump.UI.Menus
                 rect.sizeDelta = art != null ? new Vector2(233, 105) : new Vector2(340, 96);
             }
             resultAction = onClick;
+            resultButton.gameObject.SetActive(onClick != null && Time.unscaledTime >= resultReadyAt);
         }
 
         public void ShowSinglePlayerSummary(int levelsCleared, int retries)
@@ -226,6 +229,46 @@ namespace SquishyBump.UI.Menus
             resultPage = UiFactory.Layer(canvasRoot, "Results");
             resultButton.transform.SetAsLastSibling();
             return resultPage;
+        }
+
+        private void BuildDockedRoundPage(int round, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label,
+            Func<ulong, int> fruit, ulong localId)
+        {
+            winnerLayout = false;
+            var page = NewResultPage();
+            var panel = UiFactory.Layer(page, "Round standings");
+            panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
+            panel.anchoredPosition = new Vector2(-25f, -25f);
+            panel.sizeDelta = new Vector2(460f, 62f + standings.Count * 52f);
+            var background = panel.gameObject.AddComponent<Image>();
+            background.color = new Color(0.06f, 0.09f, 0.15f, 0.86f);
+            background.raycastTarget = false;
+            AddDockedLabel(panel, round > 0 ? $"Round {round} results" : "Round results", 30,
+                new Vector2(18f, -12f), 420f, Color.white);
+            var y = -62f;
+            foreach (var row in standings)
+            {
+                var tint = row.FighterId == localId ? new Color(1f, 0.84f, 0.2f) : Color.white;
+                var avatar = UiFactory.Place(panel, Avatar(fruit(row.FighterId)), Vector2.up,
+                    new Vector2(18f, y), new Vector2(38f, 38f));
+                avatar.raycastTarget = false;
+                AddDockedLabel(panel, $"{row.Rank}. {label(row.FighterId)}", 22, new Vector2(66f, y), 150f, tint);
+                AddDockedLabel(panel, $"{row.Points} pts · {row.Lives} lives", 21, new Vector2(220f, y), 222f, tint);
+                y -= 52f;
+            }
+        }
+
+        private static void AddDockedLabel(RectTransform panel, string caption, int size, Vector2 position,
+            float width, Color color)
+        {
+            var label = UiFactory.Label(panel, caption, size);
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = color;
+            label.raycastTarget = false;
+            var rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(width, 38f);
         }
 
         private void BuildRoundPage(int round, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label,

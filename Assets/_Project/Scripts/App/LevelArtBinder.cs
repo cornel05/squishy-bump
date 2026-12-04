@@ -51,6 +51,7 @@ namespace SquishyBump.App
 
         public bool IsBound { get; private set; }
         public int BoundTileCount => skins.Count;
+        public int MatchedIceCarrierCount { get; private set; }
         public int BoundObstacleCount { get; private set; }
 
         public void ConfigureMovingGround(Transform turntableVisual, Transform ringVisual, float lift = 0.002f, Transform[] obstacles = null, float obstacleScale = 1.55f)
@@ -290,6 +291,8 @@ namespace SquishyBump.App
             if (carriers.Length == 0) return;
 
             runtimeMaterial = CreateIceMaterial(carriers[0].sharedMaterial, "L5 Creative Lego Runtime");
+            var matched = new bool[carriers.Length];
+            var maxMatchDistance = 0.6f * ice.TilePitch;
             for (var i = 0; i < carriers.Length; i++)
                 if (carriers[i] != null) carriers[i].forceRenderingOff = true;
 
@@ -299,7 +302,7 @@ namespace SquishyBump.App
                 if (brick == null) continue;
 
                 var brickCenter = brick.bounds.center;
-                Renderer nearest = null;
+                var nearestIndex = -1;
                 var bestDist = float.MaxValue;
                 for (var c = 0; c < carriers.Length; c++)
                 {
@@ -312,10 +315,12 @@ namespace SquishyBump.App
                     if (dist < bestDist)
                     {
                         bestDist = dist;
-                        nearest = carrier;
+                        nearestIndex = c;
                     }
                 }
-                if (nearest == null) continue;
+                if (nearestIndex < 0 || bestDist > maxMatchDistance * maxMatchDistance) continue;
+                var nearest = carriers[nearestIndex];
+                matched[nearestIndex] = true;
 
                 brick.sharedMaterial = runtimeMaterial;
                 brick.transform.position += Vector3.up * (nearest.bounds.max.y - brick.bounds.max.y);
@@ -323,6 +328,12 @@ namespace SquishyBump.App
                 skins.Add((nearest, brick, bricks[i].Color));
             }
 
+            // Match by scene geometry and fixed tile index on every peer.
+            for (var i = 0; i < matched.Length; i++)
+            {
+                if (matched[i]) MatchedIceCarrierCount++;
+                else ice.MarkPermanentHole(i);
+            }
             SyncTileSkins();
             IsBound = skins.Count > 0;
         }

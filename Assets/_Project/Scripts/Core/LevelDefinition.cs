@@ -36,11 +36,15 @@ namespace SquishyBump.Core
         [Header("Presentation overrides (optional; <= 0 keeps profile default)")]
         [SerializeField] private float fighterVisualScale = 1f;
         [SerializeField] private float physicsForceScale = 1f;
+        [SerializeField] private float moveSpeedScale = 1f;
+        [SerializeField] private float dashHitScale = 1f;
         [SerializeField] private float cameraDistanceOverride;
         [SerializeField] private float cameraPitchOverride;
         [SerializeField] private float cameraPitchMinOverride;
         [SerializeField] private float cameraPitchMaxOverride;
         [SerializeField] private bool faceCenterOnSpawn;
+        [SerializeField] private float overviewRadius;
+        [SerializeField] private float overviewHeight;
 
         public int LevelNumber => levelNumber;
         public string ArenaName => arenaName;
@@ -55,10 +59,14 @@ namespace SquishyBump.Core
         public float GoldenCentreRingRadius => goldenCentreRingRadius;
         public float FighterVisualScale => fighterVisualScale > 0f ? fighterVisualScale : 1f;
         public float PhysicsForceScale => physicsForceScale > 0f ? physicsForceScale : 1f;
+        public float MoveSpeedScale => moveSpeedScale > 0f ? moveSpeedScale : 1f;
+        public float DashHitScale => dashHitScale > 0f ? dashHitScale : 1f;
         public float CameraDistanceOverride => cameraDistanceOverride;
         public float CameraPitchOverride => cameraPitchOverride;
         public float CameraPitchMinOverride => cameraPitchMinOverride;
         public float CameraPitchMaxOverride => cameraPitchMaxOverride;
         public bool FaceCenterOnSpawn => faceCenterOnSpawn;
+        public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.6f;
+        public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 0.8f;
     }
 }

@@ -16,6 +16,63 @@ namespace SquishyBump.Tests.PlayMode
         private const string Root = "Assets/_Project";
         private GameplayBootstrap app;
 
+        [UnityTest]
+        public IEnumerator L5_ArtGapsDisableCollidersAndStayDeterministicAcrossLoads()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            var ice = Object.FindFirstObjectByType<IceTiles>();
+            var binder = Object.FindFirstObjectByType<LevelArtBinder>();
+            var holes = Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole).ToArray();
+            Assert.That(holes, Is.Not.Empty);
+            Assert.That(holes.Length, Is.EqualTo(ice.TileCount - binder.MatchedIceCarrierCount));
+            foreach (var i in holes) Assert.That(ice.TileCollider(i).enabled, Is.False);
+
+            var bounds = Object.FindFirstObjectByType<SquishyBump.Match.TrainingRingBounds>();
+            var hole = holes.First(i => new Vector2(ice.TileCenter(i).x, ice.TileCenter(i).z).magnitude < bounds.OuterRadius);
+            var falling = new GameObject("Falling through an art gap");
+            var body = falling.AddComponent<Rigidbody>();
+            falling.AddComponent<SphereCollider>().radius = 0.15f;
+            body.position = ice.TileCenter(hole) + Vector3.up;
+            SquishyBump.Match.RingOutReason? ringOut = null;
+            bounds.RingOut += (_, _, reason) => ringOut = reason;
+            for (uint tick = 1; tick < 150 && !ringOut.HasValue; tick++)
+            {
+                yield return new WaitForFixedUpdate();
+                bounds.SampleOnHost(0, tick, body.position);
+            }
+            Assert.That(ringOut, Is.EqualTo(SquishyBump.Match.RingOutReason.BelowKillPlane));
+
+            ice.SetSeed(27);
+            Assert.That(Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole), Is.EqualTo(holes));
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            ice = Object.FindFirstObjectByType<IceTiles>();
+            Assert.That(Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole), Is.EqualTo(holes));
+            foreach (var i in holes)
+                ice.ApplyEvent(new SquishyBump.Core.HazardEvent(1, 0, SquishyBump.Core.HazardEventKind.IceTileSolid, i), 0);
+            ice.ShowAt(10f);
+            foreach (var i in holes) Assert.That(ice.TileCollider(i).enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator L5_WestAirAndEastFire_UseAuthoredCannonMouths()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            var cannons = Object.FindFirstObjectByType<Cannons>();
+            Assert.That(cannons.Count, Is.EqualTo(2));
+            Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
+            Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
+            for (var i = 0; i < cannons.Count; i++)
+            {
+                Assert.That(cannons.Mouth(i), Is.Not.Null);
+                Assert.That(cannons.Mouth(i).name, Is.EqualTo("Cannon mouth"));
+                Assert.That(cannons.Muzzle(i), Is.EqualTo(cannons.Mouth(i).position));
+            }
+            Assert.That(cannons.Muzzle(0).x, Is.LessThan(0f));
+            Assert.That(cannons.Muzzle(1).x, Is.GreaterThan(0f));
+        }
+
         [UnityTearDown]
         public IEnumerator CleanUp()
         {
@@ -260,9 +317,10 @@ namespace SquishyBump.Tests.PlayMode
                     var ice5 = Object.FindFirstObjectByType<IceTiles>();
                     Assert.That(binder5, Is.Not.Null);
                     Assert.That(binder5.IsBound, Is.True);
-                    Assert.That(binder5.BoundTileCount, Is.EqualTo(84));
+                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(84));
                     Assert.That(ice5.GetComponentsInChildren<Renderer>(true)
-                        .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled), Is.EqualTo(84));
+                        .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled),
+                        Is.EqualTo(binder5.BoundTileCount));
                     break;
             }
         }

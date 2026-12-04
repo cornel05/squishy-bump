@@ -17,6 +17,7 @@ namespace SquishyBump.Tests.EditMode
             switch (kind)
             {
                 case MatchEventKind.Countdown: return MatchEvent.Countdown(1, 60, 3);
+                case MatchEventKind.Intro: return MatchEvent.Intro(1, 60, 360);
                 case MatchEventKind.RingOut: return MatchEvent.RingOut(1, 60, 2, 1);
                 case MatchEventKind.Respawn: return MatchEvent.Respawn(1, 60, 2);
                 case MatchEventKind.Elimination: return MatchEvent.Elimination(1, 60, 2, 2);
@@ -29,6 +30,7 @@ namespace SquishyBump.Tests.EditMode
         [TestCase(MatchEventKind.Respawn)] [TestCase(MatchEventKind.Elimination)]
         [TestCase(MatchEventKind.MatchResult)] [TestCase(MatchEventKind.Scoreboard)]
         [TestCase(MatchEventKind.SessionResult)]
+        [TestCase(MatchEventKind.Intro)]
         public void MatchEvents_RoundTripWithoutChangingTiesLivesOrPoints(MatchEventKind kind)
         {
             var original = Event(kind);

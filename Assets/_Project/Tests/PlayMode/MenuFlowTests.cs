@@ -81,9 +81,10 @@ namespace SquishyBump.Tests.PlayMode
             lobby.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.GetComponentInChildren<UnityEngine.UI.Text>().text == "Start").onClick.Invoke();
             yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
             var match = app.Launcher.Match;
-            Assert.That(app.Launcher.Overlay.CardVisible, Is.True, "arena card (B02) before the countdown");
+            Assert.That(app.Launcher.Overlay.CardVisible, Is.False, "overview plays before the card");
             Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Intro), "countdown waits for the card");
-            yield return WaitFor(() => match.Director.Phase != MatchPhase.Intro, 6f);
+            yield return WaitFor(() => app.Launcher.Overlay.CardVisible, 8f);
+            yield return WaitFor(() => match.Director.Phase != MatchPhase.Intro, 8f);
             Assert.That(match.Started, Is.True, "L1 match started from the menu");
             Assert.That(app.Session.State, Is.EqualTo(CoreSession.Hosting));
             Assert.That(match.Director.Phase, Is.Not.EqualTo(MatchPhase.Intro));

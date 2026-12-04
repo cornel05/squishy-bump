@@ -6,9 +6,13 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using SquishyBump.App;
 using SquishyBump.Core;
+using SquishyBump.Hazards;
 using SquishyBump.Match;
 using SquishyBump.UI;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.Utilities;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -19,6 +23,115 @@ namespace SquishyBump.Tests.PlayMode
     public sealed class SinglePlayerRunTests
     {
         private GameplayBootstrap app;
+        private Keyboard keyboard;
+
+        [UnityTest]
+        public IEnumerator SingleSurvival_EarlyRetryReloadsSameLevelAfterSixSecondFirstIntro()
+        {
+            yield return Boot();
+            app.Saved.TutorialCompleted = true;
+            var intros = new List<MatchEvent>();
+            var countdowns = new List<MatchEvent>();
+            app.Events.MatchRaised += e =>
+            {
+                if (e.Kind == MatchEventKind.Intro) intros.Add(e);
+                if (e.Kind == MatchEventKind.Countdown && e.Value == 3) countdowns.Add(e);
+            };
+            app.Launcher.StartSinglePlayer();
+            yield return WaitFor(() => intros.Count == 1);
+            var match = app.Launcher.Match;
+            Assert.That(app.Launcher.Overlay.CardVisible, Is.False);
+            Time.timeScale = 5f;
+            yield return WaitFor(() => app.Launcher.Overlay.CardVisible);
+            Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Intro));
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing);
+            Assert.That(intros[0].Value, Is.EqualTo(Mathf.RoundToInt(6f / Time.fixedDeltaTime)));
+            Assert.That(countdowns[0].HostTick - intros[0].HostTick, Is.EqualTo((uint)intros[0].Value));
+
+            var p = new Vector3(0f, -20f, 0f);
+            match.Fighters[0].Motor.ResetForRespawn(p);
+            yield return WaitFor(() => match.Fighters[0].Out);
+            Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Playing));
+            Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING")), Is.True);
+            yield return ClickResult("Retry");
+            yield return WaitFor(() => intros.Count == 2);
+            Assert.That(app.Launcher.Match, Is.Not.SameAs(match));
+            Assert.That(app.Launcher.Match.Director.Level, Is.EqualTo(1));
+            Assert.That(app.Launcher.SingleRun.Retries, Is.EqualTo(1));
+            Assert.That(intros[1].Value, Is.Zero);
+            Assert.That(app.Launcher.Overlay.CardVisible, Is.True);
+            yield return WaitFor(() => countdowns.Count == 2);
+            Assert.That(countdowns[1].HostTick - intros[1].HostTick,
+                Is.EqualTo((uint)Mathf.RoundToInt(2.5f / Time.fixedDeltaTime)));
+        }
+
+        [UnityTest]
+        public IEnumerator SingleSurvival_IntroKeySkipsAndResultKeepsOnlyLocalInput()
+        {
+            yield return Boot();
+            app.Saved.TutorialCompleted = true;
+            app.Launcher.StartSinglePlayer();
+            yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started &&
+                GameObject.Find("Overview Camera") != null);
+            var match = app.Launcher.Match;
+            Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Intro));
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            keyboard.MakeCurrent();
+            yield return null;
+            MatchEvent countdown = default;
+            uint? skipTick = null;
+            app.Events.MatchRaised += e =>
+            {
+                if (e.Kind == MatchEventKind.Countdown && e.Value == 3) countdown = e;
+            };
+            using (InputSystem.onAnyButtonPress.Call(button =>
+            {
+                if (button.device == keyboard) skipTick ??= app.Clock.Tick;
+            }))
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                yield return WaitFor(() => countdown.EventId != 0, 3f, "Space did not skip the flyover.");
+                Assert.That(skipTick, Is.Not.Null);
+                Assert.That(countdown.HostTick, Is.EqualTo(skipTick.Value + 1));
+            }
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            Time.timeScale = 5f;
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing, message: "Countdown did not reach GO.");
+
+            var local = match.Fighters[0];
+            var bot = match.Fighters[1];
+            foreach (var fighter in match.Fighters.Where(f => f != bot))
+                fighter.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Result && local.Motor.gameObject.activeSelf,
+                message: "Result did not reactivate the local fighter.");
+            Assert.That(match.Director.Placements[0].FighterId, Is.EqualTo(bot.Id));
+
+            Time.timeScale = 1f;
+            bot.Motor.ResetForRespawn(bot.SpawnPosition);
+            local.Motor.ResetForRespawn(local.SpawnPosition);
+            var localBefore = local.Motor.transform.position;
+            var botBefore = bot.Motor.transform.position;
+            // Batchmode can route queued keyboard state to the unfocused Editor instead of the game.
+            InputState.Change(keyboard, new KeyboardState(Key.W), InputUpdateType.Dynamic);
+            Assert.That(keyboard.wKey.isPressed, Is.True);
+            for (var i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
+            Assert.That(Vector3.ProjectOnPlane(local.Motor.transform.position - localBefore, Vector3.up).magnitude,
+                Is.GreaterThan(0.2f));
+            Assert.That(Vector3.ProjectOnPlane(bot.Motor.transform.position - botBefore, Vector3.up).magnitude,
+                Is.LessThan(0.05f));
+            local.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
+            yield return WaitFor(() => local.Motor.transform.position.y > -1f, message: "Result did not reset the fallen fighter.");
+            Assert.That(match.Director.Placements[0].FighterId, Is.EqualTo(bot.Id));
+
+            InputState.Change(keyboard, new KeyboardState(), InputUpdateType.Dynamic);
+            var ring = match.Hazards.OfType<RingDrop>().Single();
+            var penultimateDrop = Mathf.RoundToInt(105f / Time.fixedDeltaTime);
+            ring.StepOnHost(penultimateDrop, app.Tick, Time.fixedDeltaTime);
+            local.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
+            yield return WaitFor(() => local.Motor.transform.position.y > -1f, message: "No safe result spawn on the remaining ring.");
+            Assert.That(Vector3.ProjectOnPlane(local.Motor.transform.position, Vector3.up).magnitude, Is.LessThan(3.01f));
+            Assert.That(match.Director.Placements[0].FighterId, Is.EqualTo(bot.Id));
+        }
 
         [UnityTest]
         public IEnumerator LobbyPick_StartsL1WithFiveOtherCharacters()
@@ -210,11 +323,11 @@ namespace SquishyBump.Tests.PlayMode
             app.Settings.Rule = MatchRule.Survival;
         }
 
-        private static IEnumerator WaitFor(Func<bool> condition, float seconds = 15)
+        private static IEnumerator WaitFor(Func<bool> condition, float seconds = 15, string message = "Hết thời gian chờ trạng thái trận.")
         {
             var deadline = Time.realtimeSinceStartup + seconds;
             while (!condition() && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(condition(), Is.True, "Hết thời gian chờ trạng thái trận.");
+            Assert.That(condition(), Is.True, message);
         }
 
         [UnityTest]
@@ -244,6 +357,7 @@ namespace SquishyBump.Tests.PlayMode
         public IEnumerator Cleanup()
         {
             Time.timeScale = 1;
+            if (keyboard != null) InputSystem.RemoveDevice(keyboard);
             if (app != null) { app.Session.Leave(); Object.Destroy(app.gameObject); }
             yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/MainMenu.unity");
         }

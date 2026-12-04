@@ -31,7 +31,7 @@ MonoBehaviour:
   goldenCentreRingRadius: 2.5
   fighterVisualScale: 0.75
   physicsForceScale: 0.8
-  cameraDistanceOverride: 8.5
+  cameraDistanceOverride: 7.5
   cameraPitchOverride: 34
   cameraPitchMinOverride: 18
   cameraPitchMaxOverride: 62

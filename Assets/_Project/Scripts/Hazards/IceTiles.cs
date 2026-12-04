@@ -32,7 +32,15 @@ namespace SquishyBump.Hazards
         private int playingTick;
         public IceField Field => field;
         public int TileCount => floors?.Length ?? 0;
+        public float TilePitch => transform.TransformVector(Vector3.right * profile.FlatToFlat).magnitude;
         public Collider TileCollider(int index) => floors[index];
+        public bool IsPermanentHole(int index) => field.Stage(index) == IceStage.PermanentHole;
+        public void MarkPermanentHole(int index)
+        {
+            field.MarkPermanentHole(index);
+            renderers[index].enabled = false;
+            cracks[index].enabled = false;
+        }
         public Vector3 TileCenter(int index)
         {
             var h = field.Cells[index];
@@ -93,7 +101,11 @@ namespace SquishyBump.Hazards
         public void SetSeed(uint seed)
         {
             if (playingTick != 0) throw new InvalidOperationException("Seed can only be set before GO.");
+            var previous = field;
+            previous.Changed -= OnChanged;
             field = new IceField(IceRules.FromProfile(profile, Time.fixedDeltaTime, chaos), seed);
+            for (var i = 0; i < field.Count; i++)
+                if (previous.Stage(i) == IceStage.PermanentHole) field.MarkPermanentHole(i);
             field.Changed += OnChanged;
         }
         public void Bind(IGameEventSink eventSink, IFighterPhysics physics)
@@ -102,9 +114,11 @@ namespace SquishyBump.Hazards
         {
             for (var i = 0; i < field.Count; i++)
             {
-                if (field.Stage(i) != IceStage.Cracking) continue;
+                var stage = field.Stage(i);
+                if (stage != IceStage.Cracking && stage != IceStage.PermanentHole) continue;
                 var center = TileCenter(i);
-                var remaining = profile.CrackSeconds - (playingTicks - field.ChangedAt(i)) * dt;
+                var remaining = stage == IceStage.PermanentHole ? 0f :
+                    profile.CrackSeconds - (playingTicks - field.ChangedAt(i)) * dt;
                 warnings.Add(new BotHazardWarning(BotAwareness.IceTiles, BotHazardShape.Hex,
                     new Vector2(center.x, center.z), new Vector2(profile.FlatToFlat, 0),
                     transform.eulerAngles.y, Mathf.Max(0, remaining)));
@@ -157,6 +171,7 @@ namespace SquishyBump.Hazards
         {
             if (fighters != null || e.Index < 0 || e.Index >= TileCount) return;
             var i = e.Index;
+            if (IsPermanentHole(i)) return;
             if (e.Kind == HazardEventKind.IceTileWarning)
             {
                 clientTransitions[i].Add((IceStage.Cracking, effectiveSeconds - profile.CrackSeconds));
@@ -170,6 +185,7 @@ namespace SquishyBump.Hazards
             if (fighters != null) return;
             for (var i = 0; i < TileCount; i++)
             {
+                if (IsPermanentHole(i)) continue;
                 var stage = IceStage.Solid; var at = 0f;
                 foreach (var transition in clientTransitions[i])
                     if (seconds >= transition.At) { stage = transition.Stage; at = transition.At; }
@@ -183,6 +199,7 @@ namespace SquishyBump.Hazards
         {
             for (var i = 0; i < TileCount; i++)
             {
+                if (IsPermanentHole(i)) continue;
                 var stage = visibleStages[i]; var age = Mathf.Max(0, seconds - started[i]);
                 var fallingY = -0.5f * balance.Gravity * age * age;
                 renderers[i].enabled = stage != IceStage.Fallen || fallingY > balance.KillPlaneY;

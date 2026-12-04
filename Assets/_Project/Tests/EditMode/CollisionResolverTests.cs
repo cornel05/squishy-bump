@@ -68,6 +68,23 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void DashHitScale_ScalesOnlyDashBranch()
+        {
+            const float scale = 0.65f;
+            var attacker = Body("Heavy", 0f, 10f, dashing: true);
+            var victim = Body("Normal", 0.9f, 0f);
+            var scaledAttacker = attacker;
+            var scaledVictim = victim;
+
+            CollisionResolver.Resolve(ref attacker, ref victim, Balance, out var push, out var dash);
+            CollisionResolver.Resolve(ref scaledAttacker, ref scaledVictim, Balance,
+                out var scaledPush, out var scaledDash, dashHitScale: scale);
+
+            Assert.That(scaledPush, Is.EqualTo(push).Within(1e-4f));
+            Assert.That(scaledDash, Is.EqualTo(dash * scale).Within(1e-4f));
+        }
+
+        [Test]
         public void Apart_NoContact_ChangesNothing()
         {
             var a = Body("Normal", 0f, 5f);

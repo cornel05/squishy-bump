@@ -927,3 +927,10 @@ check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra cây thông và vòng ngu
 ### Xác minh nhánh map-4 · 02/12/2026
 
 Trên nhánh tách từ main: check_repo PASS, verify PASS với 377/377 EditMode và 0 cảnh báo mã dự án. PlayMode 6/6 cho Frost Ring, gồm quả cầu, hậu cảnh Noel, khoảng hở cây thông và các pha nứt/rơi của băng.
+
+### Playtest vòng 3 · 04/12/2026
+
+- A đạt 470 EditMode và 96 PlayMode, 9 lỗi, 2 bỏ qua. Cả 9 ca lỗi tái hiện trên commit nền `d40399c`, thuộc kiểm thử bot, cảnh báo pháo L3 và hồi sinh Rank L3.
+- B đạt 471 EditMode và 95 PlayMode, 10 lỗi, 2 bỏ qua. Ca LAN thứ mười lỗi do UDP 7777 đã được dùng. Chạy riêng ca đó đạt 1/1. Wrapper input được sinh lại bằng Scaffold Project. Đã thử cuộn zoom trên bản Windows L2.
+- C đạt 471 EditMode và 98 PlayMode, 9 lỗi nền, 2 bỏ qua. Nhóm test L5 và art đạt 9/9, gồm rơi qua lỗ tới kill plane, giữ cùng sơ đồ lỗ khi tải lại, pháo Air phía tây và Fire phía đông.
+- Cả 6 ca `SinglePlayerRunTests` đạt với bản sửa cuối của D. Ca mới xác nhận flyover, skip ở tick kế, Retry sớm, di chuyển trong Result và đặt lại nhân vật trên sàn còn lại. Bản Windows tải được L1–L5 qua các launcher. Retry trước Result trên L2 tải lại đúng map.

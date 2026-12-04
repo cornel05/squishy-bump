@@ -59,6 +59,8 @@ namespace SquishyBump.Physics
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
         public float DashScale { get; set; } = 1f;
+        public float SpeedScale { get; set; } = 1f;
+        public bool UseSurfaceVelocity { get; set; } = true;
 
         public void ResetForRespawn(Vector3 position)
         {
@@ -106,7 +108,7 @@ namespace SquishyBump.Physics
                 command = new InputCommand(command.Sequence, Vector2.zero, state.JumpHeld, state.DashHeld, 0f);
 
             state.Velocity = body.linearVelocity;
-            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime, DashScale);
+            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime, DashScale, SpeedScale);
             body.linearVelocity = state.Velocity;
         }
 
@@ -124,14 +126,14 @@ namespace SquishyBump.Physics
             var friction = material != null ? material.dynamicFriction : balance.FloorFriction;
             // A hazard floor (turntable, ring) states its own v_surface = ω × r_c; other bodies report PhysX velocity.
             var motion = hit.collider.GetComponentInParent<ISurfaceMotion>();
-            var surface = motion != null ? motion.VelocityAt(hit.point)
+            var surface = !UseSurfaceVelocity ? Vector3.zero : motion != null ? motion.VelocityAt(hit.point)
                 : hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero;
             return new GroundInfo(friction, surface);
         }
 
         /// <summary>One host tick: jump, dash, then movement (GDD 4.4). Pure, so EditMode tests can drive it.</summary>
         public static void Tick(ref MotorState s, InputCommand command, GroundInfo ground,
-            BalanceProfile balance, ClassProfile fighter, float dt, float dashScale = 1f)
+            BalanceProfile balance, ClassProfile fighter, float dt, float dashScale = 1f, float speedScale = 1f)
         {
             var stunned = s.StunTicks > 0;
             // A press counts on its own tick, or for the buffer window when it arrives during stun.
@@ -168,8 +170,8 @@ namespace SquishyBump.Physics
             if (ground.Grounded && !stunned && steer.sqrMagnitude == 0f)
                 maxAcceleration *= balance.ReleaseBrakeScale;
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
-            var target = new Vector3(surface.x, 0f, surface.z) + fighter.MaxSpeed * steer;
-            var horizontal = Traction(new Vector3(s.Velocity.x, 0f, s.Velocity.z), target, maxAcceleration * dt);
+            var target = new Vector3(surface.x, 0f, surface.z) + (fighter.MaxSpeed * speedScale) * steer;
+            var horizontal = Traction(new Vector3(s.Velocity.x, 0f, s.Velocity.z), target, maxAcceleration * speedScale * dt);
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 
             if (s.DashCooldownTicks > 0) s.DashCooldownTicks--;

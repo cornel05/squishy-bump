@@ -16,9 +16,14 @@ namespace SquishyBump.Presentation
         [SerializeField] private bool shakeEnabled = true;
 
         private CinemachineCamera virtualCamera;
+        private CinemachineCamera overviewCamera;
+        private Vector3 overviewCenter;
+        private float overviewRadius, overviewHeight, overviewDuration, overviewElapsed;
         private CinemachineOrbitalFollow orbit;
         private CinemachineImpulseSource impulse;
         private float distanceOverride;
+        private float distanceScale = 1f;
+        private float zoom = 1f;
         private float pitchOverride;
         private float pitchMinOverride;
         private float pitchMaxOverride;
@@ -58,7 +63,23 @@ namespace SquishyBump.Presentation
         }
 
         /// <summary>Player option: multiplier on the profile's camera distance.</summary>
-        public void SetDistanceScale(float scale) => orbit.Radius = BaseDistance * scale;
+        public void SetDistanceScale(float scale)
+        {
+            distanceScale = scale;
+            ApplyDistance();
+        }
+
+        public void Zoom(float scrollDelta)
+        {
+            if (scrollDelta == 0f) return;
+            zoom = StepZoom(zoom, scrollDelta, profile);
+            ApplyDistance();
+        }
+
+        public static float StepZoom(float current, float notches, PresentationProfile profile) =>
+            Mathf.Clamp(current - notches * profile.ZoomStep, profile.ZoomMin, profile.ZoomMax);
+
+        private void ApplyDistance() => orbit.Radius = BaseDistance * distanceScale * zoom;
 
         private void Awake()
         {
@@ -75,7 +96,7 @@ namespace SquishyBump.Presentation
             impulse = go.AddComponent<CinemachineImpulseSource>();
 
             orbit.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
-            orbit.Radius = BaseDistance;
+            ApplyDistance();
             orbit.VerticalAxis.Range = new Vector2(PitchMin, PitchMax);
             orbit.VerticalAxis.Center = PitchDefault;
             orbit.VerticalAxis.Value = PitchDefault;
@@ -94,6 +115,46 @@ namespace SquishyBump.Presentation
                 if (toCenter.sqrMagnitude > 0.01f)
                     orbit.HorizontalAxis.Value = Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg;
             }
+        }
+
+        public void PlayOverview(Vector3 center, float radius, float height, float seconds)
+        {
+            if (seconds <= 0f) return;
+            if (overviewCamera == null)
+            {
+                var go = new GameObject("Overview Camera");
+                go.transform.SetParent(transform, false);
+                overviewCamera = go.AddComponent<CinemachineCamera>();
+            }
+            overviewCenter = center;
+            overviewRadius = radius;
+            overviewHeight = height;
+            overviewDuration = seconds;
+            overviewElapsed = 0f;
+            PositionOverview();
+            overviewCamera.Priority = virtualCamera.Priority.Value + 1;
+        }
+
+        public void StopOverview()
+        {
+            if (overviewCamera == null) return;
+            overviewDuration = 0f;
+            overviewCamera.Priority = virtualCamera.Priority.Value - 1;
+        }
+
+        private void Update()
+        {
+            if (overviewDuration <= 0f) return;
+            overviewElapsed = Mathf.Min(overviewElapsed + Time.deltaTime, overviewDuration);
+            PositionOverview();
+            if (overviewElapsed >= overviewDuration) StopOverview();
+        }
+
+        private void PositionOverview()
+        {
+            var azimuth = overviewElapsed / overviewDuration * 360f;
+            var offset = Quaternion.Euler(0f, azimuth, 0f) * new Vector3(0f, overviewHeight, -overviewRadius);
+            overviewCamera.transform.SetPositionAndRotation(overviewCenter + offset, Quaternion.LookRotation(-offset));
         }
 
         /// <summary>Applies one frame of look input (mouse delta). Pitch stays inside the clamp.</summary>

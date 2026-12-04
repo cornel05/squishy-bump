@@ -4,6 +4,7 @@ using SquishyBump.Core.Input;
 using SquishyBump.Presentation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
 
 namespace SquishyBump.App
 {
@@ -17,6 +18,7 @@ namespace SquishyBump.App
         private readonly CameraRig camera;
         private uint sequence;
         private bool pendingDash;
+        private IDisposable introSkipListener;
 
         public LocalPlayerInput(CameraRig cameraRig, string bindingOverrides = null)
         {
@@ -28,6 +30,25 @@ namespace SquishyBump.App
 
         /// <summary>While a menu is open the fruit gets no steering or buttons and the camera stays put.</summary>
         public bool Suspended { get; set; }
+        public bool LookEnabled { get; set; } = true;
+
+        public bool IntroSkipPressed { get; private set; }
+
+        public void ListenForIntroSkip()
+        {
+            StopListeningForIntroSkip();
+            IntroSkipPressed = false;
+            introSkipListener = InputSystem.onAnyButtonPress.Call(button =>
+            {
+                if (button.device is Keyboard || button.device is Mouse) IntroSkipPressed = true;
+            });
+        }
+
+        public void StopListeningForIntroSkip()
+        {
+            introSkipListener?.Dispose();
+            introSkipListener = null;
+        }
 
         /// <summary>Esc this frame (GDD 3.4).</summary>
         public bool MenuPressed => controls.Gameplay.Menu.WasPressedThisFrame();
@@ -46,7 +67,16 @@ namespace SquishyBump.App
                 pendingDash = false;
                 return;
             }
-            if (camera != null) camera.Orbit(controls.Gameplay.Look.ReadValue<Vector2>());
+            if (camera != null && LookEnabled)
+            {
+                camera.Orbit(controls.Gameplay.Look.ReadValue<Vector2>());
+                var scroll = controls.Gameplay.Zoom.ReadValue<float>();
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                if (InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.KeepPlatformSpecificInputRange)
+                    scroll /= 120f; // Windows WHEEL_DELTA per physical notch.
+#endif
+                camera.Zoom(scroll);
+            }
             if (controls.Gameplay.Dash.WasPressedThisFrame()) pendingDash = true;
         }
 
@@ -69,6 +99,7 @@ namespace SquishyBump.App
 
         public void Dispose()
         {
+            StopListeningForIntroSkip();
             controls.Gameplay.Disable();
             controls.Dispose();
         }

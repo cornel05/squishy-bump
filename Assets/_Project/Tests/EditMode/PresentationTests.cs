@@ -73,6 +73,18 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void CameraRigZoom_ManyNotches_ClampsBothEnds()
+        {
+            var profile = Profile;
+            var zoom = CameraRig.StepZoom(1f, 1f, profile);
+            Assert.That(zoom, Is.EqualTo(0.9f).Within(1e-5f));
+            for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, 1f, profile);
+            Assert.That(zoom, Is.EqualTo(0.7f).Within(1e-5f));
+            for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, -1f, profile);
+            Assert.That(zoom, Is.EqualTo(1.3f).Within(1e-5f));
+        }
+
+        [Test]
         public void ClampPitch_StaysBetween15And60()
         {
             Assert.That(CameraRig.ClampPitch(-90f, Profile), Is.EqualTo(15f));
