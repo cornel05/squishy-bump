@@ -61,8 +61,10 @@ namespace SquishyBump.Tests.PlayMode
 
             resolver.Step(Time.fixedDeltaTime);
 
-            Assert.That(a.linearVelocity.x, Is.EqualTo(-3.0f).Within(3.0f * 0.02f));
-            Assert.That(b.linearVelocity.x, Is.EqualTo(5.0f).Within(5.0f * 0.02f));
+            var pushFromB = 80f * b.GetComponent<PlayerMotor>().FighterClass.PushBonus / a.mass;
+            var pushFromA = 80f * a.GetComponent<PlayerMotor>().FighterClass.PushBonus / b.mass;
+            Assert.That(a.linearVelocity.x, Is.EqualTo(5f - pushFromB).Within(Mathf.Abs(5f - pushFromB) * 0.02f));
+            Assert.That(b.linearVelocity.x, Is.EqualTo(-3f + pushFromA).Within(Mathf.Abs(-3f + pushFromA) * 0.02f));
             Assert.That(hits, Has.Count.EqualTo(2));
             Assert.That(a.GetComponent<PlayerMotor>().IsStunned, Is.True);
         }

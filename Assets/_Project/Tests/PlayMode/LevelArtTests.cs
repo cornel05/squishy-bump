@@ -167,13 +167,32 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(moving.Turntable.GetComponent<Renderer>().enabled, Is.False);
                     Assert.That(moving.Ring.GetComponent<Renderer>().enabled, Is.False);
                     Assert.That(moving.Turntable.transform.Find("Cylinder.001"), Is.Not.Null);
-                    Assert.That(moving.Ring.transform.Find("Cylinder"), Is.Not.Null);
+                    var ringVisual = moving.Ring.transform.Find("Cylinder");
+                    Assert.That(ringVisual, Is.Not.Null);
+                    var ringMesh = ringVisual.GetComponent<MeshFilter>().sharedMesh;
+                    var minInnerRadius = ringMesh.vertices.Min(v =>
+                    {
+                        var w = ringVisual.TransformPoint(v);
+                        return Mathf.Sqrt(w.x * w.x + w.z * w.z);
+                    });
+                    Assert.That(minInnerRadius, Is.LessThanOrEqualTo(4.0f), "L2 outer ring visual must meet the 4 m turntable with no circular gap.");
                     Assert.That(moving.Boxes.All(b => b.enabled), Is.True);
                     for (var i = 0; i < 3; i++)
                     {
                         var box = moving.Ring.transform.Find($"Box {i}");
                         Assert.That(box.GetComponent<Renderer>().enabled, Is.False);
-                        Assert.That(box.Find($"ObstacleArt_{i}"), Is.Not.Null);
+                        var art = box.Find($"ObstacleArt_{i}");
+                        Assert.That(art, Is.Not.Null);
+                        var boxCollider = box.GetComponent<BoxCollider>();
+                        var artRenderers = art.GetComponentsInChildren<Renderer>(true);
+                        var artBounds = artRenderers[0].bounds;
+                        for (var r = 1; r < artRenderers.Length; r++) artBounds.Encapsulate(artRenderers[r].bounds);
+                        Assert.That(boxCollider.bounds.min.x, Is.LessThanOrEqualTo(artBounds.min.x + 0.05f));
+                        Assert.That(boxCollider.bounds.min.y, Is.LessThanOrEqualTo(artBounds.min.y + 0.05f));
+                        Assert.That(boxCollider.bounds.min.z, Is.LessThanOrEqualTo(artBounds.min.z + 0.05f));
+                        Assert.That(boxCollider.bounds.max.x, Is.GreaterThanOrEqualTo(artBounds.max.x - 0.05f));
+                        Assert.That(boxCollider.bounds.max.y, Is.GreaterThanOrEqualTo(artBounds.max.y - 0.05f));
+                        Assert.That(boxCollider.bounds.max.z, Is.GreaterThanOrEqualTo(artBounds.max.z - 0.05f));
                     }
                     break;
                 case 3:

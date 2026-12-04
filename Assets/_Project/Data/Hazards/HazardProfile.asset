@@ -36,7 +36,7 @@ MonoBehaviour:
   pusherDockWaitSeconds: 2
   pusherFirstDepartureSeconds: 5
   pusherLightSeconds: 1
-  obstacleImpulse: 60
+  obstacleImpulse: 48
   obstacleRadialShare: 0.5
   obstacleRehitSeconds: 0.5
   cannonRimRadius: 9.9

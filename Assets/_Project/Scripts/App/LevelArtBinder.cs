@@ -36,6 +36,7 @@ namespace SquishyBump.App
         [SerializeField] private Transform ringArt;
         [SerializeField] private float turntableLift = 0.002f;
         [SerializeField] private Transform[] obstacleArts;
+        [SerializeField] private float obstacleScaleMultiplier = 1.55f;
 
         [Header("Ice Tiles (L4 / L5)")]
         [SerializeField] private Mesh bakedTileMesh;
@@ -44,6 +45,7 @@ namespace SquishyBump.App
 
         private Material runtimeMaterial;
         private readonly List<(Renderer Carrier, Renderer Art, Color BaseColor)> skins = new();
+        private readonly List<(Transform Art, BoxCollider Box, Vector3 OriginalCenter, Vector3 OriginalSize)> boundObstacles = new();
         private MaterialPropertyBlock carrierBlock;
         private MaterialPropertyBlock artBlock;
 
@@ -51,13 +53,14 @@ namespace SquishyBump.App
         public int BoundTileCount => skins.Count;
         public int BoundObstacleCount { get; private set; }
 
-        public void ConfigureMovingGround(Transform turntableVisual, Transform ringVisual, float lift = 0.002f, Transform[] obstacles = null)
+        public void ConfigureMovingGround(Transform turntableVisual, Transform ringVisual, float lift = 0.002f, Transform[] obstacles = null, float obstacleScale = 1.55f)
         {
             mode = LevelArtMode.MovingGround;
             turntableArt = turntableVisual;
             ringArt = ringVisual;
             turntableLift = lift;
             obstacleArts = obstacles;
+            obstacleScaleMultiplier = obstacleScale;
         }
 
         public void ConfigureIceMeshTiles(Mesh tileMesh, IcePaletteEntry[] tilePalette)
@@ -122,12 +125,22 @@ namespace SquishyBump.App
                     target.max.y - current.max.y + turntableLift, target.center.z - current.center.z);
             }
 
+            var ringRenderer = ringArt.GetComponent<Renderer>();
+            if (ringRenderer != null && ringRenderer.bounds.size.x > 0f)
+            {
+                var target = ring.bounds;
+                var current = ringRenderer.bounds;
+                ringArt.position += new Vector3(target.center.x - current.center.x,
+                    target.max.y - current.max.y, target.center.z - current.center.z);
+            }
+
             turntableArt.SetParent(turntable.transform, true);
             ringArt.SetParent(ring.transform, true);
             turntable.enabled = false;
             ring.enabled = false;
 
             BoundObstacleCount = 0;
+            boundObstacles.Clear();
             if (obstacleArts != null)
             {
                 for (var i = 0; i < obstacleArts.Length; i++)
@@ -135,38 +148,94 @@ namespace SquishyBump.App
                     var art = obstacleArts[i];
                     var box = ringTransform.Find($"Box {i}");
                     if (art == null || box == null) continue;
-                    var boxRenderer = box.GetComponent<Renderer>();
-                    if (boxRenderer == null) continue;
+                    var boxCollider = box.GetComponent<BoxCollider>();
+                    if (boxCollider == null) continue;
+                    var originalCenter = boxCollider.center;
+                    var originalSize = boxCollider.size;
 
-                    var target = boxRenderer.bounds;
                     foreach (var r in box.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
-
-                    var artRenderers = art.GetComponentsInChildren<Renderer>(true);
-                    if (artRenderers.Length > 0)
-                    {
-                        var current = artRenderers[0].bounds;
-                        for (var r = 1; r < artRenderers.Length; r++) current.Encapsulate(artRenderers[r].bounds);
-                        var maxExtent = Mathf.Max(current.size.x, current.size.y, current.size.z);
-                        var targetExtent = Mathf.Max(target.size.x, target.size.y, target.size.z);
-                        if (maxExtent > 1e-4f)
-                        {
-                            var factor = (targetExtent * 1.15f) / maxExtent;
-                            art.localScale *= factor;
-                            current = artRenderers[0].bounds;
-                            for (var r = 1; r < artRenderers.Length; r++) current.Encapsulate(artRenderers[r].bounds);
-                        }
-                        art.position += new Vector3(
-                            target.center.x - current.center.x,
-                            target.min.y - current.min.y,
-                            target.center.z - current.center.z);
-                    }
-
+                    FitObstacleToBox(art, boxCollider, obstacleScaleMultiplier);
                     art.SetParent(box, true);
+                    FitBoxColliderToArt(art, boxCollider);
+                    boundObstacles.Add((art, boxCollider, originalCenter, originalSize));
                     BoundObstacleCount++;
                 }
             }
 
             IsBound = true;
+        }
+
+        public void ApplyObstacleScale(float multiplier)
+        {
+            obstacleScaleMultiplier = Mathf.Max(0.1f, multiplier);
+            for (var i = 0; i < boundObstacles.Count; i++)
+            {
+                var (art, box, originalCenter, originalSize) = boundObstacles[i];
+                if (art == null || box == null) continue;
+                box.center = originalCenter;
+                box.size = originalSize;
+                FitObstacleToBox(art, box, obstacleScaleMultiplier);
+                FitBoxColliderToArt(art, box);
+            }
+        }
+
+        private static void FitObstacleToBox(Transform art, BoxCollider box, float scaleMultiplier)
+        {
+            var artRenderers = art.GetComponentsInChildren<Renderer>(true);
+            if (artRenderers.Length == 0) return;
+
+            var boxWorldSize = Vector3.Scale(box.size, box.transform.lossyScale);
+            var targetExtent = Mathf.Max(boxWorldSize.x, boxWorldSize.y, boxWorldSize.z);
+            var targetCenter = box.transform.TransformPoint(box.center);
+            var targetBottomY = targetCenter.y - boxWorldSize.y * 0.5f;
+
+            var current = EncapsulateBounds(artRenderers);
+            var maxExtent = Mathf.Max(current.size.x, current.size.y, current.size.z);
+            if (maxExtent > 1e-4f)
+            {
+                var factor = (targetExtent * scaleMultiplier) / maxExtent;
+                art.localScale *= factor;
+                current = EncapsulateBounds(artRenderers);
+            }
+
+            art.position += new Vector3(
+                targetCenter.x - current.center.x,
+                targetBottomY - current.min.y,
+                targetCenter.z - current.center.z);
+        }
+
+        private static void FitBoxColliderToArt(Transform art, BoxCollider box)
+        {
+            var renderers = art.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+
+            var min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            foreach (var r in renderers)
+            {
+                var lb = r.localBounds;
+                var c = lb.center;
+                var e = lb.extents;
+                for (var sx = -1; sx <= 1; sx += 2)
+                for (var sy = -1; sy <= 1; sy += 2)
+                for (var sz = -1; sz <= 1; sz += 2)
+                {
+                    var world = r.transform.TransformPoint(c + new Vector3(sx * e.x, sy * e.y, sz * e.z));
+                    var local = box.transform.InverseTransformPoint(world);
+                    min = Vector3.Min(min, local);
+                    max = Vector3.Max(max, local);
+                }
+            }
+
+            box.center = (min + max) * 0.5f;
+            box.size = max - min;
+        }
+
+        private static Bounds EncapsulateBounds(Renderer[] renderers)
+        {
+            var bounds = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
         }
 
         private void BindIceMeshTiles()

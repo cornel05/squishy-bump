@@ -23,7 +23,7 @@ namespace SquishyBump.Tests.EditMode
                 Is.EqualTo((6.5f, 15f, 3, 5.9f)));
             Assert.That(H.ObstacleBoxSize, Is.EqualTo(new Vector3(1.2f, 0.8f, 1f)));
             Assert.That((H.ObstacleImpulse, H.ObstacleRadialShare, H.ObstacleRehitSeconds),
-                Is.EqualTo((60f, 0.5f, 0.5f)));
+                Is.EqualTo((48f, 0.5f, 0.5f)));
         }
 
         [Test]
@@ -82,7 +82,7 @@ namespace SquishyBump.Tests.EditMode
         {
             var r = new Vector3(5.9f, 0f, 0f);
             var j = MovingGround.BoxImpulse(r, -15f, H);
-            Assert.That(j.magnitude, Is.EqualTo(60f).Within(1e-3f));
+            Assert.That(j.magnitude, Is.EqualTo(48f).Within(1e-3f));
             var travel = Vector3.Cross(Vector3.up, r.normalized) * -1f;
             Assert.That(Vector3.Dot(j.normalized, (travel + 0.5f * r.normalized).normalized), Is.EqualTo(1f).Within(1e-4f));
         }

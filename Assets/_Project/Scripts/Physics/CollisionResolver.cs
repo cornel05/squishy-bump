@@ -13,6 +13,8 @@ namespace SquishyBump.Physics
         public float Mass;
         public float Radius;
         public bool Dashing;
+        public float DashHitBonus;
+        public float PushBonus;
     }
 
     /// <summary>A received impulse of at least the hit threshold (GDD 6.3). Indices point into the resolved array.</summary>
@@ -70,6 +72,7 @@ namespace SquishyBump.Physics
         private FighterBody[] bodies = Array.Empty<FighterBody>();
 
         public static int FighterLayer => LayerMask.NameToLayer(FighterLayerName);
+        public float ForceScale = 1f;
 
         /// <summary>Raised on the host for every hit, after stun was applied.</summary>
         public event Action<FighterHit> Hit;
@@ -113,6 +116,7 @@ namespace SquishyBump.Physics
             for (var i = 0; i < active.Count; i++)
             {
                 var fighter = active[i];
+                var fighterClass = fighter.Motor.FighterClass;
                 bodies[i] = new FighterBody
                 {
                     Position = fighter.Body.position + fighter.Sphere.center,
@@ -120,11 +124,13 @@ namespace SquishyBump.Physics
                     Mass = fighter.Body.mass,
                     Radius = fighter.Sphere.radius,
                     Dashing = fighter.Motor.IsDashing,
+                    DashHitBonus = fighterClass != null ? fighterClass.DashHitBonus : 1f,
+                    PushBonus = fighterClass != null ? fighterClass.PushBonus : 1f,
                 };
             }
 
             hits.Clear();
-            ResolveAll(bodies, active.Count, balance, hits);
+            ResolveAll(bodies, active.Count, balance, hits, ForceScale);
 
             for (var i = 0; i < active.Count; i++)
             {
@@ -141,12 +147,13 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>Tests every pair once, in index order (15 pairs for six fighters). Pure.</summary>
-        public static void ResolveAll(FighterBody[] bodies, int count, BalanceProfile balance, List<BodyHit> hits)
+        public static void ResolveAll(FighterBody[] bodies, int count, BalanceProfile balance, List<BodyHit> hits,
+            float forceScale = 1f)
         {
             for (var a = 0; a < count; a++)
             for (var b = a + 1; b < count; b++)
             {
-                if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB)) continue;
+                if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB, forceScale)) continue;
                 if (impulseA >= balance.HitThreshold) hits.Add(new BodyHit(a, b, impulseA));
                 if (impulseB >= balance.HitThreshold) hits.Add(new BodyHit(b, a, impulseB));
             }
@@ -154,11 +161,11 @@ namespace SquishyBump.Physics
 
         /// <summary>
         /// One pair (v1.6): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
-        /// j · b_i where b_i = balance.DashBonus when the other fighter is dashing (else 1.0), then 80% of overlap beyond slop is removed.
+        /// j · b_i · forceScale where b_i uses DashBonus · DashHitBonus when dashing else PushBonus, then 80% of overlap beyond slop is removed.
         /// Returns false when the spheres do not touch.
         /// </summary>
         public static bool Resolve(ref FighterBody a, ref FighterBody b, BalanceProfile balance,
-            out float impulseA, out float impulseB)
+            out float impulseA, out float impulseB, float forceScale = 1f)
         {
             impulseA = impulseB = 0f;
             var offset = b.Position - a.Position;
@@ -176,10 +183,14 @@ namespace SquishyBump.Physics
             if (approach < 0f)
             {
                 var impulse = -(1f + balance.Restitution) * approach / inverseSum;
-                var bonusA = b.Dashing ? balance.DashBonus : 1f;
-                var bonusB = a.Dashing ? balance.DashBonus : 1f;
-                impulseA = impulse * bonusA;
-                impulseB = impulse * bonusB;
+                var bonusA = b.Dashing
+                    ? balance.DashBonus * (b.DashHitBonus > 0f ? b.DashHitBonus : 1f)
+                    : (b.PushBonus > 0f ? b.PushBonus : 1f);
+                var bonusB = a.Dashing
+                    ? balance.DashBonus * (a.DashHitBonus > 0f ? a.DashHitBonus : 1f)
+                    : (a.PushBonus > 0f ? a.PushBonus : 1f);
+                impulseA = impulse * bonusA * forceScale;
+                impulseB = impulse * bonusB * forceScale;
                 a.Velocity -= impulseA * inverseA * normal;
                 b.Velocity += impulseB * inverseB * normal;
             }

@@ -27,13 +27,13 @@ namespace SquishyBump.Tests.EditMode
             return asset;
         }
 
-        /// <summary>Δv of a stationary target hit by a dashing Normal fruit (v1.6 worked example).</summary>
+        /// <summary>Δv of a stationary target hit by a dashing Normal fruit (v1.6 worked example + class dashHitBonus).</summary>
         static float DashHitDeltaV(ClassProfile target, float closingSpeed)
         {
             var b = Balance;
             var attacker = Class("Normal");
             var j = (1f + b.Restitution) * closingSpeed / (1f / attacker.Mass + 1f / target.Mass);
-            return j * b.DashBonus / target.Mass;
+            return j * b.DashBonus * attacker.DashHitBonus / target.Mass;
         }
 
         static float Slide(float deltaV, ClassProfile target, float friction) =>
@@ -90,7 +90,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(-Balance.Gravity, Is.EqualTo(UnityEngine.Physics.gravity.y).Within(1e-4f));
         }
 
-        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 3.3f)]
+        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 4.7f)]
         [TestCase("Normal", 10f, 0.50f, 6.0f, 1.0f, 12f, 6.0f, 5.0f)]
         [TestCase("Light", 7f, 0.45f, 7.5f, 1.2f, 14.4f, 7.2f, 7.1f)]
         public void ClassAsset_MatchesGddTable(string name, float mass, float radius, float maxSpeed, float traction,
@@ -130,9 +130,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(Balance.JumpAirTime, Is.EqualTo(0.69f).Within(0.005f));
         }
 
-        [TestCase("Heavy", 3.3f, 6.7f, 0.21f)]
-        [TestCase("Normal", 4.2f, 8.3f, 0.24f)]
-        [TestCase("Light", 4.8f, 9.6f, 0.27f)]
+        [TestCase("Heavy", 4.41f, 8.82f, 0.23f)]
+        [TestCase("Normal", 5.51f, 11.02f, 0.26f)]
+        [TestCase("Light", 6.36f, 12.71f, 0.29f)]
         public void T01_DashHit_MatchesSlidesAndVelocityScaledStun(string targetName, float floorSlide, float iceSlide, float stun)
         {
             var target = Class(targetName);
@@ -151,7 +151,7 @@ namespace SquishyBump.Tests.EditMode
 
             var slide = Slide(DashHitDeltaV(light, ClosingSpeed), light, Balance.FloorFriction);
 
-            Assert.That(slide, Is.EqualTo(4.8f).Within(0.05f));
+            Assert.That(slide, Is.EqualTo(6.36f).Within(0.05f));
             Assert.That(slide, Is.LessThan(ArenaRadius(1)));
         }
 
@@ -164,10 +164,39 @@ namespace SquishyBump.Tests.EditMode
             var lightSlide = Slide(DashHitDeltaV(light, ClosingSpeed), light, Balance.IceFriction);
             var heavySlide = Slide(DashHitDeltaV(heavy, ClosingSpeed), heavy, Balance.IceFriction);
 
-            Assert.That(lightSlide, Is.EqualTo(9.6f).Within(0.06f));
+            Assert.That(lightSlide, Is.EqualTo(12.71f).Within(0.06f));
             Assert.That(lightSlide, Is.GreaterThan(ArenaRadius(4)));
-            Assert.That(heavySlide, Is.EqualTo(6.7f).Within(0.06f));
+            Assert.That(heavySlide, Is.EqualTo(8.82f).Within(0.06f));
             Assert.That(heavySlide, Is.LessThan(ArenaRadius(4)));
+        }
+
+        [Test]
+        public void Push_LightBelowNormalBelowHeavy_AtEqualClosingSpeed()
+        {
+            var b = Balance;
+            var normal = Class("Normal");
+            float PushImpulse(ClassProfile attacker) =>
+                (1f + b.Restitution) * ClosingSpeed / (1f / attacker.Mass + 1f / normal.Mass) * attacker.PushBonus;
+
+            var light = PushImpulse(Class("Light"));
+            var normalPush = PushImpulse(normal);
+            var heavy = PushImpulse(Class("Heavy"));
+
+            Assert.That(light, Is.LessThan(normalPush));
+            Assert.That(normalPush, Is.LessThan(heavy));
+        }
+
+        [Test]
+        public void HeavyDash_LaunchesFurtherThanBefore()
+        {
+            var heavy = Class("Heavy");
+            var oldDeltaV = Balance.DashImpulse / heavy.Mass;
+            var newDeltaV = Balance.DashDeltaV(heavy);
+            var oldSlide = Slide(oldDeltaV, heavy, Balance.FloorFriction);
+            var newSlide = Slide(newDeltaV, heavy, Balance.FloorFriction);
+
+            Assert.That(newDeltaV, Is.EqualTo(oldDeltaV * 1.4f).Within(0.01f));
+            Assert.That(newSlide, Is.GreaterThan(oldSlide * 1.9f));
         }
 
         [Test]

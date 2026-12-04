@@ -17,3 +17,6 @@ MonoBehaviour:
   radius: 0.5
   maxSpeed: 6
   traction: 1
+  dashImpulseScale: 1
+  dashHitBonus: 1.15
+  pushBonus: 1.15

@@ -118,6 +118,55 @@ namespace SquishyBump.Tests.PlayMode
             Object.Destroy(target);
         }
 
+        [UnityTest]
+        public IEnumerator VisualScale_ShrinksVisualAndKeepsFeetOnFloor()
+        {
+            const float scale = 0.75f;
+            var motor = SpawnFighter(new Vector3(0f, 0.5f * scale, 0f));
+            var sphere = fighter.GetComponent<SphereCollider>();
+            sphere.radius *= scale;
+            var roll = fighter.GetComponentInChildren<RollVisual>();
+            roll.SetVisualScale(scale);
+            yield return null;
+
+            var bounds = AnimalSwapBounds(roll.transform.Find("Body/Model"));
+            Assert.That(bounds.min.y, Is.EqualTo(0f).Within(0.03f), "scaled animal feet stay on y = 0 floor");
+            Assert.That(sphere.radius, Is.EqualTo(0.5f * scale).Within(1e-4f), "physics collider scaled to match visual");
+        }
+
+        [UnityTest]
+        public IEnumerator CameraRig_LevelOverrides_ApplyDistancePitchAndFaceCenter()
+        {
+            cameraObject = new GameObject("Main Camera", typeof(Camera));
+            var target = new GameObject("Target");
+            target.transform.position = new Vector3(0f, 0.5f, 5.25f);
+            rigObject = new GameObject("Rig");
+            rigObject.SetActive(false);
+            var rig = rigObject.AddComponent<CameraRig>();
+            SetField(rig, "profile", Profile);
+            SetField(rig, "outputCamera", cameraObject.GetComponent<Camera>());
+            rig.ConfigureLevel(13f, 44f, 20f, 65f, true, Vector3.zero);
+            rigObject.SetActive(true);
+            rig.Follow(target.transform);
+
+            for (var i = 0; i < 5; i++) yield return null;
+            Assert.That(rig.Distance, Is.EqualTo(13f));
+            Assert.That(rig.Pitch, Is.EqualTo(44f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(rig.Yaw, 180f)), Is.LessThan(1f), "faces arena center from +Z spawn");
+
+            rig.SetDistanceScale(1.2f);
+            Assert.That(rig.Distance, Is.EqualTo(15.6f).Within(0.01f));
+            Object.Destroy(target);
+        }
+
+        static Bounds AnimalSwapBounds(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>();
+            var b = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+            return b;
+        }
+
         static void SetField(Object target, string field, Object value)
         {
             var so = new SerializedObject(target);

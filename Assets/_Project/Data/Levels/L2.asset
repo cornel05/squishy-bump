@@ -29,3 +29,10 @@ MonoBehaviour:
   supportsOverdrive: 1
   supportsGoldenCentreRing: 1
   goldenCentreRingRadius: 2.5
+  fighterVisualScale: 0.75
+  physicsForceScale: 0.8
+  cameraDistanceOverride: 8.5
+  cameraPitchOverride: 34
+  cameraPitchMinOverride: 18
+  cameraPitchMaxOverride: 62
+  faceCenterOnSpawn: 1

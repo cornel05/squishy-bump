@@ -17,6 +17,7 @@ MonoBehaviour:
   floorFriction: 0.6
   iceFriction: 0.3
   airControl: 0.3
+  releaseBrakeScale: 0.5
   jumpApexMeters: 1.2
   dashImpulse: 50
   dashCooldownSeconds: 2.5

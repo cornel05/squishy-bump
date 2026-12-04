@@ -13,11 +13,18 @@ namespace SquishyBump.Core
         [SerializeField] private float maxSpeed;
         [Tooltip("Traction factor c in a_max = c·μ·g.")]
         [SerializeField] private float traction;
+        [Header("Dash & Push Tuning")]
+        [SerializeField] private float dashImpulseScale = 1f;
+        [SerializeField] private float dashHitBonus = 1f;
+        [SerializeField] private float pushBonus = 1f;
 
         public float Mass => mass;
         public float Radius => radius;
         public float MaxSpeed => maxSpeed;
         public float Traction => traction;
         public FruitWeightClass Category => category;
+        public float DashImpulseScale => dashImpulseScale > 0f ? dashImpulseScale : 1f;
+        public float DashHitBonus => dashHitBonus > 0f ? dashHitBonus : 1f;
+        public float PushBonus => pushBonus > 0f ? pushBonus : 1f;
     }
 }

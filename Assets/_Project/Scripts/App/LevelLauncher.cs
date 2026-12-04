@@ -402,6 +402,9 @@ namespace SquishyBump.App
             SceneManager.MoveGameObjectToScene(rigObject, scene);
             var rig = rigObject.AddComponent<CameraRig>();
             rig.Configure(setup.Presentation, FindInScene<Camera>(scene));
+            rig.ConfigureLevel(level.CameraDistanceOverride, level.CameraPitchOverride,
+                level.CameraPitchMinOverride, level.CameraPitchMaxOverride,
+                level.FaceCenterOnSpawn, bounds.transform.position);
             rigObject.SetActive(true);
 
             var hostObject = new GameObject("Match");
@@ -412,6 +415,7 @@ namespace SquishyBump.App
             var roster = lanSurvival ? setup.Roster : MatchRoster();
             Match.Configure(bootstrap, setup.Balance, bounds, FindInScene<RingDrop>(scene), rig, roster,
                 level.LevelNumber, autoHost: false);
+            Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale);
             if (lanSurvival)
             {
                 var contestants = survivalRun == null ? null : bootstrap.LobbySelection.Players

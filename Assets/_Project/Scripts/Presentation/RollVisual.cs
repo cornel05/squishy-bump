@@ -17,24 +17,34 @@ namespace SquishyBump.Presentation
 
         private const float StretchSeconds = 0.15f;
 
+        private Vector3 prefabScale;
+        private Vector3 prefabPosition;
         private Vector3 baseScale;
         private Vector3 bodyBaseScale = Vector3.one;
         private Vector3 basePosition;
         private Vector3 lastPosition;
+        private float visualScale = 1f;
         private float lastVerticalSpeed;
         private float squashElapsed = float.PositiveInfinity;
         private float stretchElapsed = float.PositiveInfinity;
         private float yaw;
         private bool wasDashing;
+        private bool initialized;
 
         public Transform Body => body;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
         public event System.Action<RollVisual> TookOff;
 
-        private void Awake()
+        private void Awake() => EnsureInitialized();
+
+        private void EnsureInitialized()
         {
-            baseScale = transform.localScale;
-            basePosition = transform.localPosition;
+            if (initialized) return;
+            initialized = true;
+            prefabScale = transform.localScale;
+            prefabPosition = transform.localPosition;
+            baseScale = prefabScale;
+            basePosition = prefabPosition;
             lastPosition = transform.parent != null ? transform.parent.position : transform.position;
             if (body != null)
             {
@@ -47,6 +57,17 @@ namespace SquishyBump.Presentation
         {
             profile = presentationProfile;
             radius = rollRadius;
+        }
+
+        /// <summary>Per-level visual scale (GDD 6.1); the host scales the collider to match.</summary>
+        public void SetVisualScale(float scale)
+        {
+            EnsureInitialized();
+            visualScale = Mathf.Max(0.01f, scale);
+            baseScale = prefabScale * visualScale;
+            basePosition = prefabPosition;
+            transform.localScale = baseScale;
+            transform.localPosition = basePosition;
         }
 
         /// <summary>Starts the jelly squash; called on host-confirmed hits and on landings.</summary>
@@ -68,15 +89,16 @@ namespace SquishyBump.Presentation
             var velocity = (position - lastPosition) / dt;
             lastPosition = position;
 
+            var effectiveRadius = radius * visualScale;
             if (body != null && profile.Upright)
             {
                 var flat = new Vector3(velocity.x, 0f, velocity.z);
                 yaw = FacingYaw(yaw, flat, profile.FaceMinSpeed, profile.TurnDegreesPerSecond * dt);
                 body.rotation = UprightRotation(yaw, flat.magnitude, profile.LeanMaxDegrees, profile.LeanFullSpeed);
             }
-            else if (body != null && radius > 0f)
+            else if (body != null && effectiveRadius > 0f)
             {
-                var omega = AngularVelocity(velocity, radius);
+                var omega = AngularVelocity(velocity, effectiveRadius);
                 var degrees = omega.magnitude * Mathf.Rad2Deg * dt;
                 if (degrees > 0f) body.rotation = Quaternion.AngleAxis(degrees, omega.normalized) * body.rotation;
             }
@@ -94,7 +116,7 @@ namespace SquishyBump.Presentation
 
             transform.localScale = Vector3.Scale(baseScale, factor);
             // Keep the bottom on the floor while the height shrinks.
-            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * radius);
+            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * effectiveRadius);
 
             var stretch = StretchFactor(stretchElapsed, StretchSeconds);
             stretchElapsed += dt;

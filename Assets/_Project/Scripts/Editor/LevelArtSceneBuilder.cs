@@ -25,6 +25,7 @@ namespace SquishyBump.Editor
     {
         private const string ProjectRoot = "Assets/_Project";
         private const string ArtRoot = ProjectRoot + "/Art/Levels";
+        private const string L2OuterRingMeshPath = ArtRoot + "/L2/OuterRing.asset";
         private const string IceTileMeshPath = ArtRoot + "/L4/IceTile.asset";
         private const float L1IslandY = -6.636805f;
         private const float L1IslandScale = 2.6653836f;
@@ -222,6 +223,12 @@ namespace SquishyBump.Editor
             FitArt(root, copper.bounds, ringBounds, coverDepth: false);
             UnityEngine.Physics.SyncTransforms();
 
+            // Close the circular visual gap between Cylinder.001 (turntable) and Cylinder (outer ring).
+            var copperFilter = copper.GetComponent<MeshFilter>()
+                ?? throw new InvalidOperationException("Missing MeshFilter on L2 Cylinder.");
+            var innerLocalRadius = (hazards.TurntableRadius - 0.03f) / copper.transform.lossyScale.x;
+            copperFilter.sharedMesh = BakeAndSaveL2OuterRingMesh(copperFilter.sharedMesh, innerLocalRadius);
+
             center.transform.localScale *= turntableBounds.size.x / center.bounds.size.x;
             UnityEngine.Physics.SyncTransforms();
             AlignTop(center, turntableBounds, 0.002f);
@@ -243,6 +250,7 @@ namespace SquishyBump.Editor
             binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts);
             EditorUtility.SetDirty(binder);
 
+            AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
@@ -920,6 +928,50 @@ namespace SquishyBump.Editor
             for (var i = 0; i < spawns.Length; i++)
                 list.GetArrayElementAtIndex(i).objectReferenceValue = spawns[i];
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Mesh BakeAndSaveL2OuterRingMesh(Mesh source, float targetInnerLocalRadius)
+        {
+            var baked = Object.Instantiate(source);
+            baked.name = "L2OuterRing";
+            var vertices = baked.vertices;
+            var uv0 = baked.uv;
+            var uv1 = baked.uv2;
+            var uvCenter = new Vector2(0.5f, 0.5f);
+
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                var v = vertices[i];
+                var r = Mathf.Sqrt(v.x * v.x + v.z * v.z);
+                if (r <= 0.001f || r >= 3.8f) continue;
+                var scale = targetInnerLocalRadius / r;
+                v.x *= scale;
+                v.z *= scale;
+                vertices[i] = v;
+                if (uv0 != null && uv0.Length == vertices.Length)
+                    uv0[i] = uvCenter + (uv0[i] - uvCenter) * scale;
+                if (uv1 != null && uv1.Length == vertices.Length)
+                    uv1[i] = uvCenter + (uv1[i] - uvCenter) * scale;
+            }
+
+            baked.vertices = vertices;
+            if (uv0 != null && uv0.Length == vertices.Length) baked.uv = uv0;
+            if (uv1 != null && uv1.Length == vertices.Length) baked.uv2 = uv1;
+            baked.RecalculateBounds();
+            baked.RecalculateTangents();
+
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(L2OuterRingMeshPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(baked, existing);
+                Object.DestroyImmediate(baked);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            EnsureFolder(Path.GetDirectoryName(L2OuterRingMeshPath));
+            AssetDatabase.CreateAsset(baked, L2OuterRingMeshPath);
+            return baked;
         }
 
         private static (Bounds FieldBounds, Vector3 TileSize) ComputeIceFieldBounds(IceProfile profile)

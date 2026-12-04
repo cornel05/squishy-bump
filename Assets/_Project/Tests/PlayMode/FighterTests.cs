@@ -108,7 +108,7 @@ namespace SquishyBump.Tests.PlayMode
             yield return Steps(motor, 60, default);
 
             yield return Steps(motor, 1, dash);
-            Assert.That(body.linearVelocity.z, Is.EqualTo(Balance.DashImpulse / body.mass).Within(0.25f));
+            Assert.That(body.linearVelocity.z, Is.EqualTo(Balance.DashDeltaV(motor.FighterClass)).Within(0.25f));
             Assert.That(motor.IsDashing, Is.True);
             Assert.That(motor.DashReady, Is.False);
 

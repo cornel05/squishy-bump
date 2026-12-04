@@ -23,6 +23,7 @@ namespace SquishyBump.Hazards
         [SerializeField] private MovingGround ground;
         [SerializeField] private Material blockMaterial;
         [SerializeField] private Color lightIdle = new(0.3f, 0.3f, 0.3f);
+        [SerializeField] private bool showLaneStripes;
 
         private sealed class Block
         {
@@ -36,6 +37,10 @@ namespace SquishyBump.Hazards
         }
 
         private readonly List<Block> blocks = new();
+        private readonly List<Renderer> laneStripes = new();
+        private Material stripeMaterial;
+        private Material dockIdleMaterial;
+        private Material dockAmberMaterial;
         private readonly Dictionary<(int, ulong), int> lastHit = new();
         private readonly Collider[] overlaps = new Collider[16];
         private IGameEventSink sink;
@@ -48,6 +53,10 @@ namespace SquishyBump.Hazards
 
         private void Awake()
         {
+            stripeMaterial = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.72f, 0.05f, 0.50f) };
+            dockIdleMaterial = CreateLitOrUnlitMaterial(blockMaterial, lightIdle);
+            dockAmberMaterial = CreateLitOrUnlitMaterial(blockMaterial, TelegraphColors.Amber);
+
             for (var i = 0; i < 2; i++)
             {
                 var side = i == 0 ? -1 : 1;
@@ -67,18 +76,48 @@ namespace SquishyBump.Hazards
                 };
                 blocks.Add(block);
                 go.transform.localPosition = new Vector3(side * hazards.PusherDockX, hazards.PusherSize.y * 0.5f, z);
-                // GDD 7.2: lanes are painted with amber stripes at all times (both lane edges).
+                // GDD 7.2: lanes are painted with amber stripes at all times (trimmed to the circular arena floor).
+                var arenaRadius = hazards.ObstacleRingOuterRadius > 0f ? hazards.ObstacleRingOuterRadius : hazards.PusherDockX;
                 foreach (var edge in new[] { -0.5f, 0.5f })
                 {
+                    var stripeZ = z + edge * hazards.PusherSize.z;
+                    var chord = 2f * Mathf.Sqrt(Mathf.Max(0.25f, arenaRadius * arenaRadius - stripeZ * stripeZ));
                     var stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     DestroyImmediate(stripe.GetComponent<Collider>()); // visual only
                     stripe.name = "Lane stripe";
                     stripe.transform.SetParent(transform, false);
-                    stripe.transform.localPosition = new Vector3(0f, 0.012f, z + edge * hazards.PusherSize.z);
-                    stripe.transform.localScale = new Vector3(2f * hazards.PusherDockX, 0.004f, 0.08f);
-                    stripe.GetComponent<Renderer>().material.color = TelegraphColors.Amber;
+                    stripe.transform.localPosition = new Vector3(0f, 0.008f, stripeZ);
+                    stripe.transform.localScale = new Vector3(chord, 0.004f, 0.06f);
+                    var r = stripe.GetComponent<Renderer>();
+                    r.sharedMaterial = stripeMaterial;
+                    laneStripes.Add(r);
                 }
             }
+            SetLaneStripesVisible(showLaneStripes);
+        }
+
+        public void SetLaneStripesVisible(bool visible)
+        {
+            showLaneStripes = visible;
+            foreach (var r in laneStripes)
+                if (r != null) r.enabled = visible;
+        }
+
+        private static Material CreateLitOrUnlitMaterial(Material template, Color color)
+        {
+            var mat = template != null
+                ? new Material(template)
+                : new Material(Shader.Find("Sprites/Default"));
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            return mat;
+        }
+
+        private void OnDestroy()
+        {
+            if (stripeMaterial != null) Destroy(stripeMaterial);
+            if (dockIdleMaterial != null) Destroy(dockIdleMaterial);
+            if (dockAmberMaterial != null) Destroy(dockAmberMaterial);
         }
 
         private Renderer DockLight(int side, float z)
@@ -187,7 +226,7 @@ namespace SquishyBump.Hazards
             Place(b, x, z);
             var warning = b.DepartTick >= 0 && t < b.DepartTick * dt;
             for (var s = 0; s < 2; s++)
-                b.Lights[s].material.color = warning && (s == 0 ? -1 : 1) == b.Side ? TelegraphColors.Amber : lightIdle;
+                b.Lights[s].sharedMaterial = warning && (s == 0 ? -1 : 1) == b.Side ? dockAmberMaterial : dockIdleMaterial;
         }
 
         private bool PassIsClear(int block, float departSeconds)

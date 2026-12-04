@@ -76,6 +76,8 @@ namespace SquishyBump.App
         private ushort? cameraFighter;
         private IReadOnlyList<MatchStanding> confirmedBoard = System.Array.Empty<MatchStanding>();
         private System.Action leaveCompletedSession;
+        private float fighterVisualScale = 1f;
+        private float physicsForceScale = 1f;
         public MatchHud Hud { get; private set; }
         private WorldSnapshot hudSnapshot;
         private ScoreService sessionScores;
@@ -128,6 +130,12 @@ namespace SquishyBump.App
             fighterPrefabs = roster;
             level = levelNumber;
             this.autoHost = autoHost;
+        }
+
+        public void SetLevelScale(float visualScale, float forceScale = 1f)
+        {
+            fighterVisualScale = visualScale > 0f ? visualScale : 1f;
+            physicsForceScale = forceScale > 0f ? forceScale : 1f;
         }
 
         public void ConfigureLanSurvival(IReadOnlyList<LobbyPlayer> contestants, System.Action leave)
@@ -239,7 +247,7 @@ namespace SquishyBump.App
         private void OnSessionState(SessionState state)
         {
             if (state != SessionState.Joined || clientView != null) return;
-            clientView = new MatchClientView(bootstrap, fighterPrefabs, cameraRig, localInput, balance);
+            clientView = new MatchClientView(bootstrap, fighterPrefabs, cameraRig, localInput, balance, fighterVisualScale);
             {
                 clientView.ViewSpawned += (_, view) =>
                 {
@@ -273,6 +281,7 @@ namespace SquishyBump.App
             bootstrap.LockLanRoster();
             resolver = gameObject.AddComponent<CollisionResolver>();
             resolver.Configure(balance);
+            resolver.ForceScale = physicsForceScale;
             fighterPhysics = new FighterPhysicsAdapter(resolver);
             snapshotEveryTicks = Mathf.Max(1, Mathf.RoundToInt(balance.InputRateHz / balance.SnapshotRateHz));
 
@@ -284,13 +293,17 @@ namespace SquishyBump.App
                 var id = (ushort)slot.Id;
                 var spawn = spawns[i % spawns.Count];
                 var prefab = fighterPrefabs[slot.Fruit];
-                var go = Instantiate(prefab, spawn.position + Vector3.up * SpawnLift(prefab), Quaternion.identity);
+                var go = Instantiate(prefab, spawn.position + Vector3.up * (SpawnLift(prefab) * fighterVisualScale), Quaternion.identity);
                 var f = new Fighter
                 {
                     Id = id, Fruit = (byte)slot.Fruit, Motor = go.GetComponent<PlayerMotor>(),
                     Visual = go.GetComponentInChildren<RollVisual>(),
                     VisibleRenderers = go.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray(),
                 };
+                var sphere = go.GetComponent<SphereCollider>();
+                if (sphere != null) sphere.radius *= fighterVisualScale;
+                f.Motor.DashScale = physicsForceScale;
+                if (f.Visual != null) f.Visual.SetVisualScale(fighterVisualScale);
                 fighters.Add(f);
                 var profile = singleProfiles.TryGetValue(id, out var assigned) ? assigned : botProfile;
                 if (id >= FirstBotId && profile != null)

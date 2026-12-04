@@ -158,5 +158,39 @@ namespace SquishyBump.Tests.EditMode
 
             Assert.That(hits, Has.Count.EqualTo(6));
         }
+
+        [Test]
+        public void Resolve_DashingPusherUsesClassDashHitBonus()
+        {
+            var heavyClass = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Heavy.asset");
+            var normalClass = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Normal.asset");
+            var attacker = Body("Heavy", 0f, 10f, dashing: true);
+            attacker.DashHitBonus = heavyClass.DashHitBonus;
+            attacker.PushBonus = heavyClass.PushBonus;
+            var victim = Body("Normal", 0.9f, 0f);
+            victim.DashHitBonus = normalClass.DashHitBonus;
+            victim.PushBonus = normalClass.PushBonus;
+
+            CollisionResolver.Resolve(ref attacker, ref victim, Balance, out _, out var impulse);
+
+            var expected = (1f + Balance.Restitution) * 10f / (1f / heavyClass.Mass + 1f / normalClass.Mass)
+                * Balance.DashBonus * heavyClass.DashHitBonus;
+            AssertWithinPercent(impulse, expected);
+        }
+
+        [Test]
+        public void Resolve_ForceScaleScalesImpulse()
+        {
+            var aFull = Body("Normal", 0f, 5f);
+            var bFull = Body("Normal", 0.9f, -3f);
+            CollisionResolver.Resolve(ref aFull, ref bFull, Balance, out var fullA, out var fullB);
+
+            var aScaled = Body("Normal", 0f, 5f);
+            var bScaled = Body("Normal", 0.9f, -3f);
+            CollisionResolver.Resolve(ref aScaled, ref bScaled, Balance, out var scaledA, out var scaledB, forceScale: 0.8f);
+
+            Assert.That(scaledA, Is.EqualTo(fullA * 0.8f).Within(1e-4f));
+            Assert.That(scaledB, Is.EqualTo(fullB * 0.8f).Within(1e-4f));
+        }
     }
 }

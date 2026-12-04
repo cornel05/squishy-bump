@@ -129,7 +129,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.Velocity.y, Is.Zero);
         }
 
-        [TestCase("Heavy", 3.3f)]
+        [TestCase("Heavy", 4.7f)]
         [TestCase("Normal", 5.0f)]
         [TestCase("Light", 7.1f)]
         public void Dash_AddsImpulseOverMass(string fighter, float deltaV)
@@ -235,6 +235,53 @@ namespace SquishyBump.Tests.EditMode
 
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(state.DashCooldownTicks, Is.Zero);
+        }
+
+        [Test]
+        public void Dash_WithDashScale_ScalesDeltaV()
+        {
+            var normal = Class("Normal");
+            var scaled = new MotorState();
+
+            PlayerMotor.Tick(ref scaled, Command(dash: true), Air, Balance, normal, Dt, dashScale: 0.8f);
+
+            var expected = PlayerMotor.Traction(
+                Vector3.forward * (Balance.DashDeltaV(normal) * 0.8f),
+                Vector3.zero,
+                Balance.MaxAcceleration(normal, Balance.FloorFriction) * Balance.AirControl * Dt).z;
+            Assert.That(scaled.Velocity.z, Is.EqualTo(expected).Within(1e-4f));
+        }
+
+        [Test]
+        public void NoInput_CoastsLongerThanSteeringBrake()
+        {
+            var coasting = new MotorState { Velocity = Vector3.forward * 6f };
+            var steering = new MotorState { Velocity = Vector3.forward * 6f };
+
+            for (var i = 0; i < 30; i++)
+            {
+                Tick(ref coasting, Command(), Floor);
+                Tick(ref steering, Command(Vector2.down), Floor);
+            }
+
+            Assert.That(coasting.Velocity.z, Is.EqualTo(6f * (1f - Balance.ReleaseBrakeScale)).Within(0.05f));
+            Assert.That(coasting.Velocity.z, Is.GreaterThan(steering.Velocity.z));
+        }
+
+        [Test]
+        public void Stunned_NoInput_UsesFullBrake()
+        {
+            var stunned = new MotorState { StunTicks = 30, Velocity = Vector3.forward * 6f };
+            var coasting = new MotorState { Velocity = Vector3.forward * 6f };
+
+            for (var i = 0; i < 30; i++)
+            {
+                Tick(ref stunned, Command(), Floor);
+                Tick(ref coasting, Command(), Floor);
+            }
+
+            Assert.That(stunned.Velocity.z, Is.Zero.Within(1e-4f));
+            Assert.That(stunned.Velocity.z, Is.LessThan(coasting.Velocity.z));
         }
     }
 }

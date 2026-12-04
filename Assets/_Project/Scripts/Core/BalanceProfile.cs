@@ -17,6 +17,8 @@ namespace SquishyBump.Core
         [SerializeField] private float iceFriction;
         [Tooltip("Fraction of a_max available in the air.")]
         [SerializeField] private float airControl;
+        [Tooltip("Fraction of a_max applied when grounded, not stunned, and releasing move input.")]
+        [SerializeField] private float releaseBrakeScale = 0.5f;
 
         [Header("Jump")]
         [SerializeField] private float jumpApexMeters;
@@ -72,6 +74,7 @@ namespace SquishyBump.Core
         public float FloorFriction => floorFriction;
         public float IceFriction => iceFriction;
         public float AirControl => airControl;
+        public float ReleaseBrakeScale => releaseBrakeScale > 0f ? releaseBrakeScale : 1f;
         public float JumpApexMeters => jumpApexMeters;
         public float DashImpulse => dashImpulse;
         public float DashCooldownSeconds => dashCooldownSeconds;
@@ -111,7 +114,7 @@ namespace SquishyBump.Core
 
         /// <summary>a_max = c·μ·g (GDD 6.2).</summary>
         public float MaxAcceleration(ClassProfile fighter, float friction) => fighter.Traction * friction * gravity;
-        public float DashDeltaV(ClassProfile fighter) => dashImpulse / fighter.Mass;
+        public float DashDeltaV(ClassProfile fighter) => dashImpulse * fighter.DashImpulseScale / fighter.Mass;
         /// <summary>Velocity-scaled stun duration (v1.5): clamp(0.10 + 0.014 · Δv, 0.15, 0.38).</summary>
         public float StunSeconds(float impulse, float mass) =>
             Mathf.Clamp(stunBaseSeconds + stunVelocitySlopeSeconds * (impulse / Mathf.Max(0.001f, mass)), stunMinSeconds, stunMaxSeconds);

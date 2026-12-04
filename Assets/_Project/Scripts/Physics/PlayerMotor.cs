@@ -58,6 +58,7 @@ namespace SquishyBump.Physics
         public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
+        public float DashScale { get; set; } = 1f;
 
         public void ResetForRespawn(Vector3 position)
         {
@@ -105,7 +106,7 @@ namespace SquishyBump.Physics
                 command = new InputCommand(command.Sequence, Vector2.zero, state.JumpHeld, state.DashHeld, 0f);
 
             state.Velocity = body.linearVelocity;
-            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime);
+            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime, DashScale);
             body.linearVelocity = state.Velocity;
         }
 
@@ -130,7 +131,7 @@ namespace SquishyBump.Physics
 
         /// <summary>One host tick: jump, dash, then movement (GDD 4.4). Pure, so EditMode tests can drive it.</summary>
         public static void Tick(ref MotorState s, InputCommand command, GroundInfo ground,
-            BalanceProfile balance, ClassProfile fighter, float dt)
+            BalanceProfile balance, ClassProfile fighter, float dt, float dashScale = 1f)
         {
             var stunned = s.StunTicks > 0;
             // A press counts on its own tick, or for the buffer window when it arrives during stun.
@@ -154,7 +155,7 @@ namespace SquishyBump.Physics
             if (!stunned && s.DashBufferTicks > 0 && s.DashCooldownTicks == 0 && (ground.Grounded || !s.AirDashUsed))
             {
                 var direction = steer.sqrMagnitude > 0f ? steer.normalized : yaw * Vector3.forward;
-                s.Velocity += direction * balance.DashDeltaV(fighter);
+                s.Velocity += direction * (balance.DashDeltaV(fighter) * dashScale);
                 s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownSeconds / dt);
                 s.DashStateTicks = Mathf.RoundToInt(balance.DashStateSeconds / dt);
                 s.AirDashUsed = !ground.Grounded;
@@ -164,6 +165,8 @@ namespace SquishyBump.Physics
             var maxAcceleration = ground.Grounded
                 ? balance.MaxAcceleration(fighter, ground.Friction)
                 : balance.MaxAcceleration(fighter, balance.FloorFriction) * balance.AirControl;
+            if (ground.Grounded && !stunned && steer.sqrMagnitude == 0f)
+                maxAcceleration *= balance.ReleaseBrakeScale;
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
             var target = new Vector3(surface.x, 0f, surface.z) + fighter.MaxSpeed * steer;
             var horizontal = Traction(new Vector3(s.Velocity.x, 0f, s.Velocity.z), target, maxAcceleration * dt);
