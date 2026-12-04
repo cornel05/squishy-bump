@@ -35,7 +35,7 @@ namespace SquishyBump.Hazards
         public static IceRules FromProfile(IceProfile p, float dt, bool chaos = false)
         {
             int T(float seconds) => Math.Max(1, (int)Math.Round(seconds / dt));
-            return new IceRules(p.Rings, p.MinimumSolid, T(chaos ? p.ChaosWaveSeconds : p.WaveSeconds),
+            return new IceRules(chaos ? p.ChaosRings : p.Rings, p.MinimumSolid, T(chaos ? p.ChaosWaveSeconds : p.WaveSeconds),
                 T(p.CrackSeconds), T(p.ReturnSeconds), T(p.FadeSeconds),
                 T(chaos ? p.ChaosPhaseSeconds : p.SecondPhaseSeconds),
                 chaos ? int.MaxValue : T(p.ThirdPhaseSeconds), p.FirstWaveCount,

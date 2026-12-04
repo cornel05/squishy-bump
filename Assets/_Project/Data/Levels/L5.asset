@@ -15,14 +15,14 @@ MonoBehaviour:
   levelNumber: 5
   arenaName: Chaos Core
   scenePath: Assets/_Project/Scenes/Levels/L5.unity
-  arenaRadiusMeters: 9
+  arenaRadiusMeters: 10.8
   spawnPoints:
-  - {x: 0, y: 0, z: 6}
-  - {x: 5.19615, y: 0, z: 3}
-  - {x: 5.19615, y: 0, z: -3}
-  - {x: -0, y: 0, z: -6}
-  - {x: -5.19615, y: 0, z: -3}
-  - {x: -5.19615, y: 0, z: 3}
+  - {x: 0, y: 0, z: 7.2}
+  - {x: 6.23538, y: 0, z: 3.6}
+  - {x: 6.23538, y: 0, z: -3.6}
+  - {x: -0, y: 0, z: -7.2}
+  - {x: -6.23538, y: 0, z: -3.6}
+  - {x: -6.23538, y: 0, z: 3.6}
   hazards: 040000000500000006000000
   endTrigger: 0
   endTriggerSeconds: 150

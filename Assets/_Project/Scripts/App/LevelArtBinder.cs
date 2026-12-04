@@ -44,6 +44,7 @@ namespace SquishyBump.App
         [SerializeField] private IceBrickEntry[] bricks;
 
         private Material runtimeMaterial;
+        private readonly List<Mesh> carrierMeshes = new();
         private readonly List<(Renderer Carrier, Renderer Art, Color BaseColor)> skins = new();
         private readonly List<(Transform Art, BoxCollider Box, Vector3 OriginalCenter, Vector3 OriginalSize)> boundObstacles = new();
         private MaterialPropertyBlock carrierBlock;
@@ -102,6 +103,7 @@ namespace SquishyBump.App
         private void OnDestroy()
         {
             if (runtimeMaterial != null) Destroy(runtimeMaterial);
+            foreach (var mesh in carrierMeshes) Destroy(mesh);
         }
 
         private void BindMovingGround()
@@ -291,7 +293,7 @@ namespace SquishyBump.App
             if (carriers.Length == 0) return;
 
             runtimeMaterial = CreateIceMaterial(carriers[0].sharedMaterial, "L5 Creative Lego Runtime");
-            var matched = new bool[carriers.Length];
+            var matched = new List<Renderer>[carriers.Length];
             var maxMatchDistance = 0.6f * ice.TilePitch;
             for (var i = 0; i < carriers.Length; i++)
                 if (carriers[i] != null) carriers[i].forceRenderingOff = true;
@@ -320,7 +322,7 @@ namespace SquishyBump.App
                 }
                 if (nearestIndex < 0 || bestDist > maxMatchDistance * maxMatchDistance) continue;
                 var nearest = carriers[nearestIndex];
-                matched[nearestIndex] = true;
+                (matched[nearestIndex] ??= new List<Renderer>()).Add(brick);
 
                 brick.sharedMaterial = runtimeMaterial;
                 brick.transform.position += Vector3.up * (nearest.bounds.max.y - brick.bounds.max.y);
@@ -331,11 +333,56 @@ namespace SquishyBump.App
             // Match by scene geometry and fixed tile index on every peer.
             for (var i = 0; i < matched.Length; i++)
             {
-                if (matched[i]) MatchedIceCarrierCount++;
-                else ice.MarkPermanentHole(i);
+                if (matched[i] == null)
+                {
+                    ice.MarkPermanentHole(i);
+                    continue;
+                }
+                MatchedIceCarrierCount++;
+                FitColliderToBricks((MeshCollider)ice.TileCollider(i), matched[i]);
             }
             SyncTileSkins();
             IsBound = skins.Count > 0;
+        }
+
+        // The hex prism is wider than its bricks: rebuild the collider so art gaps are real holes.
+        private void FitColliderToBricks(MeshCollider floor, List<Renderer> covering)
+        {
+            var depth = floor.sharedMesh.bounds.size.y;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            foreach (var brick in covering)
+            {
+                var local = brick.localBounds;
+                var min = new Vector3(float.MaxValue, 0f, float.MaxValue);
+                var max = new Vector3(float.MinValue, 0f, float.MinValue);
+                for (var corner = 0; corner < 8; corner++)
+                {
+                    var sign = new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1);
+                    var p = floor.transform.InverseTransformPoint(
+                        brick.transform.TransformPoint(local.center + Vector3.Scale(local.extents, sign)));
+                    min = Vector3.Min(min, p);
+                    max = Vector3.Max(max, p);
+                }
+                AddBox(vertices, triangles, new Vector3(min.x, -depth, min.z), new Vector3(max.x, 0f, max.z));
+            }
+            var mesh = new Mesh { name = "L5 brick collider" };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            carrierMeshes.Add(mesh);
+            floor.sharedMesh = mesh;
+        }
+
+        private static void AddBox(List<Vector3> vertices, List<int> triangles, Vector3 min, Vector3 max)
+        {
+            var first = vertices.Count;
+            // Corner bits: 1 = +x, 2 = +y, 4 = +z. Faces are wound outward.
+            for (var i = 0; i < 8; i++)
+                vertices.Add(new Vector3((i & 1) == 0 ? min.x : max.x, (i & 2) == 0 ? min.y : max.y, (i & 4) == 0 ? min.z : max.z));
+            foreach (var i in new[] { 2, 6, 7, 2, 7, 3, 0, 1, 5, 0, 5, 4, 0, 4, 6, 0, 6, 2,
+                         1, 3, 7, 1, 7, 5, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6 })
+                triangles.Add(first + i);
         }
 
         private void SyncTileSkins()

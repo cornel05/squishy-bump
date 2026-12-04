@@ -56,6 +56,53 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator L5_CollidersFollowBricks_AndOuterRingCopiesItsNeighbours()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            UnityEngine.Physics.SyncTransforms();
+            var ice = Object.FindFirstObjectByType<IceTiles>();
+            Assert.That(ice.TileCount, Is.EqualTo(91));
+
+            var cells = ice.Field.Cells;
+            int Ring(int q, int r) => Mathf.Max(Mathf.Abs(q), Mathf.Abs(r), Mathf.Abs(q + r));
+            var directions = new[] { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
+            for (var i = 0; i < cells.Count; i++)
+            {
+                if (Ring(cells[i].Q, cells[i].R) != 5) continue;
+                var (q, r) = directions.Select(d => (cells[i].Q + d.Item1, cells[i].R + d.Item2))
+                    .First(n => Ring(n.Item1, n.Item2) == 4);
+                var inward = Enumerable.Range(0, cells.Count).First(n => cells[n].Q == q && cells[n].R == r);
+                Assert.That(ice.IsPermanentHole(i), Is.EqualTo(ice.IsPermanentHole(inward)), $"cell {cells[i].Q},{cells[i].R}");
+            }
+
+            var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
+            Assert.That(bricks, Is.Not.Empty);
+            foreach (var brick in bricks)
+            {
+                var carrier = brick.transform.parent.parent.GetComponent<Collider>();
+                var above = new Vector3(brick.bounds.center.x, 1f, brick.bounds.center.z);
+                Assert.That(carrier.Raycast(new Ray(above, Vector3.down), out _, 2f), Is.True, brick.name);
+            }
+
+            var gaps = 0;
+            for (var i = 0; i < ice.TileCount; i++)
+            {
+                if (ice.IsPermanentHole(i)) continue;
+                for (var x = -0.8f; x <= 0.8f; x += 0.2f)
+                for (var z = -0.8f; z <= 0.8f; z += 0.2f)
+                {
+                    var p = ice.TileCenter(i) + new Vector3(x, 0f, z);
+                    if (bricks.Any(b => Mathf.Abs(p.x - b.bounds.center.x) <= b.bounds.extents.x + 0.01f &&
+                                        Mathf.Abs(p.z - b.bounds.center.z) <= b.bounds.extents.z + 0.01f)) continue;
+                    gaps++;
+                    Assert.That(UnityEngine.Physics.Raycast(p + Vector3.up, Vector3.down, 2f), Is.False, $"floor in art gap at {p}");
+                }
+            }
+            Assert.That(gaps, Is.GreaterThan(0), "L5 art has gaps inside matched cells.");
+        }
+
+        [UnityTest]
         public IEnumerator L5_WestAirAndEastFire_UseAuthoredCannonMouths()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
@@ -317,7 +364,7 @@ namespace SquishyBump.Tests.PlayMode
                     var ice5 = Object.FindFirstObjectByType<IceTiles>();
                     Assert.That(binder5, Is.Not.Null);
                     Assert.That(binder5.IsBound, Is.True);
-                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(84));
+                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(130));
                     Assert.That(ice5.GetComponentsInChildren<Renderer>(true)
                         .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled),
                         Is.EqualTo(binder5.BoundTileCount));
