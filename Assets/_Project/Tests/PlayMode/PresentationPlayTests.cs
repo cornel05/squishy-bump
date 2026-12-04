@@ -102,13 +102,13 @@ namespace SquishyBump.Tests.PlayMode
             rig.Follow(target.transform);
 
             for (var i = 0; i < 5; i++) yield return null;
-            Assert.That(rig.Distance, Is.EqualTo(9f));
-            Assert.That(rig.Pitch, Is.EqualTo(35f));
+            Assert.That(rig.Distance, Is.EqualTo(10.35f));
+            Assert.That(rig.Pitch, Is.EqualTo(45f));
             Assert.That(Vector3.Distance(cameraObject.transform.position, target.transform.position),
-                Is.EqualTo(9f).Within(0.1f));
+                Is.EqualTo(10.35f).Within(0.1f));
 
             rig.Orbit(new Vector2(0f, -10000f));
-            Assert.That(rig.Pitch, Is.EqualTo(60f));
+            Assert.That(rig.Pitch, Is.EqualTo(70f));
             rig.Orbit(new Vector2(0f, 10000f));
             Assert.That(rig.Pitch, Is.EqualTo(15f));
 

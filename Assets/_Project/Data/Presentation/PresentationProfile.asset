@@ -20,10 +20,11 @@ MonoBehaviour:
   leanMaxDegrees: 14
   leanFullSpeed: 6
   faceMinSpeed: 0.3
-  cameraDistance: 9
+  cameraDistance: 10.35
   pitchMinDegrees: 15
-  pitchMaxDegrees: 60
-  pitchDefaultDegrees: 35
+  pitchMaxDegrees: 70
+  pitchDefaultDegrees: 45
+  zoomMax: 1.8
   lookSensitivity: 0.1
   shakePerImpulse: 0.05
   hitStopSeconds: 0.04

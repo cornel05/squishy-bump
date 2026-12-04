@@ -28,7 +28,7 @@ namespace SquishyBump.Presentation
         [Header("Camera")]
         [SerializeField] private float cameraDistance;
         [SerializeField] private float zoomMin = 0.7f;
-        [SerializeField] private float zoomMax = 1.3f;
+        [SerializeField] private float zoomMax = 1.8f;
         [SerializeField] private float zoomStep = 0.1f;
         [SerializeField] private float pitchMinDegrees;
         [SerializeField] private float pitchMaxDegrees;

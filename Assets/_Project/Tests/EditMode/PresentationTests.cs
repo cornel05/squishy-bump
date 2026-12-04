@@ -18,10 +18,10 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(p, Is.Not.Null);
             Assert.That(p.SquashScale, Is.EqualTo(new Vector2(1.15f, 0.85f)));
             Assert.That(p.SquashSeconds, Is.EqualTo(0.12f));
-            Assert.That(p.CameraDistance, Is.EqualTo(9f));
+            Assert.That(p.CameraDistance, Is.EqualTo(10.35f));
             Assert.That(p.PitchMinDegrees, Is.EqualTo(15f));
-            Assert.That(p.PitchMaxDegrees, Is.EqualTo(60f));
-            Assert.That(p.PitchDefaultDegrees, Is.EqualTo(35f));
+            Assert.That(p.PitchMaxDegrees, Is.EqualTo(70f));
+            Assert.That(p.PitchDefaultDegrees, Is.EqualTo(45f));
             Assert.That(p.LandingSpeed, Is.GreaterThan(0f));
             Assert.That(p.ShakePerImpulse, Is.GreaterThan(0f));
             Assert.That(p.Upright, Is.False, "fighters roll");
@@ -81,14 +81,14 @@ namespace SquishyBump.Tests.EditMode
             for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, 1f, profile);
             Assert.That(zoom, Is.EqualTo(0.7f).Within(1e-5f));
             for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, -1f, profile);
-            Assert.That(zoom, Is.EqualTo(1.3f).Within(1e-5f));
+            Assert.That(zoom, Is.EqualTo(1.8f).Within(1e-5f));
         }
 
         [Test]
         public void ClampPitch_StaysBetween15And60()
         {
             Assert.That(CameraRig.ClampPitch(-90f, Profile), Is.EqualTo(15f));
-            Assert.That(CameraRig.ClampPitch(90f, Profile), Is.EqualTo(60f));
+            Assert.That(CameraRig.ClampPitch(90f, Profile), Is.EqualTo(70f));
             Assert.That(CameraRig.ClampPitch(35f, Profile), Is.EqualTo(35f));
         }
     }
