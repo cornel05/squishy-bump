@@ -28,6 +28,7 @@ namespace SquishyBump.Core
         [SerializeField] private float dashBonus = 1f;
 
         [Header("Collision")]
+        [SerializeField] private ClassProfile repeatDashTargetClass;
         [SerializeField] private float restitution = 1f;
         [SerializeField] private float hitThreshold = 30f;
         [Tooltip("Share of the overlap beyond the slop that is removed per tick (GDD 6.3).")]
@@ -75,6 +76,10 @@ namespace SquishyBump.Core
         public float JumpApexMeters => jumpApexMeters;
         public float DashImpulse => dashImpulse;
         public float DashCooldownSeconds => dashCooldownSeconds;
+        public ClassProfile RepeatDashTargetClass => repeatDashTargetClass;
+        public float DashCooldownFor(ClassProfile fighter) =>
+            fighter != null && fighter.DashCooldownOverrideSeconds > 0f
+                ? fighter.DashCooldownOverrideSeconds : dashCooldownSeconds;
         public float DashStateSeconds => dashStateSeconds;
         public float DashBonus => dashBonus;
         public float Restitution => restitution;
@@ -111,7 +116,10 @@ namespace SquishyBump.Core
 
         /// <summary>a_max = c·μ·g (GDD 6.2).</summary>
         public float MaxAcceleration(ClassProfile fighter, float friction) => fighter.Traction * friction * gravity;
-        public float DashDeltaV(ClassProfile fighter) => dashImpulse / fighter.Mass;
+        public float DashDeltaV(ClassProfile fighter) =>
+            fighter.ChargedDashSpeed > 0f ? fighter.ChargedDashSpeed : QuickDashSpeed(fighter);
+
+        public float QuickDashSpeed(ClassProfile fighter) => dashImpulse * fighter.DashLaunchScale / fighter.Mass;
         /// <summary>Velocity-scaled stun duration (v1.5): clamp(0.10 + 0.014 · Δv, 0.15, 0.38).</summary>
         public float StunSeconds(float impulse, float mass) =>
             Mathf.Clamp(stunBaseSeconds + stunVelocitySlopeSeconds * (impulse / Mathf.Max(0.001f, mass)), stunMinSeconds, stunMaxSeconds);

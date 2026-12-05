@@ -12,7 +12,7 @@ namespace SquishyBump.Match
         public bool Finished => Step == TutorialStep.Completed || Step == TutorialStep.Skipped;
         public event Action<TutorialStep> Changed;
         public TutorialFlow(Func<bool> authority) => canSimulate = authority ?? throw new ArgumentNullException(nameof(authority));
-        public void Observe(bool markerReached, bool tookOff, bool grounded, bool dashStarted, bool toyPushedOut)
+        public void Observe(bool markerReached, bool tookOff, bool grounded, bool dashCompleted, bool toyPushedOut)
         {
             if (!canSimulate() || Finished) return;
             switch (Step)
@@ -21,14 +21,14 @@ namespace SquishyBump.Match
                 case TutorialStep.Jump:
                     jumpStarted |= tookOff;
                     leftFloor |= jumpStarted && !grounded;
-                    if (leftFloor && grounded) Set(TutorialStep.Dash);
+                    if (leftFloor && grounded) Set(TutorialStep.Push);
                     break;
-                case TutorialStep.Dash: if (dashStarted) Set(TutorialStep.ClassCard); break;
-                case TutorialStep.Push: if (toyPushedOut) Set(TutorialStep.Completed); break;
+                case TutorialStep.Push: if (toyPushedOut) Set(TutorialStep.LightDash); break;
+                case TutorialStep.LightDash: if (dashCompleted) Set(TutorialStep.HeavyDash); break;
+                case TutorialStep.HeavyDash: if (dashCompleted) Set(TutorialStep.NormalDash); break;
+                case TutorialStep.NormalDash: if (dashCompleted) Set(TutorialStep.Completed); break;
             }
         }
-        public void DismissClassCard()
-        { if (canSimulate() && Step == TutorialStep.ClassCard) Set(TutorialStep.Push); }
         public void Skip()
         { if (canSimulate() && !Finished) Set(TutorialStep.Skipped); }
         public void PlayerReset() { jumpStarted = false; leftFloor = false; }

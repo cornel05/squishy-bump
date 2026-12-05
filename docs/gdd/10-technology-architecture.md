@@ -81,3 +81,5 @@ Local saves (JSON in the user data folder) store settings, key bindings, the las
 | Physics | Fixed step 60 Hz; at most 6 fighters, 61 tiles, 4 cannons and 4 projectiles active |
 | Network gate | A full 6-player session on separate PCs over one LAN; adverse test at 100 ms RTT and 2% packet loss with the Unity Transport simulator |
 | Relay gate (after LAN) | A 4-player session through a join code between two different networks |
+
+**D83.** Snapshot chiến binh thêm một byte tiến độ dash Heavy do host xác nhận ở 30 Hz, gửi không bảo đảm. Giá trị 0 là không tụ, 1–255 biểu diễn từ rỗng đến đầy. Phiên bản LAN 12 từ chối kết nối từ bản dùng giao thức cũ.

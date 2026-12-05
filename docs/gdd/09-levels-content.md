@@ -106,17 +106,18 @@ Specific tests. Check that players read cracks and cannon cones at once and find
 
 ## 9.3 Tutorial and first match
 
-The tutorial takes place on the Training Ring in the first Single Player run (Section 3.7). Players learn each action before the five bots join. Each prompt advances once the action is performed; experienced players can skip. Tutorial time is separate from match time and triggers neither ring drops nor scoring.
+The first Single Player tutorial opens on the Training Ring after the opening cutscene and before fighter selection (Section 3.7). It has its own practice fighters and triggers neither ring drops nor scoring. Players can skip any lesson.
 
 | Step | Tutorial situation | Expected feedback | Completion |
 |---|---|---|---|
 | Move | Roll to a marker on the floor | The fighter rolls in the input direction; the marker lights up when reached | Marker reached |
 | Jump | Jump in an open area | The fighter bounces up with landing feedback | One jump and landing |
-| Dash | Dash toward a marker | Trail and cooldown counter appear | One valid dash |
-| Know your class | A card shows the chosen fighter, its class badge and one sentence (for example: Light, fast but flies far) | Class icon matches the HUD badge | Card dismissed |
-| Push | Bump a training toy placed near the edge | The toy is pushed off and falls | Toy pushed out; ring-out understood |
+| Push | Bump a training toy near the edge with Cat | The toy is pushed off and falls | Toy pushed out |
+| Light dash | Dash at Penguin with Chick | The first hit starts a visible four-second combo timer | Hit Penguin again within the window and finish the dash |
+| Heavy dash | Charge and dash at Penguin with Bear | Prompt explains durability, short dash and full charge | Hit Penguin with a fully charged dash and finish the dash |
+| Normal dash | Let Penguin dash into Cat, then dash back at Penguin | The prompt shows Repay ready after Cat takes the first hit | Hit Penguin with Repay and finish the dash |
 
-Markers and the training toy are tutorial props. A player who falls during the exercise is reset to the training point to continue the current step, with no rank or score. When the tutorial is finished or skipped, the props are removed and positions, cooldowns and Wobble are reset so all six fighters start equal. A short controls card and the countdown follow. The D1 bot setup for L1 is given in Section 6.6.
+Falling resets the current exercise. Completing or skipping the tutorial removes the practice props and opens the fighter selection lobby. The selected fighter spawns with the match roster when the player starts the first round.
 
 In the first match, players are meant to try approaching opponents, watch the collision feedback and discover how much the distance to the edge matters. They choose their own paths; no fixed sequence of actions is required. In Multiplayer, the 3D lobby has a controls board players can walk up to and shows the selected rule; the match starts when two to six players have each picked a fighter and are ready. Before L2–L5, an arena card briefly states the main challenge. Tutorials never pause a single player during a Multiplayer match, and text, icons and warnings stay readable with sound off and never cover the floor.
 
@@ -168,7 +169,7 @@ Levels are validated in three steps: a simple blockout to check space and motion
 | ID | Test situation | Criterion or data to record | Reference |
 |---|---|---|---|
 | LD01 | Start a match from the six spawns | No overlap, no fall or hazard before a warning; floor and nearby edge clearly visible | 9.1; T06/T09 in 14.3 |
-| LD02 | A newcomer does the tutorial without extra explanation | Five steps completed; median at most 90 s | 3.7, 9.3, 14.2 |
+| LD02 | A newcomer does the tutorial without extra explanation | Six steps completed; median at most 90 s | 3.7, 9.3, 14.2 |
 | LD03 | Ride the reversals and meet every obstacle box and pusher block during full L2 cycles | No pinching, clipping or wrong elimination; no bot stuck over 3 s | 7.2; AI-6 in A.7 |
 | LD04 | Watch the cannons from the six L3 spawns | Warnings on time and readable; record any hidden signal | 7.3; T09 in 14.3 |
 | LD05 | Check every tile wave in L4 | At least 37 solid tiles and connectivity kept; effect of the whole group checked | 7.4; T10 in 14.3 |

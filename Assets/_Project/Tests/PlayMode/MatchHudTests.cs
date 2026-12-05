@@ -51,6 +51,11 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(hud.ClassText, Does.Contain(definition.Class.name).And.Contain($"{definition.Class.Mass:0.#} kg"));
             hud.SetDash(1.25f);
             Assert.That(hud.DashFill, Is.EqualTo(0.5f).Within(0.001f));
+            hud.SetDash(3f, cooldownSeconds: 4f);
+            Assert.That(hud.DashFill, Is.EqualTo(0.25f).Within(0.001f));
+            hud.SetDash(0.75f, cooldownSeconds: 1.5f, charges: 1, capacity: 2);
+            Assert.That(hud.DashText, Does.Contain("1/2"));
+            Assert.That(hud.DashFill, Is.EqualTo(0.5f).Within(0.001f));
             hud.SetDash(0);
             Assert.That(hud.DashText, Does.Contain("READY"));
             yield return null;

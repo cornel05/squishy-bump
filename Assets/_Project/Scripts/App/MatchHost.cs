@@ -101,12 +101,6 @@ namespace SquishyBump.App
             singleRoster = round.Fruits.Select((fruit, i) => new LobbyPlayer(i == 0 ? 0UL : (ulong)(FirstBotId + i), fruit, false)).ToArray();
             for (var i = 0; i < round.Tiers.Count; i++) singleProfiles[(ushort)(FirstBotId + i + 1)] = setup.BotProfile(round.Tiers[i]);
         }
-        private TutorialProfile tutorialProfile;
-        private TutorialSession tutorial;
-        private bool tutorialOffered;
-        public TutorialSession Tutorial => tutorial;
-        public void ConfigureTutorial(TutorialProfile profile) => tutorialProfile = profile;
-
         public MatchDirector Director { get; private set; }
         public IReadOnlyList<Fighter> Fighters => fighters;
         public MatchClientView ClientView => clientView;
@@ -260,16 +254,6 @@ namespace SquishyBump.App
         public void StartMatch()
         {
             if (Started || !bootstrap.Session.CanSimulateGameplay) return;
-            if (tutorial != null) return;
-            if (!tutorialOffered && tutorialProfile != null && TutorialFlow.ShouldRun(pausesGame, level,
-                bootstrap.Saved.TutorialCompleted, bootstrap.Saved.TutorialSkipped))
-            {
-                tutorialOffered = true;
-                if (overlay != null) overlay.HideCard();
-                tutorial = new TutorialSession(bootstrap, tutorialProfile, balance, bounds, fighterPrefabs[singleRoster?[0].Fruit ?? 0],
-                    cameraRig, transform, () => localInput.Sample(), FinishTutorial);
-                return;
-            }
             bootstrap.LockLanRoster();
             resolver = gameObject.AddComponent<CollisionResolver>();
             resolver.Configure(balance);
@@ -340,18 +324,6 @@ namespace SquishyBump.App
         }
 
         private static float SpawnLift(GameObject prefab) => prefab.GetComponent<SphereCollider>().radius;
-
-        private void FinishTutorial(bool skipped)
-        {
-            if (skipped) bootstrap.Saved.TutorialSkipped = true;
-            else bootstrap.Saved.TutorialCompleted = true;
-            bootstrap.WriteSave();
-            tutorial.Dispose(); tutorial = null;
-            Cursor.lockState = CursorLockMode.Locked;
-            // B02/thẻ điều khiển sau bài tập, rồi mới countdown; đồng hồ hazard chưa từng chạy.
-            if (overlay != null) overlay.ShowCard("Training Ring", "WASD move | Space jump | Shift dash", introSeconds);
-            StartWhenReady = true;
-        }
 
         private void Update()
         {
@@ -501,7 +473,7 @@ namespace SquishyBump.App
                     input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
                 f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
-                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
+                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing, f.Motor.Class.DashChargeSeconds > 0f);
             }
             resolver.Step(dt);
             if (playing)
@@ -528,7 +500,9 @@ namespace SquishyBump.App
 
             Hud.SetClock(Director.ElapsedTicks * dt);
             Hud.SetRemaining(Director.AliveFighters.Count, fighters.Count);
-            Hud.SetDash(fighters[0].Motor.DashCooldownTicks * dt);
+            var localMotor = fighters[0].Motor;
+            Hud.SetDash(localMotor.DashCooldownTicks * dt, localMotor.DashChargeProgress,
+                balance.DashCooldownFor(localMotor.Class), localMotor.DashCharges, localMotor.Class.DashCapacity);
 
             if (tick % snapshotEveryTicks == 0) bootstrap.Sync.BroadcastSnapshot(Snapshot(tick));
         }
@@ -541,7 +515,9 @@ namespace SquishyBump.App
                 | (Director.IsInvulnerable(f.Id) ? FighterFlags.Invulnerable : 0);
             var lastInput = inboxes.TryGetValue(f.Id, out var inbox) ? inbox.LastProcessed : 0u;
             return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, (byte)Director.Lives(f.Id),
-                flags, lastInput, (ushort)f.Motor.DashCooldownTicks);
+                flags, lastInput, (ushort)f.Motor.DashCooldownTicks,
+                f.Motor.DashChargeProgress < 0f ? (byte)0 : (byte)(1 + Mathf.RoundToInt(f.Motor.DashChargeProgress * 254f)),
+                (byte)f.Motor.DashCharges);
         }).ToArray());
 
         private void OnContact(ulong a, ulong b)
@@ -592,7 +568,11 @@ namespace SquishyBump.App
             {
                 if (f.Id == (ushort)networkManager.LocalClientId)
                 {
-                    Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz);
+                    var fighterClass = f.Fruit < fighterPrefabs.Length
+                        ? fighterPrefabs[f.Fruit].GetComponent<PlayerMotor>().Class : null;
+                    Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz,
+                        f.DashCharge == 0 ? -1f : (f.DashCharge - 1) / 254f,
+                        balance.DashCooldownFor(fighterClass), f.DashCharges, fighterClass?.DashCapacity ?? 1);
                     overlay?.ShowHud(f.Lives, rule == MatchRule.Rank && !lanSurvival ? balance.Lives : 1);
                 }
             }
@@ -798,7 +778,6 @@ namespace SquishyBump.App
         {
             if (goldenRingMaterial != null) Destroy(goldenRingMaterial);
             if (goldenRingObject != null) Destroy(goldenRingObject);
-            tutorial?.Dispose();
             if (bootstrap != null)
             {
                 bootstrap.Session.StateChanged -= OnSessionState;
