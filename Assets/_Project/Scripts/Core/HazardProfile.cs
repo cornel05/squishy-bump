@@ -72,6 +72,8 @@ namespace SquishyBump.Core
         [SerializeField] private float fishAirReachFactor = 0.75f;
         [SerializeField] private float fishAirHalfAngle = 9f;
         [SerializeField] private float fishBlastRadius = 2.5f;
+        [Tooltip("Visual diameter of a fish fireball in flight; blast radius is separate.")]
+        [SerializeField] private float fishBallDiameter = 3.2f;
         [Tooltip("F₀ in N.")]
         [SerializeField] private float airForce;
         [SerializeField] private float fireLaunchAngle;
@@ -135,6 +137,7 @@ namespace SquishyBump.Core
         public float FishAirReachFactor => fishAirReachFactor;
         public float FishAirHalfAngle => fishAirHalfAngle;
         public float FishBlastRadius => fishBlastRadius;
+        public float FishBallDiameter => fishBallDiameter;
         public float AirForce => airForce;
         public float FireLaunchAngle => fireLaunchAngle;
         public float FireMinRange => fireMinRange;

@@ -56,6 +56,7 @@ MonoBehaviour:
   fishAirReachFactor: 0.75
   fishAirHalfAngle: 9
   fishBlastRadius: 2.5
+  fishBallDiameter: 3.2
   airForce: 185
   fireLaunchAngle: 45
   fireMinRange: 10

@@ -637,7 +637,7 @@ namespace SquishyBump.Hazards
                     if (c.Mount.Mouth != null)
                     {
                         var growth = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(tau / 0.25f));
-                        var size = Mathf.Lerp(0.6f, BlastRadius * 2f * 0.9f, growth);
+                        var size = Mathf.Lerp(0.6f, hazards.FishBallDiameter, growth);
                         c.Ball.transform.localScale = Vector3.one * size;
                         ballPosition.y = Mathf.Max(ballPosition.y, c.Aim.y + size * 0.5f);
                     }
