@@ -128,7 +128,11 @@ namespace SquishyBump.AI
             if (State == BotState.Charge)
             {
                 chargeObserved |= isDashing;
-                if (!isDashing && (chargeObserved || time > chargeAt + dt))
+                var chargeSeconds = ownClass != null ? ownClass.DashChargeSeconds : 0f;
+                var charging = chargeSeconds > 0f && time - chargeAt <= chargeSeconds + dt * 0.25f;
+                dash = charging && !chargeObserved;
+                var launchGrace = (chargeSeconds > 0f ? 2f * dt : dt) + (ownClass?.DashWindupSeconds ?? 0f);
+                if (!isDashing && (chargeObserved || time > chargeAt + chargeSeconds + launchGrace))
                 { recoverUntil = time + RecoverSeconds; move = Vector2.zero; Change(BotState.Recover); }
             }
             if (sensed != null && time >= nextDecision)
@@ -384,6 +388,25 @@ namespace SquishyBump.AI
             var point = actPosition;
             const float step = 1f / 60;
             var minimumAcceleration = balance.MaxAcceleration(ownClass, Mathf.Min(balance.IceFriction, balance.FloorFriction));
+            if (ownClass.FixedDashDistance > 0f)
+            {
+                var drift = Vector3.ProjectOnPlane(actVelocity, Vector3.up);
+                var windupTicks = Mathf.RoundToInt(ownClass.DashWindupSeconds / step);
+                for (var i = 0; i < windupTicks; i++)
+                {
+                    drift = Vector3.MoveTowards(drift, Vector3.zero, minimumAcceleration * step);
+                    point += drift * step;
+                    if (!Navigation.Walkable(Navigation.CellAt(point)) || EdgeClearance(point) < ownClass.Radius)
+                        return false;
+                }
+                for (var i = 0; i <= 8; i++)
+                {
+                    var probe = point + direction * (ownClass.FixedDashDistance * i / 8f);
+                    if (!Navigation.Walkable(Navigation.CellAt(probe)) || EdgeClearance(probe) < ownClass.Radius)
+                        return false;
+                }
+                return true;
+            }
             if (minimumAcceleration <= 0 || float.IsNaN(minimumAcceleration) || float.IsInfinity(minimumAcceleration) ||
                 float.IsNaN(velocity.sqrMagnitude) || float.IsInfinity(velocity.sqrMagnitude)) return false;
             var maximumSteps = Mathf.CeilToInt((balance.DashStateSeconds +

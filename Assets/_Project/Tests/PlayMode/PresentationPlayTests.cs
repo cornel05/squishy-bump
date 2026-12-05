@@ -30,12 +30,12 @@ namespace SquishyBump.Tests.PlayMode
             yield return null;
         }
 
-        PlayerMotor SpawnFighter(Vector3 position)
+        PlayerMotor SpawnFighter(Vector3 position, string fruit = "Cat")
         {
             floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.transform.localScale = new Vector3(60f, 1f, 60f);
             floor.transform.position = new Vector3(0f, -0.5f, 0f);
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Prefabs/Fighters/Cat.prefab");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Prefabs/Fighters/{fruit}.prefab");
             fighter = Object.Instantiate(prefab, position, Quaternion.identity);
             return fighter.GetComponent<PlayerMotor>();
         }
@@ -65,6 +65,26 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(fighter.transform.rotation, Is.EqualTo(Quaternion.identity), "collider never rotates");
             Assert.That(Quaternion.Angle(start, roll.Body.rotation), Is.GreaterThan(10f));
             Assert.That(minAxisX, Is.GreaterThan(0.99f));
+        }
+
+        [UnityTest]
+        public IEnumerator HeavyDashEnd_RollsVisualUprightWithoutMovingCollider()
+        {
+            SpawnFighter(new Vector3(0f, 1f, 0f), "Bear");
+            var rigidbody = fighter.GetComponent<Rigidbody>();
+            rigidbody.isKinematic = true;
+            var visual = fighter.GetComponentInChildren<RollVisual>();
+            var startPosition = fighter.transform.position;
+            var standing = visual.Body.rotation;
+            visual.SetDashing(true, true);
+            visual.Body.rotation = Quaternion.AngleAxis(110f, Vector3.right) * standing;
+            visual.SetDashing(false, true);
+
+            yield return new WaitForSeconds(0.3f);
+
+            Assert.That(Quaternion.Angle(visual.Body.rotation, standing), Is.LessThan(1f));
+            Assert.That(fighter.transform.position, Is.EqualTo(startPosition));
+            Assert.That(fighter.transform.rotation, Is.EqualTo(Quaternion.identity));
         }
 
         [UnityTest]

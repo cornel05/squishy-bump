@@ -225,12 +225,23 @@ namespace SquishyBump.UI
             if (definition != null) fruit.color = definition.Color;
         }
 
-        public void SetDash(float seconds)
+        public void SetDash(float seconds, float charge = -1f, float? cooldownSeconds = null,
+            int charges = 0, int capacity = 1)
         {
-            seconds = Mathf.Clamp(seconds, 0f, balance.DashCooldownSeconds);
+            if (charge >= 0f)
+            {
+                dash.text = charge >= 1f ? "Dash FULL - release" : $"Dash {charge:P0}";
+                dashRing.fillAmount = charge;
+                dashRing.color = Color.yellow;
+                return;
+            }
+            var cooldown = cooldownSeconds ?? balance.DashCooldownSeconds;
+            seconds = Mathf.Clamp(seconds, 0f, cooldown);
             dash.text = seconds > 0f ? $"Dash {seconds:0.0} s" : "Dash READY";
-            dashRing.fillAmount = balance.DashCooldownSeconds > 0f ? 1f - seconds / balance.DashCooldownSeconds : 1f;
-            dashRing.color = seconds > 0f ? Color.white : Color.green;
+            if (capacity > 1)
+                dash.text = seconds > 0f ? $"Dash {charges}/{capacity}  {seconds:0.0} s" : $"Dash {charges}/{capacity}";
+            dashRing.fillAmount = cooldown > 0f ? 1f - seconds / cooldown : 1f;
+            dashRing.color = seconds > 0f && charges == 0 ? Color.white : Color.green;
         }
 
         private void OnDestroy()

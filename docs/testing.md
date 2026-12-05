@@ -927,3 +927,83 @@ check_repo PASS. PlayMode đạt 6/6, gồm kiểm tra cây thông và vòng ngu
 ### Xác minh nhánh map-4 · 02/12/2026
 
 Trên nhánh tách từ main: check_repo PASS, verify PASS với 377/377 EditMode và 0 cảnh báo mã dự án. PlayMode 6/6 cho Frost Ring, gồm quả cầu, hậu cảnh Noel, khoảng hở cây thông và các pha nứt/rơi của băng.
+
+### D80 · Dash và push theo hạng cân · 03/12/2026
+
+VERIFY PASS với 461/461 EditMode và 0 cảnh báo mã dự án. PlayMode liên quan đạt 16/16. Trên scene L1, Heavy dash từ đứng yên đi 0,94 m khi thả hướng, và Normal bị húc trực diện ở 6 m/s trượt 1,70 m (trước chỉnh 1,45 m). Với tốc độ tiếp cận bằng nhau và cùng mục tiêu, push của Light yếu hơn cả Heavy và Normal trước cả ba hạng mục tiêu. check_repo PASS.
+
+### D81 · Dash Heavy và phát lại tutorial · 04/12/2026
+
+verify PASS 461/461 EditMode và 17/17 PlayMode liên quan. Trên cát L1, dash Heavy đi 1,44 m từ đứng yên. Khi giữ hướng, dash đi thêm 1,44 m so với chạy cùng thời gian. Ca replay mở tutorial dù save đã hoàn thành, giữ nguyên cờ save khi bỏ qua và không tự mở lại khi retry.
+
+### D82 · Popup hạng cân tutorial · 04/12/2026
+
+check_repo PASS. PlayMode tutorial đạt 4/4, gồm kiểm tra popup giữa màn hình, hai nút nằm trong khung, dòng dash ẩn và bấm Continue qua raycast chuyển sang bước 5.
+
+### D83 · Dash tụ lực Heavy · 04/12/2026
+
+check_repo PASS, 465/465 EditMode, 20/20 PlayMode liên quan. Mô phỏng motor trên hệ số ma sát lấy từ scene: cát L1 dash Heavy đầy/Normal/Light 1,44/1,00/1,71 m, băng L4 2,92/2,04/3,48 m. Cùng cú push, quãng văng cát 1,44/1,80/2,08 m và băng 2,84/3,55/4,10 m. Đã kiểm tra nhả nút, hủy tụ, tutorial Heavy và byte tiến độ qua LAN loopback. Chưa thử trên hai máy vật lý.
+
+### D84 · Heavy khóa di chuyển khi tụ dash · 04/12/2026
+
+check_repo PASS, EditMode 465/465, PlayMode 19/19. Ca motor xác nhận giữ hướng không tự tăng tốc khi tụ, choáng hủy tụ và va chạm tụ đầy truyền 200 N·s. Đo dash tụ đầy từ đứng yên: 1,98 m trên cát L1 và 4,02 m trên băng L4.
+
+### D85 · Dash Heavy đủ 2 m trong pha phóng · 04/12/2026
+
+PlayMode 20/20. Rigidbody trên cát Map 1 đi 2,00 m khi hết pha dash và vẫn ở mốc 2,00 m sau 12 tick thả hướng. Mô phỏng motor với ma sát cát L1 và băng L4 đều đo 2,00 m từ đứng yên. Ca EditMode kiểm tra nhả sớm hủy tụ và cú húc tụ đầy truyền 200 N·s.
+
+Cập nhật tầm dash lên 4 m. EditMode đạt 466/466 và PlayMode CollisionTests đạt 6/6. Rigidbody trên cát Map 1 đi 4,00 m khi hết pha dash và vẫn ở mốc 4,00 m sau 12 tick thả hướng.
+
+Hiệu ứng cuối dash Heavy. EditMode đạt 466/466 và PlayMode PresentationPlayTests cùng CollisionTests đạt 10/10. Model Bear trở về tư thế đứng sau cú lăn, vị trí và góc xoay của collider giữ nguyên.
+
+### D86 · Heavy tụ 1 giây, dash 3,5 m · 04/12/2026
+
+EditMode đạt 466/466 và PlayMode va chạm, tutorial, trình diễn đạt 15/15. Rigidbody trên cát Map 1 đi 3,50 m và dừng ở mốc đó khi thả hướng.
+
+### D87 · Hồi chiêu dash theo hạng cân · 04/12/2026
+
+EditMode đạt 469/469 và MatchHudTests PlayMode đạt 3/3. Kiểm tra giá trị hồi chiêu của ba hạng cân và vòng HUD khi Heavy còn 3 trên 4 giây hồi chiêu.
+
+### D88 · Hai lượt dash Light · 04/12/2026
+
+EditMode đạt 470/470 và PlayMode va chạm, HUD, mạng đạt 11/11. Kiểm tra hồi từng lượt, xung lực cú thứ hai gấp đôi trên cùng mục tiêu, HUD 1/2 và mã hóa số lượt trong snapshot.
+
+### D89 · Một lượt dash Light · 04/12/2026
+
+EditMode đạt 470/470 và CollisionTests PlayMode đạt 7/7. Cú dash thứ hai bị chặn trong 1,5 giây hồi chiêu. Sau hồi chiêu, cú trúng kế tiếp trên cùng mục tiêu vẫn có xung lực gấp đôi.
+
+### D90 · Cửa sổ combo Light 4 giây · 04/12/2026
+
+EditMode đạt 470/470 và CollisionTests PlayMode đạt 8/8. Cú trúng thứ hai tại đúng 240 tick được x2, tại 241 tick dùng lực cơ sở.
+
+### D91 · Normal dash bẻ góc · 04/12/2026
+
+EditMode đạt 472/472 và PlayMode va chạm, nhân vật, tutorial đạt 21/21. Motor trên băng bẻ đúng 30° một lần và giữ độ lớn vận tốc. Ca quá cửa sổ 0,15 giây và rời sàn đều chặn bẻ góc.
+
+### D92 · Độ văng cơ sở của combo Light · 05/12/2026
+
+EditMode đạt 473/473 và CollisionTests PlayMode đạt 8/8. Cùng tốc độ tiếp cận, cú combo Light tạo cùng xung lực và vận tốc văng ban đầu cho cả ba hạng cân.
+
+### D96 · Normal dash 2 m với cảnh báo · 05/12/2026
+
+EditMode đạt 473/473. PlayMode va chạm, nhân vật, trình diễn, tutorial và mạng đạt 27/27. Kiểm tra 12 tick báo trước, quãng phóng 2 m trên Rigidbody của Cat và dấu DASH! hiện trên nhân vật rồi tắt.
+
+### D97 · Dash Repay Normal · 05/12/2026
+
+EditMode đạt 474/474 và CollisionTests PlayMode đạt 9/9. Kiểm tra xung lực ×1,5 khi trả lại đúng người đã dash, ×1 với mục tiêu khác và hết Repay khi dash hụt.
+
+### D98 · Quãng dash theo hạng cân · 05/12/2026
+
+EditMode đạt 474/474 và PlayMode va chạm, nhân vật, tutorial đạt 22/22. Heavy nhả sớm đi 1 m trong mô phỏng motor. Trên cấu hình ma sát Map 1 và Map 4, motor đo 3,50 / 2,00 / 2,20 m cho Heavy tụ đầy, Normal và Light. PlayMode kiểm tra thêm Rigidbody của Heavy và Normal.
+
+### D100 · Dash theo quãng đường thực tế · 05/12/2026
+
+EditMode đạt 474/474 và PlayMode va chạm, nhân vật, tutorial đạt 23/23. Ca Rigidbody Normal bị giảm một nửa bước dịch chuyển vẫn kết thúc đúng mốc 2 m trong sai số 2 mm, sau nhiều tick hơn thời lượng ước tính.
+
+### D102 · Tutorial Singleplayer trước chọn nhân vật · 05/12/2026
+
+EditMode đạt 475/475. PlayMode tutorial và lobby đạt 11/11, gồm sáu bài với motor thật, Heavy nhả sớm hoặc bị choáng khi tụ, cutscene kết thúc hoặc được bỏ qua, lưu cờ tutorial và chọn Pig cho đúng roster trận đầu. Bản Windows build thành công và khởi động với `-level 1 -tutorial` ở chế độ headless.
+
+### D103–D104 · Thực hành húc Penguin · 05/12/2026
+
+EditMode đạt 475/475, PlayMode tutorial và va chạm đạt 16/16. Kiểm tra Penguin bị đẩy trong bài Light, đếm ngược combo hiện sau cú đầu, Heavy phải tụ đầy, Normal bị húc trước khi Repay sẵn sàng và cú hụt cho làm lại.

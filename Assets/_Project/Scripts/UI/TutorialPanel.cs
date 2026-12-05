@@ -6,39 +6,55 @@ using UnityEngine.UI;
 
 namespace SquishyBump.UI
 {
-    /// <summary>Chỉ hiển thị và phát yêu cầu; App/Match mới chuyển bước.</summary>
+    /// <summary>Shows practice instructions and raises skip requests.</summary>
     public sealed class TutorialPanel : MonoBehaviour
     {
         private Text prompt, feedback;
-        private Button next;
-        private string fruit, badge, description;
+
         public string PromptText => prompt.text;
-        public event Action SkipRequested, ClassDismissed;
-        public void Init(string fruitName, string classBadge, string classDescription)
+        public string FeedbackText => feedback.text;
+        public event Action SkipRequested;
+
+        public void Init()
         {
-            fruit = fruitName; badge = classBadge; description = classDescription;
-            var canvas = UiFactory.Canvas("L1 Tutorial", 20).transform; canvas.SetParent(transform, false);
+            var canvas = UiFactory.Canvas("L1 Tutorial", 19).transform;
+            canvas.SetParent(transform, false);
             var page = UiFactory.Page(canvas, "Tutorial");
-            page.anchorMin = page.anchorMax = new Vector2(0, 0); page.pivot = new Vector2(0, 0);
-            page.anchoredPosition = new Vector2(28, 28); page.sizeDelta = new Vector2(720, 330);
-            prompt = UiFactory.Label(page, "", 28); prompt.GetComponent<LayoutElement>().minHeight = 110;
-            feedback = UiFactory.Label(page, "", 24); feedback.GetComponent<LayoutElement>().minHeight = 36;
-            next = UiFactory.Button(page, "Continue", () => ClassDismissed?.Invoke());
-            UiFactory.Button(page, "Skip tutorial", () => SkipRequested?.Invoke());
+            page.anchorMin = page.anchorMax = page.pivot = Vector2.zero;
+            page.anchoredPosition = new Vector2(28, 28);
+            page.sizeDelta = new Vector2(720, 330);
+            page.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            prompt = UiFactory.Label(page, "", 26);
+            prompt.GetComponent<LayoutElement>().minHeight = 110;
+            feedback = UiFactory.Label(page, "", 24);
+            feedback.GetComponent<LayoutElement>().minHeight = 36;
+            var skip = UiFactory.Button(page, "Skip tutorial", () => SkipRequested?.Invoke());
+            var skipLayout = skip.GetComponent<LayoutElement>();
+            skipLayout.minHeight = skipLayout.preferredHeight = 64f;
             Show(TutorialStep.Move, true);
         }
-        public void Show(TutorialStep step, bool dashReady, float cooldownSeconds = 0)
+
+        public void Show(TutorialStep step, bool dashReady, float cooldownSeconds = 0, float charge = -1f,
+            bool preparingDash = false, float lightComboSeconds = 0f, bool repayReady = false)
         {
-            next.gameObject.SetActive(step == TutorialStep.ClassCard);
-            switch (step)
+            feedback.gameObject.SetActive(step is TutorialStep.LightDash or TutorialStep.HeavyDash or TutorialStep.NormalDash);
+            prompt.text = step switch
             {
-                case TutorialStep.Move: prompt.text = "1/5 - MOVE\nWASD: roll to the glowing marker."; break;
-                case TutorialStep.Jump: prompt.text = "2/5 - JUMP\nSpace: jump and land."; break;
-                case TutorialStep.Dash: prompt.text = "3/5 - DASH\nShift: dash toward the marker. Wait for cooldown before dashing again."; break;
-                case TutorialStep.ClassCard: prompt.text = $"4/5 - {fruit}\n{badge} - {description}"; break;
-                case TutorialStep.Push: prompt.text = "5/5 - PUSH THE TOY\nPush the orange toy off the mat. If you fall, try again."; break;
-            }
-            feedback.text = dashReady ? "Dash: READY - Match timer paused" : $"Dash: {cooldownSeconds:0.0} s - Match timer paused";
+                TutorialStep.Move => "1/6 - MOVE\nWASD: roll to the glowing marker.",
+                TutorialStep.Jump => "2/6 - JUMP\nSpace: jump and land.",
+                TutorialStep.Push => "3/6 - PUSH THE TOY\nRoll into the orange toy to push it off the mat.",
+                TutorialStep.LightDash => "4/6 - CHICK / LIGHT\nFastest runner, easiest to knock back.\nPress Shift to dash 2.2 m and hit Penguin.\nHit the same target twice within 4 s for double impact.",
+                TutorialStep.HeavyDash => "5/6 - BEAR / HEAVY\nSlowest runner, hardest to knock back.\nTap Shift for 1 m. Hold 1 s, then release to hit Penguin with the full 3.5 m dash.",
+                TutorialStep.NormalDash => "6/6 - CAT / NORMAL\nBalanced speed and knockback.\nLet Penguin dash into you, then press Shift to hit back.\nRepay returns 1.5x to the same fighter, or 1x to another target.",
+                _ => ""
+            };
+            feedback.text = charge >= 0f ? $"Dash charge: {charge:P0}" : preparingDash
+                ? "Dash: PREPARING" : dashReady ? "Dash: READY" : $"Dash: {cooldownSeconds:0.0} s";
+            if (step == TutorialStep.LightDash && lightComboSeconds > 0f)
+                feedback.text = $"Combo: {lightComboSeconds:0.0} s  |  {feedback.text}";
+            if (step == TutorialStep.NormalDash)
+                feedback.text = repayReady ? $"Repay ready  |  {feedback.text}" : "Wait for Penguin's dash";
         }
     }
 }

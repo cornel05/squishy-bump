@@ -45,6 +45,12 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(client.Session.Join("127.0.0.1"), Is.True);
             yield return WaitFor(() => client.Session.State == SessionState.Joined);
             yield return null; // NetSync.Poll đăng ký handler trên cả hai peer.
+            SquishyBump.Net.Sync.WorldSnapshot chargeSnapshot = null;
+            client.Sync.SnapshotReceived += snapshot => chargeSnapshot = snapshot;
+            host.Sync.BroadcastSnapshot(new SquishyBump.Net.Sync.WorldSnapshot(host.Tick, 0,
+                new[] { new SquishyBump.Net.Sync.FighterSnapshot(0, 0, Vector3.zero, Vector3.zero, 1, 0, 0, dashCharge: 204) }));
+            yield return WaitFor(() => chargeSnapshot != null);
+            Assert.That(chargeSnapshot.Fighters.Single().DashCharge, Is.EqualTo(204));
             overlays = new GameObject("SB24 Result overlays");
             var a = new GameObject("Host overlay"); a.transform.SetParent(overlays.transform);
             var b = new GameObject("Client overlay"); b.transform.SetParent(overlays.transform);
