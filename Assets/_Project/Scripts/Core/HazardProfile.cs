@@ -68,8 +68,6 @@ namespace SquishyBump.Core
         [SerializeField] private float airRange;
         [SerializeField] private float airGustSeconds;
         [Header("Fish / model cannons (L3, L5)")]
-        [Tooltip("Gust reach past the rim, as a share of the arena radius.")]
-        [SerializeField] private float fishAirReachFactor = 0.75f;
         [SerializeField] private float fishAirHalfAngle = 9f;
         [SerializeField] private float fishBlastRadius = 2.5f;
         [Tooltip("Visual diameter of a fish fireball in flight; blast radius is separate.")]
@@ -134,7 +132,6 @@ namespace SquishyBump.Core
         public float AirConeHalfAngle => airConeHalfAngle;
         public float AirRange => airRange;
         public float AirGustSeconds => airGustSeconds;
-        public float FishAirReachFactor => fishAirReachFactor;
         public float FishAirHalfAngle => fishAirHalfAngle;
         public float FishBlastRadius => fishBlastRadius;
         public float FishBallDiameter => fishBallDiameter;

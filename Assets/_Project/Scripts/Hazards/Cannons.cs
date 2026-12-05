@@ -193,7 +193,8 @@ namespace SquishyBump.Hazards
                 if (fishRules)
                 {
                     c.RimOffset = Mathf.Max(0f, Flat(c.Muzzle - transform.position).magnitude - fishArenaRadius);
-                    c.AirRange = c.RimOffset + fishArenaRadius * hazards.FishAirReachFactor;
+                    // Muzzle to the far edge: the gust crosses the whole ring.
+                    c.AirRange = c.RimOffset + fishArenaRadius * 2f;
                 }
                 c.Barrel = new GameObject($"{m.Kind} fish nozzle").transform;
                 c.Barrel.SetParent(transform, false);

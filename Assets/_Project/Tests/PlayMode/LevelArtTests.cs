@@ -109,7 +109,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
             Assert.That(Enumerable.Range(0, 4).Select(cannons.Mouth).Distinct().Count(), Is.EqualTo(4));
-            AssertSmallGustCones(cannons, 10.6f);
+            AssertGustsCrossRing(cannons, 10.6f);
             var pillars = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
                 .Where(t => t.name == "Cannon pillar").ToArray();
             Assert.That(pillars, Has.Length.EqualTo(4));
@@ -131,7 +131,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(cannons.Muzzle(1).x, Is.GreaterThan(0f));
         }
 
-        private static void AssertSmallGustCones(Cannons cannons, float arenaRadius)
+        private static void AssertGustsCrossRing(Cannons cannons, float arenaRadius)
         {
             var hints = new System.Collections.Generic.List<SquishyBump.Core.BotHazardWarning>();
             var dt = Time.fixedDeltaTime;
@@ -140,8 +140,7 @@ namespace SquishyBump.Tests.PlayMode
             cannons.CollectBotWarnings(hints, 99, dt);
             Assert.That(hints, Is.Not.Empty);
             foreach (var hint in hints)
-                Assert.That(hint.Size.y * Mathf.Deg2Rad * hint.Size.x * hint.Size.x,
-                    Is.LessThan(0.25f * Mathf.PI * arenaRadius * arenaRadius));
+                Assert.That(hint.Size.x, Is.GreaterThanOrEqualTo(2f * arenaRadius));
         }
 
         [UnityTearDown]
@@ -371,7 +370,7 @@ namespace SquishyBump.Tests.PlayMode
                             $"Cannon {i} should aim into the playable disc.");
                     }
 
-                    AssertSmallGustCones(l3Cannons, 12f);
+                    AssertGustsCrossRing(l3Cannons, 12f);
 
                     var sphere = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Sphere");
                     Assert.That(sphere.enabled, Is.False);

@@ -103,10 +103,10 @@ namespace SquishyBump.Tests.PlayMode
                     .Count(t => t.name.EndsWith("fish nozzle") && Vector3.Distance(t.position, muzzle) < 0.01f);
                 Assert.That(visibleAtMouth, Is.EqualTo(1));
 
-                // Reach ends 3/4 of the radius past the rim: probe 6 m from the centre, and 5 m beside that.
-                var probe = new Vector3(muzzle.x, 0f, muzzle.z) * 0.25f;
+                // Reach crosses the ring: probe 6 m past the centre, and 6 m beside that.
+                var probe = new Vector3(muzzle.x, 0f, muzzle.z) * -0.25f;
                 fighters.Positions[1] = probe;
-                fighters.Positions[2] = probe + Vector3.Cross(Vector3.up, axis) * 5f;
+                fighters.Positions[2] = probe + Vector3.Cross(Vector3.up, axis) * 6f;
                 fighters.Impulses.Clear();
                 for (; tick <= fire; tick++) cannons.StepOnHost(tick, (uint)tick, dt);
                 Assert.That(sink.Events.Count(e => e.Kind == HazardEventKind.CannonFire && e.HostTick == (uint)fire), Is.EqualTo(1));

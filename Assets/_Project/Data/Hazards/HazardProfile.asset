@@ -53,7 +53,6 @@ MonoBehaviour:
   airConeHalfAngle: 15
   airRange: 10
   airGustSeconds: 0.6
-  fishAirReachFactor: 0.75
   fishAirHalfAngle: 9
   fishBlastRadius: 2.5
   fishBallDiameter: 3.2
