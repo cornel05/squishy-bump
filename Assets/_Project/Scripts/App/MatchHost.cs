@@ -779,6 +779,7 @@ namespace SquishyBump.App
         private void OnMatchEvent(MatchEvent e)
         {
             if (e.Kind == MatchEventKind.Respawn) Sound(Sfx.Respawn, LocalFighterPosition());
+            if (e.Kind == MatchEventKind.RingOut) SplashFighter((ushort)e.FighterId);
             if (e.Kind == MatchEventKind.Scoreboard || e.Kind == MatchEventKind.MatchResult || e.Kind == MatchEventKind.SessionResult)
             {
                 confirmedBoard = e.Standings;
@@ -834,6 +835,21 @@ namespace SquishyBump.App
                 overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
                 overlay.OfferResultAction("Main Menu", leaveCompletedSession ?? leaveMatch);
             }
+        }
+
+        // Host fighters carry their own velocity; client views take it from the newest snapshot.
+        private void SplashFighter(ushort id)
+        {
+            var fighter = fighters.FirstOrDefault(f => f.Id == id);
+            var view = fighter?.Motor.gameObject;
+            var velocity = fighter != null ? fighter.Motor.GetComponent<Rigidbody>().linearVelocity : Vector3.zero;
+            if (fighter == null)
+            {
+                if (clientView == null || !clientView.Views.TryGetValue(id, out view)) return;
+                velocity = clientView.Buffer.Newest?.Fighters.FirstOrDefault(f => f.Id == id).Velocity ?? Vector3.zero;
+            }
+            var visual = view.GetComponentInChildren<RollVisual>(true);
+            if (visual != null) WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer);
         }
 
         private void RefreshBoard()

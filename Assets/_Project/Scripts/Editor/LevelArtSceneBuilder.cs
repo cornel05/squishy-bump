@@ -32,6 +32,8 @@ namespace SquishyBump.Editor
         private const float L1SandTopOffset = 0.02f;
         private const float L1SandSkirtDepth = 0.39f;
         private const float L1WaterY = RingDrop.InitialWaterY;
+        private const float L3WaterDepth = 1.5f;
+        private const float L3WaterRadius = 24f;
         private static readonly Vector3 WaterPlaneScale = new Vector3(4.361233f, 1f, 7.202643f);
 
         private static readonly HashSet<string> L4StaticTileNames = CreateL4StaticTileNames();
@@ -312,6 +314,14 @@ namespace SquishyBump.Editor
             floor.enabled = false;
             var centerSphere = renderers.SingleOrDefault(r => r.name == "Sphere");
             if (centerSphere != null) centerSphere.enabled = false;
+
+            // Water in the recessed bowl between the disc and the red shell; the shell hides the outer edge.
+            var water = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            water.name = "Water";
+            Object.DestroyImmediate(water.GetComponent<Collider>());
+            water.transform.position = targetTop + Vector3.down * L3WaterDepth;
+            water.transform.localScale = new Vector3(L3WaterRadius * 2f, 0.01f, L3WaterRadius * 2f);
+            water.GetComponent<Renderer>().sharedMaterial = LoadAsset<Material>($"{ArtRoot}/L1/Water.mat");
 
             float Angle(Renderer r) => Mathf.Atan2(r.bounds.center.x - targetTop.x, r.bounds.center.z - targetTop.z) * Mathf.Rad2Deg;
             var fishModels = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" }
