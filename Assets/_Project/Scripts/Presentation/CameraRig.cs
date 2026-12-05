@@ -18,7 +18,7 @@ namespace SquishyBump.Presentation
         private CinemachineCamera virtualCamera;
         private CinemachineCamera overviewCamera;
         private Vector3 overviewCenter;
-        private float overviewRadius, overviewHeight, overviewDuration, overviewElapsed;
+        private float overviewRadius, overviewHeight, overviewDuration, overviewElapsed, overviewStartDistance;
         private CinemachineOrbitalFollow orbit;
         private CinemachineImpulseSource impulse;
         private float distanceOverride;
@@ -117,7 +117,7 @@ namespace SquishyBump.Presentation
             }
         }
 
-        public void PlayOverview(Vector3 center, float radius, float height, float seconds)
+        public void PlayOverview(Vector3 center, float radius, float height, float seconds, float startDistance = 0f)
         {
             if (seconds <= 0f) return;
             if (overviewCamera == null)
@@ -131,6 +131,7 @@ namespace SquishyBump.Presentation
             overviewHeight = height;
             overviewDuration = seconds;
             overviewElapsed = 0f;
+            overviewStartDistance = startDistance;
             PositionOverview();
             overviewCamera.Priority = virtualCamera.Priority.Value + 1;
         }
@@ -153,12 +154,15 @@ namespace SquishyBump.Presentation
         private void PositionOverview()
         {
             var progress = overviewElapsed / overviewDuration;
-            var t = Mathf.SmoothStep(0f, 1f, progress);
+            // Helicopter shot: hold high for the first half while turning, then descend.
+            var descent = Mathf.SmoothStep(0f, 1f, progress * 2f - 1f);
             var endPitch = Mathf.Atan2(overviewHeight, overviewRadius) * Mathf.Rad2Deg;
             var endDistance = new Vector2(overviewRadius, overviewHeight).magnitude;
-            var pitch = Mathf.Lerp(profile.OverviewStartPitchDegrees, endPitch, t);
-            var distance = endDistance * Mathf.Lerp(profile.OverviewStartDistanceScale, 1f, t);
-            var offset = Quaternion.Euler(pitch, progress * 360f, 0f) * (Vector3.back * distance);
+            var pitch = Mathf.Lerp(profile.OverviewStartPitchDegrees, endPitch, descent);
+            var startDistance = overviewStartDistance > 0f ? overviewStartDistance : endDistance * profile.OverviewStartDistanceScale;
+            var distance = Mathf.Lerp(startDistance, endDistance, descent);
+            var yaw = Mathf.SmoothStep(0f, 360f, progress);
+            var offset = Quaternion.Euler(pitch, yaw, 0f) * (Vector3.back * distance);
             overviewCamera.transform.SetPositionAndRotation(overviewCenter + offset, Quaternion.LookRotation(-offset));
         }
 

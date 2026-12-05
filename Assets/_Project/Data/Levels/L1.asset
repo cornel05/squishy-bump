@@ -31,3 +31,4 @@ MonoBehaviour:
   supportsOverdrive: 0
   supportsGoldenCentreRing: 0
   goldenCentreRingRadius: 2.5
+  overviewStartDistance: 115

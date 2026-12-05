@@ -60,6 +60,7 @@ namespace SquishyBump.App
         private System.Action retryNow;
         private bool earlyRetryOffered;
         private float cardSeconds, overviewSeconds, overviewRadius, overviewHeight, bannerSeconds, finalWarningSeconds;
+        private float overviewStartDistance;
         private float cardShowAt = float.PositiveInfinity;
         private string arenaName, arenaCardLine;
         private bool finalWarningShown;
@@ -179,8 +180,10 @@ namespace SquishyBump.App
             finalWarningSeconds = finalWarning;
         }
 
-        public void ConfigureIntro(string name, string line, float radius, float height, float seconds, bool firstEntry)
+        public void ConfigureIntro(string name, string line, float radius, float height, float seconds, bool firstEntry,
+            float startDistance = 0f)
         {
+            overviewStartDistance = startDistance;
             arenaName = name;
             arenaCardLine = line;
             overviewRadius = radius;
@@ -208,7 +211,7 @@ namespace SquishyBump.App
         {
             if (overviewDuration > 0f)
             {
-                cameraRig?.PlayOverview(bounds.transform.position, overviewRadius, overviewHeight, overviewDuration);
+                cameraRig?.PlayOverview(bounds.transform.position, overviewRadius, overviewHeight, overviewDuration, overviewStartDistance);
                 overviewPlaying = true;
                 UpdateInputMode();
                 // Only the host's buttons end the intro, so clients get no hint.

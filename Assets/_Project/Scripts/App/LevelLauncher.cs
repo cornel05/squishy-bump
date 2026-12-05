@@ -457,7 +457,7 @@ namespace SquishyBump.App
             Overlay.Init();
             Match.AttachOverlay(Overlay, setup.CardSeconds, setup.BannerSeconds, setup.FinalWarningSeconds);
             Match.ConfigureIntro(level.ArenaName, setup.CardLine(level.LevelNumber), level.OverviewRadius,
-                level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber));
+                level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber), level.OverviewStartDistance);
             Match.ConfigureSpawnShield(level.SpawnShieldSeconds);
             if (perfSeconds > 0d)
                 hostObject.AddComponent<FrameStatsRecorder>().Configure(setup.Presentation, perfSeconds);

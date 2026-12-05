@@ -45,6 +45,8 @@ namespace SquishyBump.Core
         [SerializeField] private bool faceCenterOnSpawn;
         [SerializeField] private float overviewRadius;
         [SerializeField] private float overviewHeight;
+        [Tooltip("Intro flyover: first-frame camera distance, far enough to show the whole map (0 = profile scale).")]
+        [SerializeField] private float overviewStartDistance;
         [Tooltip("Seconds after GO and after each respawn with no obstacle or fruit pushes.")]
         [SerializeField] private float spawnShieldSeconds;
 
@@ -71,5 +73,6 @@ namespace SquishyBump.Core
         public float SpawnShieldSeconds => spawnShieldSeconds;
         public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.5f;
         public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 1.4f;
+        public float OverviewStartDistance => overviewStartDistance;
     }
 }

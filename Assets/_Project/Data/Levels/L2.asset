@@ -37,3 +37,4 @@ MonoBehaviour:
   cameraPitchMinOverride: 18
   cameraPitchMaxOverride: 70
   faceCenterOnSpawn: 1
+  overviewStartDistance: 100
