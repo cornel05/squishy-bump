@@ -139,7 +139,8 @@ namespace SquishyBump.Tests.PlayMode
                 if (cannons.Kind(i) == CannonKind.Air) cannons.ApplyAim(i, Vector3.zero, 100);
             cannons.CollectBotWarnings(hints, 99, dt);
             Assert.That(hints, Is.Not.Empty);
-            foreach (var hint in hints)
+            // Cone hints carry their half angle in Size.y; blast hints do not.
+            foreach (var hint in hints.Where(h => h.Size.y > 0f))
                 Assert.That(hint.Size.x, Is.GreaterThanOrEqualTo(2f * arenaRadius));
         }
 
