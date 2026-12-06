@@ -16,7 +16,6 @@ MonoBehaviour:
   arenaName: Frost Ring
   scenePath: Assets/_Project/Scenes/Levels/L4.unity
   arenaRadiusMeters: 9
-  dashHitScale: 0.65
   spawnPoints:
   - {x: 0, y: 0, z: 6}
   - {x: 5.19615, y: 0, z: 3}

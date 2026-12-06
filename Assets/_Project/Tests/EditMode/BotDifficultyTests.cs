@@ -258,13 +258,13 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [TestCase(4, true)] [TestCase(5, false)]
-        public void DashNearRim_D5RefusesImpulseWhoseStoppingPathLeavesKnownFloor(int tier, bool attacks)
+        public void DashNearRim_D5IncludesWindupDriftInSafetyCheck(int tier, bool attacks)
         {
             var own = Load<ClassProfile>("Classes/Normal");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
-            var position = Vector3.right * 5;
+            var position = Vector3.right * 6;
             var fighters = new[] { new BotFighter(1000, position, Vector3.right * 4, true, own.Mass),
-                new BotFighter(1001, Vector3.right * 6.5f, Vector3.zero, true, own.Mass) };
+                new BotFighter(1001, Vector3.right * 7.5f, Vector3.zero, true, own.Mass) };
             var dashed = false;
             for (var i = 0; i < 90; i++)
             {

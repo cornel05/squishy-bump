@@ -102,7 +102,7 @@ namespace SquishyBump.App
             if (startRule.HasValue) Settings.Rule = startRule.Value;
             var startLevel = LevelLauncher.ReadStartLevel(args);
             if (startLevel > 0)
-                Launcher.StartSinglePlayer(startLevel);
+                Launcher.StartSinglePlayer(startLevel, replayTutorial: Array.IndexOf(args, "-tutorial") >= 0);
             else
                 SceneManager.LoadScene(setup.MainMenuScene, LoadSceneMode.Single);
         }

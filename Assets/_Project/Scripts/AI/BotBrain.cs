@@ -76,20 +76,12 @@ namespace SquishyBump.AI
 
         private readonly ClassProfile ownClass;
         private readonly BalanceProfile balance;
-        private readonly float speedScale;
-        private readonly float dashScale;
-        private float MaxSpeed => ownClass.MaxSpeed * speedScale;
-        private float MaxAcceleration(float friction) => balance.MaxAcceleration(ownClass, friction) * speedScale;
-
-        public BotBrain(BotProfile profile, ushort id, uint seed, ClassProfile ownClass = null,
-            BalanceProfile balance = null, float speedScale = 1f, float dashScale = 1f)
+        public BotBrain(BotProfile profile, ushort id, uint seed, ClassProfile ownClass = null, BalanceProfile balance = null)
         {
             this.profile = profile != null ? profile : throw new ArgumentNullException(nameof(profile));
             this.id = id;
             this.ownClass = ownClass;
             this.balance = balance;
-            this.speedScale = speedScale;
-            this.dashScale = dashScale;
             random = new System.Random(unchecked((int)(seed ^ id)));
         }
 
@@ -136,7 +128,11 @@ namespace SquishyBump.AI
             if (State == BotState.Charge)
             {
                 chargeObserved |= isDashing;
-                if (!isDashing && (chargeObserved || time > chargeAt + dt))
+                var chargeSeconds = ownClass != null ? ownClass.DashChargeSeconds : 0f;
+                var charging = chargeSeconds > 0f && time - chargeAt <= chargeSeconds + dt * 0.25f;
+                dash = charging && !chargeObserved;
+                var launchGrace = (chargeSeconds > 0f ? 2f * dt : dt) + (ownClass?.DashWindupSeconds ?? 0f);
+                if (!isDashing && (chargeObserved || time > chargeAt + chargeSeconds + launchGrace))
                 { recoverUntil = time + RecoverSeconds; move = Vector2.zero; Change(BotState.Recover); }
             }
             if (sensed != null && time >= nextDecision)
@@ -217,7 +213,7 @@ namespace SquishyBump.AI
             if (jump)
             {
                 // Leave the obstacle's track while airborne instead of landing on the same track.
-                goal = actPosition + InwardAt(actPosition) * (MaxSpeed * balance.JumpSpeed * 2 / balance.Gravity);
+                goal = actPosition + InwardAt(actPosition) * (ownClass.MaxSpeed * balance.JumpSpeed * 2 / balance.Gravity);
                 Change(BotState.Evade); Steer(goal); return;
             }
             if (danger >= 0.5f)
@@ -388,22 +384,41 @@ namespace SquishyBump.AI
             if (profile.ClassTactics != BotClassTactics.Predictive || Navigation == null || ownClass == null || balance == null)
                 return true;
             var direction = Quaternion.Euler(0, aim, 0) * Vector3.forward;
-            var velocity = actVelocity + direction * (balance.DashDeltaV(ownClass) * dashScale);
+            var velocity = actVelocity + direction * balance.DashDeltaV(ownClass);
             var point = actPosition;
             const float step = 1f / 60;
-            var minimumAcceleration = MaxAcceleration(Mathf.Min(balance.IceFriction, balance.FloorFriction));
+            var minimumAcceleration = balance.MaxAcceleration(ownClass, Mathf.Min(balance.IceFriction, balance.FloorFriction));
+            if (ownClass.FixedDashDistance > 0f)
+            {
+                var drift = Vector3.ProjectOnPlane(actVelocity, Vector3.up);
+                var windupTicks = Mathf.RoundToInt(ownClass.DashWindupSeconds / step);
+                for (var i = 0; i < windupTicks; i++)
+                {
+                    drift = Vector3.MoveTowards(drift, Vector3.zero, minimumAcceleration * step);
+                    point += drift * step;
+                    if (!Navigation.Walkable(Navigation.CellAt(point)) || EdgeClearance(point) < ownClass.Radius)
+                        return false;
+                }
+                for (var i = 0; i <= 8; i++)
+                {
+                    var probe = point + direction * (ownClass.FixedDashDistance * i / 8f);
+                    if (!Navigation.Walkable(Navigation.CellAt(probe)) || EdgeClearance(probe) < ownClass.Radius)
+                        return false;
+                }
+                return true;
+            }
             if (minimumAcceleration <= 0 || float.IsNaN(minimumAcceleration) || float.IsInfinity(minimumAcceleration) ||
                 float.IsNaN(velocity.sqrMagnitude) || float.IsInfinity(velocity.sqrMagnitude)) return false;
             var maximumSteps = Mathf.CeilToInt((balance.DashStateSeconds +
-                (velocity.magnitude + MaxSpeed) / minimumAcceleration) / step) + 1;
+                (velocity.magnitude + ownClass.MaxSpeed) / minimumAcceleration) / step) + 1;
             for (var n = 0; n < maximumSteps; n++)
             {
                 var elapsed = n * step;
                 if (elapsed >= balance.DashStateSeconds && velocity.sqrMagnitude <= 0.0001f) break;
                 var cell = Navigation.CellAt(point);
                 if (!Navigation.Walkable(cell) || EdgeClearance(point) < ownClass.Radius) return false;
-                var acceleration = MaxAcceleration(OnIce(cell) ? balance.IceFriction : balance.FloorFriction);
-                var targetVelocity = elapsed < balance.DashStateSeconds ? direction * MaxSpeed * profile.SpeedFactor : Vector3.zero;
+                var acceleration = balance.MaxAcceleration(ownClass, OnIce(cell) ? balance.IceFriction : balance.FloorFriction);
+                var targetVelocity = elapsed < balance.DashStateSeconds ? direction * ownClass.MaxSpeed * profile.SpeedFactor : Vector3.zero;
                 velocity += Vector3.ClampMagnitude(targetVelocity - velocity, acceleration * step);
                 point += velocity * step;
             }
@@ -485,15 +500,15 @@ namespace SquishyBump.AI
             {
                 var direction = new Vector3(move.x, 0, move.y).normalized;
                 var lateral = actVelocity - direction * Vector3.Dot(actVelocity, direction);
-                var targetVelocity = new Vector3(move.x, 0, move.y) * MaxSpeed - lateral;
-                targetVelocity = Vector3.ClampMagnitude(targetVelocity, MaxSpeed * profile.SpeedFactor);
-                move = new Vector2(targetVelocity.x, targetVelocity.z) / MaxSpeed;
+                var targetVelocity = new Vector3(move.x, 0, move.y) * ownClass.MaxSpeed - lateral;
+                targetVelocity = Vector3.ClampMagnitude(targetVelocity, ownClass.MaxSpeed * profile.SpeedFactor);
+                move = new Vector2(targetVelocity.x, targetVelocity.z) / ownClass.MaxSpeed;
             }
             if (ownClass != null && Navigation.Walkable(currentCell))
             {
                 // Path/arrival dùng vận tốc thế giới; PlayerMotor cộng v_surface vào input.
                 // Bù kể cả khi đã tới đích để bàn xoay không cuốn bot trở vào làn khối đẩy.
-                move = Vector2.ClampMagnitude(move - sensed.Navigation.Cell(currentCell).SurfaceVelocity / MaxSpeed,
+                move = Vector2.ClampMagnitude(move - sensed.Navigation.Cell(currentCell).SurfaceVelocity / ownClass.MaxSpeed,
                     profile.SpeedFactor);
             }
         }
@@ -503,12 +518,12 @@ namespace SquishyBump.AI
             FlatDistance(position, Navigation.Position(PlannedPath.Cells[PlannedPath.Cells.Count - 1])) :
             FlatDistance(position, goal);
         private float StoppingDistance(float speed) => speed * speed /
-            (2 * Mathf.Max(float.Epsilon, MaxAcceleration(balance.IceFriction)));
+            (2 * Mathf.Max(float.Epsilon, balance.MaxAcceleration(ownClass, balance.IceFriction)));
         private void ApplyArrivalBraking(float distanceToTurn)
         {
             if (ownClass == null || balance == null) return;
             var ice = OnIce(Navigation.CellAt(actPosition));
-            var acceleration = MaxAcceleration(ice ? balance.IceFriction : balance.FloorFriction);
+            var acceleration = balance.MaxAcceleration(ownClass, ice ? balance.IceFriction : balance.FloorFriction);
             var escapingWarning = State == BotState.Evade &&
                 (urgentEscape || KnownHazardDanger(actPosition, ownClass.Radius) >= 0.5f);
             var delay = ice && profile.IceHandling >= BotIceHandling.BrakeEarly && !escapingWarning ?
@@ -525,7 +540,7 @@ namespace SquishyBump.AI
                     safeSpeed = Mathf.Min(safeSpeed, SafeSpeed(Mathf.Max(0, edge - ownClass.Radius),
                         acceleration, profile.ReactionDelaySeconds + 1f / profile.DecisionRateHz));
             }
-            var factor = Mathf.Min(profile.SpeedFactor, safeSpeed / MaxSpeed);
+            var factor = Mathf.Min(profile.SpeedFactor, safeSpeed / ownClass.MaxSpeed);
             if (move.sqrMagnitude > 0) move = move.normalized * factor;
         }
         private static float SafeSpeed(float distance, float acceleration, float delay) =>

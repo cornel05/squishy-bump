@@ -17,12 +17,12 @@ MonoBehaviour:
   floorFriction: 0.6
   iceFriction: 0.3
   airControl: 0.3
-  releaseBrakeScale: 0.5
   jumpApexMeters: 1.2
   dashImpulse: 50
   dashCooldownSeconds: 2.5
   dashStateSeconds: 0.35
   dashBonus: 1
+  repeatDashTargetClass: {fileID: 11400000, guid: 12c6daeffa9aade47a888fe27a80338c, type: 2}
   restitution: 1
   hitThreshold: 30
   penetrationCorrection: 0.8

@@ -63,25 +63,6 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void SpeedScale_RaisesTopSpeedAndKeepsRampTime()
-        {
-            const float scale = 1.3f;
-            var normal = new MotorState();
-            var faster = new MotorState();
-            var fighter = Class("Normal");
-            var command = Command(Vector2.up);
-
-            for (var i = 0; i < 60; i++)
-            {
-                PlayerMotor.Tick(ref normal, command, Floor, Balance, fighter, Dt);
-                PlayerMotor.Tick(ref faster, command, Floor, Balance, fighter, Dt, speedScale: scale);
-                Assert.That(faster.Velocity.z, Is.EqualTo(normal.Velocity.z * scale).Within(1e-4f));
-            }
-
-            Assert.That(faster.Velocity.z, Is.EqualTo(fighter.MaxSpeed * scale).Within(1e-4f));
-        }
-
-        [Test]
         public void Move_WithYaw_IsCameraRelative()
         {
             var state = new MotorState();
@@ -148,18 +129,69 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.Velocity.y, Is.Zero);
         }
 
-        [TestCase("Heavy", 4.7f)]
-        [TestCase("Normal", 5.0f)]
-        [TestCase("Light", 7.1f)]
-        public void Dash_AddsImpulseOverMass(string fighter, float deltaV)
+        [Test]
+        public void LightDash_TravelsTwoPointTwoMetersInAir()
         {
             var state = new MotorState();
 
-            Tick(ref state, Command(dash: true), Air, fighter);
+            Tick(ref state, Command(dash: true), Air, "Light");
+            Assert.That(state.DashStateTicks, Is.EqualTo(18));
+            var travel = 0f;
+            while (state.DashStateTicks > 0)
+            {
+                travel += state.Velocity.z * Dt;
+                Tick(ref state, Command(), Air, "Light");
+            }
+            Assert.That(travel, Is.EqualTo(2.2f).Within(0.001f));
+        }
 
-            // Airborne and no steering: the dash goes along the yaw, and air braking this tick is small.
-            Assert.That(state.Velocity.z, Is.EqualTo(deltaV).Within(0.1f));
-            Assert.That(state.DashStateTicks, Is.EqualTo(Mathf.RoundToInt(Balance.DashStateSeconds / Dt) - 1));
+        [Test]
+        public void HeavyDash_HoldsAtFullChargeUntilReleaseThenStartsCooldown()
+        {
+            var state = new MotorState();
+            for (var tick = 0; tick < 90; tick++)
+                Tick(ref state, Command(move: Vector2.up, dash: true), Floor, "Heavy");
+            Assert.That(state.Velocity.z, Is.Zero);
+            Assert.That(state.DashStateTicks, Is.Zero);
+            Assert.That(state.DashCooldownTicks, Is.Zero);
+            Tick(ref state, Command(), Floor, "Heavy");
+            Assert.That(state.LaunchedDashCharge, Is.EqualTo(1f));
+            Assert.That(state.Velocity.z, Is.EqualTo(3.5f / 0.35f).Within(0.001f));
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(239));
+            Tick(ref state, Command(dash: true), Floor, "Heavy");
+            Assert.That(state.DashPending, Is.False);
+        }
+
+        [TestCase(1)]
+        [TestCase(25)]
+        public void HeavyDash_EarlyReleaseTravelsOneMeter(int heldTicks)
+        {
+            var state = new MotorState();
+            for (var i = 0; i < heldTicks; i++) Tick(ref state, Command(dash: true), Floor, "Heavy");
+            Tick(ref state, Command(), Floor, "Heavy");
+            Assert.That(state.LaunchedDashCharge, Is.Zero);
+            Assert.That(state.DashStateTicks, Is.EqualTo(15));
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(239));
+            var travel = 0f;
+            while (state.DashStateTicks > 0)
+            {
+                travel += state.Velocity.z * Dt;
+                Tick(ref state, Command(), Floor, "Heavy");
+            }
+            Assert.That(travel, Is.EqualTo(1f).Within(0.001f));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void HeavyDash_InterruptionsCancelUntilNewPress(bool stun)
+        {
+            var state = new MotorState();
+            Tick(ref state, Command(dash: true), Floor, "Heavy");
+            if (stun) state.StunTicks = 1;
+            Tick(ref state, Command(dash: true), stun ? Floor : Air, "Heavy");
+            Tick(ref state, Command(), Floor, "Heavy");
+            Assert.That(state.DashStateTicks, Is.Zero);
+            Assert.That(state.DashCooldownTicks, Is.Zero);
         }
 
         [Test]
@@ -168,6 +200,7 @@ namespace SquishyBump.Tests.EditMode
             var state = new MotorState();
             var cooldownTicks = Mathf.RoundToInt(Balance.DashCooldownSeconds / Dt);
             Tick(ref state, Command(dash: true), Floor);
+            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
 
             // A client spamming presses on every other tick gains nothing.
             for (var i = 1; i < cooldownTicks; i++)
@@ -179,23 +212,75 @@ namespace SquishyBump.Tests.EditMode
 
             Tick(ref state, Command(), Floor);
             Tick(ref state, Command(dash: true), Floor);
+            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
             Assert.That(state.Velocity.z, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void NormalDash_WarnsForPointTwoSecondsThenTravelsTwoMeters()
+        {
+            var state = new MotorState();
+            Tick(ref state, Command(Vector2.up, dash: true), Ice);
+            for (var i = 0; i < 12; i++)
+            {
+                Assert.That(state.DashWindupTicks, Is.EqualTo(12 - i));
+                Assert.That(state.DashStateTicks, Is.Zero);
+                Assert.That(state.DashCooldownTicks, Is.Zero);
+                Tick(ref state, Command(Vector2.right), Ice);
+            }
+            var travel = Vector3.zero;
+            while (state.DashStateTicks > 0)
+            {
+                travel += state.Velocity * Dt;
+                Tick(ref state, Command(), Ice);
+            }
+            Assert.That(travel.z, Is.EqualTo(2f).Within(0.001f));
+            Assert.That(travel.x, Is.Zero.Within(0.001f));
+            Assert.That(state.Velocity.z, Is.Zero.Within(0.001f));
+        }
+
+        [Test]
+        public void NormalRepay_IsSpentByTheNextDashEvenOnMiss()
+        {
+            var state = new MotorState { StoredDashImpulse = 80f, StoredDashSource = 2 };
+            Tick(ref state, Command(dash: true), Floor);
+            Assert.That(state.StoredDashImpulse, Is.EqualTo(80f));
+            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
+            Assert.That(state.StoredDashImpulse, Is.Zero);
+            Assert.That(state.ActiveRepayImpulse, Is.EqualTo(80f));
+            Assert.That(state.ActiveRepaySource, Is.EqualTo(2ul));
+            while (state.DashStateTicks > 0) Tick(ref state, Command(), Floor);
+            Assert.That(state.ActiveRepayImpulse, Is.Zero);
+        }
+
+        [Test]
+        public void LightDash_RequiresCooldownBeforeNextUse()
+        {
+            var state = new MotorState();
+            Tick(ref state, Command(dash: true), Floor, "Light");
+            Tick(ref state, Command(), Floor, "Light");
+            Tick(ref state, Command(dash: true), Floor, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(87));
+            for (var i = 0; i < 87; i++) Tick(ref state, Command(), Floor, "Light");
+            Tick(ref state, Command(dash: true), Floor, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(2ul));
         }
 
         [Test]
         public void Dash_InAir_IsAllowedOncePerAirtime()
         {
             var state = new MotorState();
-            Tick(ref state, Command(dash: true), Air);
+            Tick(ref state, Command(dash: true), Air, "Light");
             state.DashCooldownTicks = 0;
-            Tick(ref state, Command(), Air);
+            Tick(ref state, Command(), Air, "Light");
             state.Velocity = Vector3.zero;
 
-            Tick(ref state, Command(dash: true), Air);
+            Tick(ref state, Command(dash: true), Air, "Light");
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
 
-            Tick(ref state, Command(), Floor);
-            Tick(ref state, Command(dash: true), Air);
+            Tick(ref state, Command(), Floor, "Light");
+            Tick(ref state, Command(dash: true), Air, "Light");
             Assert.That(state.Velocity.z, Is.GreaterThan(0f));
         }
 
@@ -203,17 +288,13 @@ namespace SquishyBump.Tests.EditMode
         public void JumpDashMove_InOneTick_AllApplyInOrder()
         {
             var state = new MotorState();
-            var normal = Class("Normal");
+            var light = Class("Light");
 
-            Tick(ref state, Command(Vector2.right, jump: true, dash: true), Floor);
+            Tick(ref state, Command(Vector2.right, jump: true, dash: true), Floor, "Light");
 
-            // Jump first (still grounded for the dash), dash along the steer, then traction steps
-            // the post-dash velocity toward v_max by one tick of a_max.
+            // Jump provides vertical velocity, while dash controls the horizontal travel.
             Assert.That(state.Velocity.y, Is.EqualTo(Balance.JumpSpeed));
-            var expected = PlayerMotor.Traction(
-                Vector3.right * Balance.DashDeltaV(normal),
-                Vector3.right * normal.MaxSpeed,
-                Balance.MaxAcceleration(normal, Balance.FloorFriction) * Dt).x;
+            var expected = light.QuickDashDistance / (state.DashStateTicks * Dt);
             Assert.That(state.Velocity.x, Is.EqualTo(expected).Within(1e-4f));
             Assert.That(state.AirDashUsed, Is.False);
         }
@@ -254,53 +335,6 @@ namespace SquishyBump.Tests.EditMode
 
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(state.DashCooldownTicks, Is.Zero);
-        }
-
-        [Test]
-        public void Dash_WithDashScale_ScalesDeltaV()
-        {
-            var normal = Class("Normal");
-            var scaled = new MotorState();
-
-            PlayerMotor.Tick(ref scaled, Command(dash: true), Air, Balance, normal, Dt, dashScale: 0.8f);
-
-            var expected = PlayerMotor.Traction(
-                Vector3.forward * (Balance.DashDeltaV(normal) * 0.8f),
-                Vector3.zero,
-                Balance.MaxAcceleration(normal, Balance.FloorFriction) * Balance.AirControl * Dt).z;
-            Assert.That(scaled.Velocity.z, Is.EqualTo(expected).Within(1e-4f));
-        }
-
-        [Test]
-        public void NoInput_CoastsLongerThanSteeringBrake()
-        {
-            var coasting = new MotorState { Velocity = Vector3.forward * 6f };
-            var steering = new MotorState { Velocity = Vector3.forward * 6f };
-
-            for (var i = 0; i < 30; i++)
-            {
-                Tick(ref coasting, Command(), Floor);
-                Tick(ref steering, Command(Vector2.down), Floor);
-            }
-
-            Assert.That(coasting.Velocity.z, Is.EqualTo(6f * (1f - Balance.ReleaseBrakeScale)).Within(0.05f));
-            Assert.That(coasting.Velocity.z, Is.GreaterThan(steering.Velocity.z));
-        }
-
-        [Test]
-        public void Stunned_NoInput_UsesFullBrake()
-        {
-            var stunned = new MotorState { StunTicks = 30, Velocity = Vector3.forward * 6f };
-            var coasting = new MotorState { Velocity = Vector3.forward * 6f };
-
-            for (var i = 0; i < 30; i++)
-            {
-                Tick(ref stunned, Command(), Floor);
-                Tick(ref coasting, Command(), Floor);
-            }
-
-            Assert.That(stunned.Velocity.z, Is.Zero.Within(1e-4f));
-            Assert.That(stunned.Velocity.z, Is.LessThan(coasting.Velocity.z));
         }
     }
 }

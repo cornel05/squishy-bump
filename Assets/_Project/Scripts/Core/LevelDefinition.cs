@@ -35,9 +35,6 @@ namespace SquishyBump.Core
 
         [Header("Presentation overrides (optional; <= 0 keeps profile default)")]
         [SerializeField] private float fighterVisualScale = 1f;
-        [SerializeField] private float physicsForceScale = 1f;
-        [SerializeField] private float moveSpeedScale = 1f;
-        [SerializeField] private float dashHitScale = 1f;
         [SerializeField] private float cameraDistanceOverride;
         [SerializeField] private float cameraPitchOverride;
         [SerializeField] private float cameraPitchMinOverride;
@@ -62,9 +59,6 @@ namespace SquishyBump.Core
         public bool SupportsGoldenCentreRing => supportsGoldenCentreRing;
         public float GoldenCentreRingRadius => goldenCentreRingRadius;
         public float FighterVisualScale => fighterVisualScale > 0f ? fighterVisualScale : 1f;
-        public float PhysicsForceScale => physicsForceScale > 0f ? physicsForceScale : 1f;
-        public float MoveSpeedScale => moveSpeedScale > 0f ? moveSpeedScale : 1f;
-        public float DashHitScale => dashHitScale > 0f ? dashHitScale : 1f;
         public float CameraDistanceOverride => cameraDistanceOverride;
         public float CameraPitchOverride => cameraPitchOverride;
         public float CameraPitchMinOverride => cameraPitchMinOverride;
