@@ -45,7 +45,7 @@ namespace SquishyBump.UI
                 TutorialStep.Jump => "2/6 - JUMP\nSpace: jump and land.",
                 TutorialStep.Push => "3/6 - PUSH THE TOY\nRoll into the orange toy to push it off the mat.",
                 TutorialStep.LightDash => "4/6 - CHICK / LIGHT\nFastest runner, easiest to knock back.\nPress Shift to dash 2.2 m and hit Penguin.\nHit the same target twice within 4 s for double impact.",
-                TutorialStep.HeavyDash => "5/6 - BEAR / HEAVY\nSlowest runner, hardest to knock back.\nTap Shift for 1 m. Hold 1 s, then release to hit Penguin with the full 3.5 m dash.",
+                TutorialStep.HeavyDash => "5/6 - BEAR / HEAVY\nSlowest runner, hardest to knock back.\nThe longer you hold Shift, the longer and harder the dash: 1 m to 3.5 m.\nHold 1 s (100%), then release to hit Penguin with the full dash.",
                 TutorialStep.NormalDash => "6/6 - CAT / NORMAL\nBalanced speed and knockback.\nLet Penguin dash into you, then press Shift to hit back.\nRepay returns 1.5x to the same fighter, or 1x to another target.",
                 _ => ""
             };
