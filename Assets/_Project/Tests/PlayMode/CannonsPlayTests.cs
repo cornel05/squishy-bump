@@ -154,7 +154,7 @@ namespace SquishyBump.Tests.PlayMode
             var fireball = root.transform.Find("Fireball");
             var warningPosition = marker.transform.position;
             cannons.ShowAt(fireAt + 0.4f);
-            Assert.That(fireball.localScale.x, Is.EqualTo(4.5f).Within(0.01f));
+            Assert.That(fireball.localScale.x, Is.EqualTo(hazards.FishBallDiameter).Within(0.01f));
             cannons.ShowAt(fireAt + flight + 0.1f);
             Assert.That(marker.GetComponent<Renderer>().enabled, Is.True);
             Assert.That(marker.transform.position, Is.EqualTo(warningPosition));

@@ -52,8 +52,8 @@ namespace SquishyBump.Tests.PlayMode
             for (var i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
 
             Assert.That(host.Fighters, Has.Count.EqualTo(6));
-            // Snapshot carries 9 header bytes + 6 * 35 fighter bytes after ChargeRatio removal (GDD 10.4).
-            Assert.That(SquishyBump.Net.Sync.SyncCodec.WriteSnapshot(host.Snapshot(app.Clock.Tick)).Length, Is.EqualTo(219));
+            // Snapshot carries 9 header bytes + 6 * 37 fighter bytes: 35 plus the dash charge and flags added by PR #145 (GDD 10.4).
+            Assert.That(SquishyBump.Net.Sync.SyncCodec.WriteSnapshot(host.Snapshot(app.Clock.Tick)).Length, Is.EqualTo(231));
             Assert.That(host.Director.Phase, Is.EqualTo(MatchPhase.Countdown));
             Assert.That(app.Clock.Tick, Is.GreaterThan(5u));
         }

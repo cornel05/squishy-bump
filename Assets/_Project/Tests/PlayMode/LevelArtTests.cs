@@ -366,7 +366,8 @@ namespace SquishyBump.Tests.PlayMode
                         if (l3Cannons.Kind(i) == CannonKind.Air && l3Cannons.LockedFireTick(i) < 0) continue;
                         Assert.That(l3Cannons.LockedFireTick(i), Is.GreaterThan(0));
                         var aim = l3Cannons.Aim(i);
-                        Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThan(12f),
+                        // Air gusts now run to the far rim of the ring, so their aim sits on the edge.
+                        Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThanOrEqualTo(12.01f),
                             $"Cannon {i} should aim into the playable disc.");
                     }
 
