@@ -162,23 +162,24 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.DashPending, Is.False);
         }
 
-        [TestCase(1)]
-        [TestCase(25)]
-        public void HeavyDash_EarlyReleaseTravelsOneMeter(int heldTicks)
+        [TestCase(1, 0f)]
+        [TestCase(31, 0.5f)]
+        public void HeavyDash_PartialChargeTravelsProportionalDistance(int heldTicks, float expectedCharge)
         {
             var state = new MotorState();
             for (var i = 0; i < heldTicks; i++) Tick(ref state, Command(dash: true), Floor, "Heavy");
             Tick(ref state, Command(), Floor, "Heavy");
-            Assert.That(state.LaunchedDashCharge, Is.Zero);
-            Assert.That(state.DashStateTicks, Is.EqualTo(15));
+            Assert.That(state.LaunchedDashCharge, Is.EqualTo(expectedCharge).Within(0.01f));
             Assert.That(state.DashCooldownTicks, Is.EqualTo(239));
+            var heavy = Class("Heavy");
             var travel = 0f;
             while (state.DashStateTicks > 0)
             {
                 travel += state.Velocity.z * Dt;
                 Tick(ref state, Command(), Floor, "Heavy");
             }
-            Assert.That(travel, Is.EqualTo(1f).Within(0.001f));
+            var expected = Mathf.Lerp(heavy.QuickDashDistance, heavy.ChargedDashDistance, state.LaunchedDashCharge);
+            Assert.That(travel, Is.EqualTo(expected).Within(0.001f));
         }
 
         [TestCase(true)]

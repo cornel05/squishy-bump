@@ -181,3 +181,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D107 · 05/12/2026** · Playtest vòng 6: intro mở đầu từ trên cao thấy trọn map; cầu lửa model hiển thị 3,2 m (vùng nổ giữ 2,5 m); gió pháo cá thổi hết chiều dài ring; L3 có nước và L1/L3/L4 văng nước khi rơi (chỉ trình diễn); lấy toàn bộ vật lý của PR #145, bỏ hệ số vật lý theo level và theo hạng riêng của nhánh thử. · Phạm vi: GDD 6.1, 7.3, 9.2, 12 · Nguồn: phản hồi playtest ngày 05/12/2026.
 
 **D108 · 06/12/2026** · Nhánh chung giữ cơ chế dash và tutorial 6 bước của PR #145 nhưng nhân thêm hệ số theo màn của ta: lực va chạm (`physicsForceScale`), tốc độ chạy (`moveSpeedScale`) và lực dash trúng (`dashHitScale`) cho L1–L4. Hệ số chỉ đổi tốc độ phóng và xung lực, không đổi quãng dash cố định; tutorial L1 áp cùng hệ số. · Phạm vi: GDD 6.1, 6.3, 9.3 · Nguồn: yêu cầu trực tiếp ngày 06/12/2026.
+
+**D109 · 07/12/2026** · Heavy dash tăng dần theo thời gian giữ Shift: quãng, tốc độ và xung lực húc nội suy tuyến tính từ mức thả nhanh (1 m) tới mức tụ đầy sau 1 giây (3,5 m, 175 N·s). Thay hai mức rời rạc của D98. · Phạm vi: GDD 6.1–6.3, PF03 · Nguồn: phản hồi playtest ngày 07/12/2026.

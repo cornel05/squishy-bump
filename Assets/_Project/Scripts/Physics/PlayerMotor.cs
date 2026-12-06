@@ -174,7 +174,7 @@ namespace SquishyBump.Physics
                 if (state.DashSequence != previousDash)
                 {
                     dashStartPosition = body.position;
-                    dashDistance = state.LaunchedDashCharge > 0f ? fighterClass.ChargedDashDistance : fighterClass.QuickDashDistance;
+                    dashDistance = Mathf.Lerp(fighterClass.QuickDashDistance, fighterClass.ChargedDashDistance, state.LaunchedDashCharge);
                     dashTravelSpeed = Vector3.Dot(state.Velocity, direction);
                     lastDashTravel = 0f;
                     dashStalledTicks = 0;
@@ -215,7 +215,7 @@ namespace SquishyBump.Physics
             if (command.Jump && !s.JumpHeld) s.JumpBufferTicks = pressLife;
             var pressedDash = command.Dash && !s.DashHeld;
             var chargeDash = fighter.DashChargeSeconds > 0f;
-            var fullCharge = false;
+            var charge = 0f;
             var windup = fighter.DashWindupSeconds > 0f;
             if (pressedDash && !chargeDash) s.DashBufferTicks = pressLife;
             s.JumpHeld = command.Jump;
@@ -250,7 +250,8 @@ namespace SquishyBump.Physics
                     s.DashChargeTicks = Mathf.Min(s.DashChargeTicks + 1, requiredTicks);
 
                 launch = s.DashPending && !command.Dash;
-                fullCharge = launch && s.DashChargeTicks >= requiredTicks;
+                // Distance, speed and impact grow with how long Shift was held, up to the full charge.
+                charge = launch ? Mathf.Clamp01(s.DashChargeTicks / (float)requiredTicks) : 0f;
                 if (!command.Dash) s.DashPending = false;
             }
 
@@ -276,16 +277,16 @@ namespace SquishyBump.Physics
                 s.ActiveRepayImpulse = s.StoredDashImpulse;
                 s.ActiveRepaySource = s.StoredDashSource;
                 s.StoredDashImpulse = 0f;
-                s.LaunchedDashCharge = fullCharge ? 1f : 0f;
+                s.LaunchedDashCharge = charge;
                 s.DashSequence++;
                 if (fighter.DashCapacity > 1) s.SpentDashCharges++;
                 if (s.DashCooldownTicks == 0)
                     s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(fighter) / dt);
                 s.DashStateTicks = Mathf.RoundToInt(balance.DashStateSeconds / dt);
-                var distance = fullCharge ? fighter.ChargedDashDistance : fighter.QuickDashDistance;
+                var distance = Mathf.Lerp(fighter.QuickDashDistance, fighter.ChargedDashDistance, charge);
                 if (distance > 0f)
                 {
-                    var speed = (fullCharge ? balance.DashDeltaV(fighter) : balance.QuickDashSpeed(fighter)) * dashScale;
+                    var speed = Mathf.Lerp(balance.QuickDashSpeed(fighter), balance.DashDeltaV(fighter), charge) * dashScale;
                     s.DashStateTicks = Mathf.Max(1, Mathf.RoundToInt(distance / (speed * dt)));
                     s.FixedDashDirection = direction;
                     var launchSpeed = distance / (s.DashStateTicks * dt);
