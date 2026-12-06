@@ -107,6 +107,8 @@ namespace SquishyBump.Hazards
         }
 
         private const float FishBlastFlashSeconds = 0.45f;
+        // Sampling resolution of the gust cone for respawn safety, not a balance value.
+        private const int GustZoneSegments = 8;
         // Fish rules share a fire + air nozzle with a random gust pick. Chaos Core keeps its own fire period and Overdrive.
         private bool UsesFishRotation => fishRules && !chaosPeriod;
         private float BlastRadius => fishRules ? hazards.FishBlastRadius : hazards.BlastRadius;
@@ -134,11 +136,16 @@ namespace SquishyBump.Hazards
                     playingTick >= c.FireTick - Mathf.RoundToInt(hazards.CannonTelegraphSeconds / dt) &&
                     playingTick <= c.FireTick + Mathf.RoundToInt(hazards.AirGustSeconds / dt))
                 {
-                    // Bao tròn bảo thủ nón gió: không chọn một điểm đang nằm trong nón làm điểm hồi sinh.
+                    // Chuỗi vòng tròn bao nón gió: không chọn một điểm đang nằm trong nón làm điểm hồi sinh.
+                    // Một vòng duy nhất sẽ phủ cả đĩa khi gió thổi hết chiều dài ring.
                     var direction = (c.Aim - c.Muzzle).normalized;
-                    var half = c.AirRange * 0.5f;
-                    var width = c.AirRange * Mathf.Tan(c.AirHalfAngle * Mathf.Deg2Rad);
-                    zones.Add(new HazardZone(c.Muzzle + direction * half, Mathf.Sqrt(half * half + width * width)));
+                    var step = c.AirRange / GustZoneSegments;
+                    for (var i = 0; i < GustZoneSegments; i++)
+                    {
+                        var width = step * (i + 1) * Mathf.Tan(c.AirHalfAngle * Mathf.Deg2Rad);
+                        zones.Add(new HazardZone(c.Muzzle + direction * (step * (i + 0.5f)),
+                            Mathf.Sqrt(step * step * 0.25f + width * width)));
+                    }
                 }
             }
             return zones;
