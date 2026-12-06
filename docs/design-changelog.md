@@ -127,3 +127,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D80 · 05/12/2026** · Map 2 miễn đẩy (vật cản và quả khác) 2,5 giây sau GO và sau mỗi lần hồi sinh, để không bị hất khỏi sàn ngay khi xuất hiện. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 05/12/2026.
 
 **D81 · 05/12/2026** · Map 5 thêm một khung gạch ngoài (13×12), bán kính đấu trường 14,5 m, cannon Peashooter cao 3 m đứng trên trụ sát mép bàn. · Phạm vi: GDD 7.3, 7.4, 9.2.5 · Nguồn: phản hồi playtest ngày 05/12/2026.
+
+**D82 · 05/12/2026** · Playtest vòng 6 (nhánh chung): intro mở đầu từ trên cao thấy trọn map; cầu lửa model hiển thị 3,2 m (vùng nổ giữ 2,5 m); gió pháo cá thổi hết chiều dài ring; L3 có nước và L1/L3/L4 văng nước khi rơi (chỉ trình diễn). · Phạm vi: GDD 7.3, 9.2, 12 · Nguồn: phản hồi playtest ngày 05/12/2026.

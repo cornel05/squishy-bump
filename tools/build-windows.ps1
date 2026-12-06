@@ -13,5 +13,4 @@ $code = Invoke-UnityBatch $log @('-quit', '-buildTarget', 'Win64', '-executeMeth
 Select-String -Path $log -Pattern '\[BuildScript\]' | ForEach-Object { Write-Host "  $($_.Line.Trim())" }
 
 if ($code -ne 0 -or -not (Test-Path $exe)) { Write-Host "BUILD: FAIL (exit $code, log: $log)" -ForegroundColor Red; exit 1 }
-Copy-Item (Join-Path $PSScriptRoot 'maps/L*.cmd') (Split-Path $exe)
 Write-Host "BUILD: PASS -> $exe" -ForegroundColor Green
