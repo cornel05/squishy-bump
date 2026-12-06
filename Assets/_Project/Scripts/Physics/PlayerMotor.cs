@@ -88,6 +88,10 @@ namespace SquishyBump.Physics
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
         public bool UseSurfaceVelocity { get; set; } = true;
+        /// <summary>Per-level multiplier on dash launch speed (the fixed dash distance does not change).</summary>
+        public float DashScale { get; set; } = 1f;
+        /// <summary>Per-level multiplier on top speed and acceleration.</summary>
+        public float SpeedScale { get; set; } = 1f;
 
         public void ResetForRespawn(Vector3 position)
         {
@@ -163,7 +167,7 @@ namespace SquishyBump.Physics
                     ? 1 : 2;
             }
             state.Velocity = body.linearVelocity;
-            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime);
+            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime, DashScale, SpeedScale);
             if (IsDashing && state.FixedDashDirection != Vector3.zero)
             {
                 direction = state.FixedDashDirection;
@@ -203,7 +207,7 @@ namespace SquishyBump.Physics
 
         /// <summary>One host tick: jump, dash, then movement (GDD 4.4). Pure, so EditMode tests can drive it.</summary>
         public static void Tick(ref MotorState s, InputCommand command, GroundInfo ground,
-            BalanceProfile balance, ClassProfile fighter, float dt)
+            BalanceProfile balance, ClassProfile fighter, float dt, float dashScale = 1f, float speedScale = 1f)
         {
             var stunned = s.StunTicks > 0;
             // A press counts on its own tick, or for the buffer window when it arrives during stun.
@@ -281,7 +285,7 @@ namespace SquishyBump.Physics
                 var distance = fullCharge ? fighter.ChargedDashDistance : fighter.QuickDashDistance;
                 if (distance > 0f)
                 {
-                    var speed = fullCharge ? balance.DashDeltaV(fighter) : balance.QuickDashSpeed(fighter);
+                    var speed = (fullCharge ? balance.DashDeltaV(fighter) : balance.QuickDashSpeed(fighter)) * dashScale;
                     s.DashStateTicks = Mathf.Max(1, Mathf.RoundToInt(distance / (speed * dt)));
                     s.FixedDashDirection = direction;
                     var launchSpeed = distance / (s.DashStateTicks * dt);
@@ -292,7 +296,7 @@ namespace SquishyBump.Physics
                 else
                 {
                     s.FixedDashDirection = Vector3.zero;
-                    s.Velocity += direction * balance.QuickDashSpeed(fighter);
+                    s.Velocity += direction * (balance.QuickDashSpeed(fighter) * dashScale);
                 }
                 s.AirDashUsed = !ground.Grounded;
                 s.DashBufferTicks = 0;
@@ -304,7 +308,7 @@ namespace SquishyBump.Physics
                 ? balance.MaxAcceleration(fighter, ground.Friction)
                 : balance.MaxAcceleration(fighter, balance.FloorFriction) * balance.AirControl;
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
-            var target = new Vector3(surface.x, 0f, surface.z) + fighter.MaxSpeed * steer;
+            var target = new Vector3(surface.x, 0f, surface.z) + (fighter.MaxSpeed * speedScale) * steer;
             var horizontal = new Vector3(s.Velocity.x, 0f, s.Velocity.z);
             if (s.FixedDashDirection == Vector3.zero || s.DashStateTicks <= 1)
             {
@@ -312,7 +316,7 @@ namespace SquishyBump.Physics
                 // while preserving lateral motion and knockback that interrupts the dash.
                 if (s.DashStateTicks == 1 && !stunned && Vector3.Dot(horizontal, s.FixedDashDirection) > 0f)
                     horizontal += Vector3.Project(target - horizontal, s.FixedDashDirection);
-                else horizontal = Traction(horizontal, target, maxAcceleration * dt);
+                else horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
             }
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 

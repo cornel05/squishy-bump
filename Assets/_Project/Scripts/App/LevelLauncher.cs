@@ -419,7 +419,8 @@ namespace SquishyBump.App
             tutorialCamera = BuildCameraRig(scene, level, bounds.transform.position);
             tutorialInput = new LocalPlayerInput(tutorialCamera, bootstrap.Saved.Bindings);
             Tutorial = new TutorialSession(bootstrap, setup.Tutorial, setup.Balance, bounds, normal, light, heavy, target,
-                tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial);
+                tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial,
+                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
         }
 
         private void FinishTutorial(bool skipped)
@@ -518,7 +519,7 @@ namespace SquishyBump.App
             var roster = lanSurvival ? setup.Roster : MatchRoster();
             Match.Configure(bootstrap, setup.Balance, bounds, FindInScene<RingDrop>(scene), rig, roster,
                 level.LevelNumber, autoHost: false);
-            Match.SetLevelScale(level.FighterVisualScale);
+            Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
             if (lanSurvival)
             {
                 var contestants = survivalRun == null ? null : bootstrap.LobbySelection.Players

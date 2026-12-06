@@ -217,5 +217,37 @@ namespace SquishyBump.Tests.EditMode
 
             Assert.That(hits, Has.Count.EqualTo(6));
         }
+
+        [Test]
+        public void ForceScale_ScalesPushAndDashImpulse()
+        {
+            var a = Body("Normal", 0f, 5f);
+            var b = Body("Normal", 0.9f, 0f);
+            var scaledA = a;
+            var scaledB = b;
+            CollisionResolver.Resolve(ref a, ref b, Balance, out _, out var plain);
+            CollisionResolver.Resolve(ref scaledA, ref scaledB, Balance, out _, out var scaled, forceScale: 1.15f);
+            AssertWithinPercent(scaled, plain * 1.15f);
+        }
+
+        [Test]
+        public void DashHitScale_ScalesOnlyTheDashBranch()
+        {
+            var dash = Body("Normal", 0f, 5f, true);
+            var push = Body("Normal", 0f, 5f);
+            var target = Body("Normal", 0.9f, 0f);
+            var dashTarget = target;
+            var pushTarget = target;
+            var scaledDash = dash;
+            var scaledPush = push;
+            var scaledDashTarget = target;
+            var scaledPushTarget = target;
+            CollisionResolver.Resolve(ref dash, ref dashTarget, Balance, out _, out var dashPlain);
+            CollisionResolver.Resolve(ref scaledDash, ref scaledDashTarget, Balance, out _, out var dashScaled, dashHitScale: 0.65f);
+            CollisionResolver.Resolve(ref push, ref pushTarget, Balance, out _, out var pushPlain);
+            CollisionResolver.Resolve(ref scaledPush, ref scaledPushTarget, Balance, out _, out var pushScaled, dashHitScale: 0.65f);
+            AssertWithinPercent(dashScaled, dashPlain * 0.65f);
+            AssertWithinPercent(pushScaled, pushPlain);
+        }
     }
 }

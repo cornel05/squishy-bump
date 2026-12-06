@@ -87,6 +87,9 @@ namespace SquishyBump.App
         private IReadOnlyList<MatchStanding> confirmedBoard = System.Array.Empty<MatchStanding>();
         private System.Action leaveCompletedSession;
         private float fighterVisualScale = 1f;
+        private float physicsForceScale = 1f;
+        private float moveSpeedScale = 1f;
+        private float dashHitScale = 1f;
         public MatchHud Hud { get; private set; }
         private WorldSnapshot hudSnapshot;
         private ScoreService sessionScores;
@@ -135,9 +138,12 @@ namespace SquishyBump.App
             this.autoHost = autoHost;
         }
 
-        public void SetLevelScale(float visualScale)
+        public void SetLevelScale(float visualScale, float forceScale = 1f, float speed = 1f, float dashHit = 1f)
         {
             fighterVisualScale = visualScale > 0f ? visualScale : 1f;
+            physicsForceScale = forceScale > 0f ? forceScale : 1f;
+            moveSpeedScale = speed > 0f ? speed : 1f;
+            dashHitScale = dashHit > 0f ? dashHit : 1f;
         }
 
         public void ConfigureLanSurvival(IReadOnlyList<LobbyPlayer> contestants, System.Action leave)
@@ -332,6 +338,8 @@ namespace SquishyBump.App
             bootstrap.LockLanRoster();
             resolver = gameObject.AddComponent<CollisionResolver>();
             resolver.Configure(balance);
+            resolver.ForceScale = physicsForceScale;
+            resolver.DashHitScale = dashHitScale;
             fighterPhysics = new FighterPhysicsAdapter(resolver);
             snapshotEveryTicks = Mathf.Max(1, Mathf.RoundToInt(balance.InputRateHz / balance.SnapshotRateHz));
 
@@ -355,10 +363,12 @@ namespace SquishyBump.App
                 if (sphere != null) sphere.radius *= fighterVisualScale;
                 if (f.Visual != null) f.Visual.SetVisualScale(fighterVisualScale);
                 f.SpawnPosition = spawnPosition;
+                f.Motor.DashScale = physicsForceScale;
+                f.Motor.SpeedScale = moveSpeedScale;
                 fighters.Add(f);
                 var profile = singleProfiles.TryGetValue(id, out var assigned) ? assigned : botProfile;
                 if (id >= FirstBotId && profile != null)
-                { f.BotTier = profile.Tier; bots[id] = new BotBrain(profile, id, seed, f.Motor.FighterClass, balance); }
+                { f.BotTier = profile.Tier; bots[id] = new BotBrain(profile, id, seed, f.Motor.FighterClass, balance, moveSpeedScale, physicsForceScale); }
                 resolver.Register(f.Id, f.Motor);
                 fighterPhysics.Add(f.Id, f.Motor);
                 if (id != 0 && id < FirstBotId) inboxes[id] = new InputInbox();

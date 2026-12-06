@@ -64,6 +64,11 @@ namespace SquishyBump.Physics
 
         [SerializeField] private BalanceProfile balance;
 
+        /// <summary>Per-level multiplier on every received impulse (not on a stored Repay).</summary>
+        public float ForceScale = 1f;
+        /// <summary>Per-level multiplier on the dash-impact branch only.</summary>
+        public float DashHitScale = 1f;
+
         private sealed class Entry
         {
             public ulong Id;
@@ -142,7 +147,7 @@ namespace SquishyBump.Physics
             }
 
             hits.Clear();
-            ResolveAll(bodies, active.Count, balance, hits, active, tick, fixedDeltaTime);
+            ResolveAll(bodies, active.Count, balance, hits, active, tick, fixedDeltaTime, ForceScale, DashHitScale);
 
             for (var i = 0; i < active.Count; i++)
             {
@@ -162,11 +167,12 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>Tests every pair once, in index order (15 pairs for six fighters). Pure.</summary>
-        public static void ResolveAll(FighterBody[] bodies, int count, BalanceProfile balance, List<BodyHit> hits)
-            => ResolveAll(bodies, count, balance, hits, null, 0, 0f);
+        public static void ResolveAll(FighterBody[] bodies, int count, BalanceProfile balance, List<BodyHit> hits,
+            float forceScale = 1f, float dashHitScale = 1f)
+            => ResolveAll(bodies, count, balance, hits, null, 0, 0f, forceScale, dashHitScale);
 
         private static void ResolveAll(FighterBody[] bodies, int count, BalanceProfile balance, List<BodyHit> hits,
-            List<Entry> entries, int tick, float fixedDeltaTime)
+            List<Entry> entries, int tick, float fixedDeltaTime, float forceScale, float dashHitScale)
         {
             for (var a = 0; a < count; a++)
             for (var b = a + 1; b < count; b++)
@@ -176,7 +182,7 @@ namespace SquishyBump.Physics
                     bodies[a].RepeatDashImpactScale = RepeatScale(entries[a], entries[b].Id, bodies[a].Dashing, tick, fixedDeltaTime);
                     bodies[b].RepeatDashImpactScale = RepeatScale(entries[b], entries[a].Id, bodies[b].Dashing, tick, fixedDeltaTime);
                 }
-                if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB)) continue;
+                if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB, forceScale, dashHitScale)) continue;
                 if (impulseA >= balance.HitThreshold) hits.Add(new BodyHit(a, b, impulseA, KnockbackMass(bodies[b], bodies[a], balance)));
                 if (impulseB >= balance.HitThreshold) hits.Add(new BodyHit(b, a, impulseB, KnockbackMass(bodies[a], bodies[b], balance)));
                 if (entries != null)
@@ -205,19 +211,21 @@ namespace SquishyBump.Physics
             attacker.LastDashHitTick = tick;
         }
 
-        private static float ImpactImpulse(ref FighterBody attacker, ulong targetId, BalanceProfile balance, float impulse)
+        private static float ImpactImpulse(ref FighterBody attacker, ulong targetId, BalanceProfile balance, float impulse,
+            float forceScale, float dashHitScale)
         {
-            if (!attacker.Dashing) return impulse * (attacker.Class != null ? attacker.Class.PushImpactScale : 1f);
+            if (!attacker.Dashing) return impulse * (attacker.Class != null ? attacker.Class.PushImpactScale : 1f) * forceScale;
             if (attacker.RepayImpulse > 0f && attacker.Class != null)
             {
                 var repay = attacker.RepayImpulse;
                 attacker.RepayImpulse = 0f;
                 return targetId == attacker.RepaySource ? repay * attacker.Class.DashRepaySameTargetScale : repay;
             }
-            var quick = impulse * balance.DashBonus * (attacker.Class != null ? attacker.Class.DashImpactScale : 1f);
-            return attacker.Class != null && attacker.Class.ChargedDashImpactImpulse > 0f
+            var quick = impulse * balance.DashBonus * (attacker.Class != null ? attacker.Class.DashImpactScale : 1f) * dashHitScale;
+            var dash = attacker.Class != null && attacker.Class.ChargedDashImpactImpulse > 0f
                 ? Mathf.Lerp(quick, attacker.Class.ChargedDashImpactImpulse, attacker.DashCharge)
                 : quick * Mathf.Max(1f, attacker.RepeatDashImpactScale);
+            return dash * forceScale;
         }
 
         private static float KnockbackMass(FighterBody attacker, FighterBody receiver, BalanceProfile balance) =>
@@ -230,7 +238,7 @@ namespace SquishyBump.Physics
         /// Returns false when the spheres do not touch.
         /// </summary>
         public static bool Resolve(ref FighterBody a, ref FighterBody b, BalanceProfile balance,
-            out float impulseA, out float impulseB)
+            out float impulseA, out float impulseB, float forceScale = 1f, float dashHitScale = 1f)
         {
             impulseA = impulseB = 0f;
             var offset = b.Position - a.Position;
@@ -252,8 +260,8 @@ namespace SquishyBump.Physics
                 var knockbackInverseB = 1f / KnockbackMass(a, b, balance);
                 var baseA = closingImpulse / (knockbackInverseA + inverseB);
                 var baseB = closingImpulse / (inverseA + knockbackInverseB);
-                impulseA = ImpactImpulse(ref b, a.Id, balance, baseA);
-                impulseB = ImpactImpulse(ref a, b.Id, balance, baseB);
+                impulseA = ImpactImpulse(ref b, a.Id, balance, baseA, forceScale, dashHitScale);
+                impulseB = ImpactImpulse(ref a, b.Id, balance, baseB, forceScale, dashHitScale);
                 a.Velocity -= impulseA * knockbackInverseA * normal;
                 b.Velocity += impulseB * knockbackInverseB * normal;
             }

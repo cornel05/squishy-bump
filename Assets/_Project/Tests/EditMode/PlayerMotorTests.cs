@@ -336,5 +336,33 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
             Assert.That(state.DashCooldownTicks, Is.Zero);
         }
+
+        [Test]
+        public void SpeedScale_RaisesTopSpeed()
+        {
+            var normal = new MotorState();
+            var faster = new MotorState();
+            var fighter = Class("Normal");
+            var command = Command(Vector2.up);
+            for (var i = 0; i < 120; i++)
+            {
+                PlayerMotor.Tick(ref normal, command, Floor, Balance, fighter, Dt);
+                PlayerMotor.Tick(ref faster, command, Floor, Balance, fighter, Dt, speedScale: 1.3f);
+            }
+            Assert.That(faster.Velocity.z, Is.EqualTo(fighter.MaxSpeed * 1.3f).Within(1e-3f));
+            Assert.That(faster.Velocity.z, Is.GreaterThan(normal.Velocity.z));
+        }
+
+        [Test]
+        public void DashScale_RaisesLaunchSpeedButKeepsFixedDashDistance()
+        {
+            var fighter = Class("Light");
+            var plain = new MotorState();
+            var scaled = new MotorState();
+            PlayerMotor.Tick(ref plain, Command(Vector2.up, dash: true), Floor, Balance, fighter, Dt);
+            PlayerMotor.Tick(ref scaled, Command(Vector2.up, dash: true), Floor, Balance, fighter, Dt, dashScale: 1.15f);
+            Assert.That(scaled.Velocity.z, Is.GreaterThanOrEqualTo(plain.Velocity.z));
+            Assert.That(scaled.DashStateTicks, Is.LessThanOrEqualTo(plain.DashStateTicks));
+        }
     }
 }

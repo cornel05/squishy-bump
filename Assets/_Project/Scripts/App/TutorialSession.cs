@@ -29,6 +29,7 @@ namespace SquishyBump.App
         private readonly Material markerMaterial, toyMaterial;
         private readonly float toyRadius;
         private float playerRadius;
+        private readonly float forceScale, speedScale;
         private float dashImpactPreview;
         private float demonstrationLead, lightComboSeconds;
         private bool lightFirstHitPending, incomingDashStarted, incomingDashHit, repayReady;
@@ -40,14 +41,18 @@ namespace SquishyBump.App
         public TutorialSession(GameplayBootstrap owner, TutorialProfile data, BalanceProfile balance,
             TrainingRingBounds bounds, GameObject normal, GameObject light, GameObject heavy, GameObject targetPrefab,
             CameraRig camera, Transform parent,
-            Func<InputCommand> input, Action<bool> onFinished)
+            Func<InputCommand> input, Action<bool> onFinished,
+            float levelForceScale = 1f, float levelSpeedScale = 1f, float levelDashHitScale = 1f)
         {
+            forceScale = levelForceScale; speedScale = levelSpeedScale;
             app = owner; profile = data; arena = bounds; sample = input; finished = onFinished;
             root = new GameObject("Tutorial props (không thuộc roster)"); root.transform.SetParent(parent, false);
             normalPrefab = normal; lightPrefab = light; heavyPrefab = heavy; this.camera = camera;
             resolver = root.AddComponent<CollisionResolver>(); resolver.Configure(balance);
+            resolver.ForceScale = levelForceScale; resolver.DashHitScale = levelDashHitScale;
             SpawnPlayer(normalPrefab);
             dashTarget = UnityEngine.Object.Instantiate(targetPrefab, root.transform).GetComponent<PlayerMotor>();
+            dashTarget.DashScale = forceScale; dashTarget.SpeedScale = speedScale;
             resolver.Register(DashTargetId, dashTarget);
             resolver.Hit += OnHit;
             dashTarget.gameObject.SetActive(false);
@@ -159,6 +164,7 @@ namespace SquishyBump.App
             }
             player = UnityEngine.Object.Instantiate(prefab, root.transform).GetComponent<PlayerMotor>();
             playerRadius = player.GetComponent<SphereCollider>().radius;
+            player.DashScale = forceScale; player.SpeedScale = speedScale;
             ResetPlayer();
             resolver.Register(PlayerId, player);
             if (camera != null) camera.Follow(player.transform);
