@@ -108,15 +108,16 @@ namespace SquishyBump.Tests.PlayMode
             var cannons = Object.FindFirstObjectByType<Cannons>();
             cannons.Bind(null, new EmptyFighters());
             var hints = new List<BotHazardWarning>();
-            for (var t = 1; t <= 270; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
-            cannons.CollectBotWarnings(hints, 270, 1f / 60);
+            // D69: first fire shot launches at 4 s (tick 240) after 1 s of glowing; the first gust locks at tick 420.
+            for (var t = 1; t <= 239; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
+            cannons.CollectBotWarnings(hints, 239, 1f / 60);
             Assert.That(hints.Any(h => h.Shape == BotHazardShape.Circle), Is.False,
                 "Nòng pháo đang sáng nhưng marker chưa hiện: không lộ điểm rơi cho bot.");
-            for (var t = 271; t <= 300; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
-            hints.Clear(); cannons.CollectBotWarnings(hints, 300, 1f / 60);
+            for (var t = 240; t <= 270; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
+            hints.Clear(); cannons.CollectBotWarnings(hints, 270, 1f / 60);
             Assert.That(hints.Any(h => h.Shape == BotHazardShape.Circle && h.SecondsUntilImpact > 0), Is.True);
-            for (var t = 301; t <= 400; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
-            hints.Clear(); cannons.CollectBotWarnings(hints, 400, 1f / 60);
+            for (var t = 271; t <= 430; t++) cannons.StepOnHost(t, (uint)t, 1f / 60);
+            hints.Clear(); cannons.CollectBotWarnings(hints, 430, 1f / 60);
             Assert.That(hints.Any(h => h.Awareness == BotAwareness.Cannons && h.Shape == BotHazardShape.Cone), Is.True);
             Assert.That(hints.Any(h => h.Awareness == BotAwareness.BurningPatches && h.SecondsUntilImpact == 0), Is.True);
         }
