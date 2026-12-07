@@ -33,6 +33,23 @@ namespace SquishyBump.Core
         [SerializeField] private bool supportsGoldenCentreRing;
         [SerializeField] private float goldenCentreRingRadius = 2.5f;
 
+        [Header("Presentation overrides (optional; <= 0 keeps profile default)")]
+        [SerializeField] private float fighterVisualScale = 1f;
+        [SerializeField] private float physicsForceScale = 1f;
+        [SerializeField] private float moveSpeedScale = 1f;
+        [SerializeField] private float dashHitScale = 1f;
+        [SerializeField] private float cameraDistanceOverride;
+        [SerializeField] private float cameraPitchOverride;
+        [SerializeField] private float cameraPitchMinOverride;
+        [SerializeField] private float cameraPitchMaxOverride;
+        [SerializeField] private bool faceCenterOnSpawn;
+        [SerializeField] private float overviewRadius;
+        [SerializeField] private float overviewHeight;
+        [Tooltip("Intro flyover: first-frame camera distance, far enough to show the whole map (0 = profile scale).")]
+        [SerializeField] private float overviewStartDistance;
+        [Tooltip("Seconds after GO and after each respawn with no obstacle or fruit pushes.")]
+        [SerializeField] private float spawnShieldSeconds;
+
         public int LevelNumber => levelNumber;
         public string ArenaName => arenaName;
         public string ScenePath => scenePath;
@@ -44,5 +61,18 @@ namespace SquishyBump.Core
         public bool SupportsOverdrive => supportsOverdrive;
         public bool SupportsGoldenCentreRing => supportsGoldenCentreRing;
         public float GoldenCentreRingRadius => goldenCentreRingRadius;
+        public float FighterVisualScale => fighterVisualScale > 0f ? fighterVisualScale : 1f;
+        public float PhysicsForceScale => physicsForceScale > 0f ? physicsForceScale : 1f;
+        public float MoveSpeedScale => moveSpeedScale > 0f ? moveSpeedScale : 1f;
+        public float DashHitScale => dashHitScale > 0f ? dashHitScale : 1f;
+        public float CameraDistanceOverride => cameraDistanceOverride;
+        public float CameraPitchOverride => cameraPitchOverride;
+        public float CameraPitchMinOverride => cameraPitchMinOverride;
+        public float CameraPitchMaxOverride => cameraPitchMaxOverride;
+        public bool FaceCenterOnSpawn => faceCenterOnSpawn;
+        public float SpawnShieldSeconds => spawnShieldSeconds;
+        public float OverviewRadius => overviewRadius > 0f ? overviewRadius : arenaRadiusMeters * 1.5f;
+        public float OverviewHeight => overviewHeight > 0f ? overviewHeight : arenaRadiusMeters * 1.4f;
+        public float OverviewStartDistance => overviewStartDistance;
     }
 }

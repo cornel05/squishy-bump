@@ -4,6 +4,11 @@
 
 ## 6.1 Design quantities and initial balance values
 
+**Cân bằng hiện hành (D86–D87).** Trên đường trống, Light dash ngay 2,2 m, Normal chuẩn bị 0,2 giây rồi dash 2 m. Heavy giữ Shift rồi nhả để dash 1 m, hoặc 3,5 m nếu đã tụ đủ 1 giây. Bị choáng, rời sân khi đang tụ hoặc hồi sinh sẽ hủy tụ. Pha phóng kết thúc khi nhân vật đã đi đủ quãng dash thực tế, hoặc dừng sớm nếu bị chặn hay choáng. Hồi chiêu tính từ lúc phóng: Heavy 4 giây, Normal 2,5 giây, Light 1,5 giây. Cú húc Heavy tụ đầy truyền 175 N·s. Cú ngắn dùng hệ số dash ×1,18. Hệ số dash của Normal và Light là 1,10 và 1,08. Hệ số push thường Heavy, Normal, Light lần lượt là 1,12, 1,15 và 1,22. Cùng tốc độ tiếp cận và mục tiêu, Light vẫn đẩy yếu hơn Heavy và Normal. Hệ số theo màn (D108) nhân lên trên các con số này: lực va chạm, tốc độ chạy và lực dash trúng của L1–L4; quãng dash cố định không đổi.
+
+**Dash Light (D89–D90, D92).** Light có một lượt dash với hồi chiêu 1,5 giây. Khi hai lần dash liên tiếp trúng cùng mục tiêu trong vòng 4 giây tính từ cú trúng trước, cú sau tính xung lực cơ sở theo khối lượng mục tiêu Normal rồi nhân đôi. Vận tốc văng ban đầu và thời gian choáng cũng dùng khối lượng Normal. Dash hụt hoặc đổi mục tiêu ngắt chuỗi.
+
+
 These starting values are stored in the BalanceProfile and ClassProfile assets and are tuned through playtests. Every change is recorded in the change log with its reason.
 
 | System | Quantity | Initial value | Purpose |
@@ -55,6 +60,8 @@ Ice. On ice tiles μ drops from 0.6 to 0.3, so a_max halves. Reaching full speed
 The character visual (RollVisual) is a child of the spherical physics body. Replacing the earlier rolling-sphere prototype (D39), the six animal fighters stay upright and rotate smoothly to face their horizontal movement direction instead of rolling head-over-heels, while the parent collider and camera never roll. A jelly squash-and-stretch (scale 1.15 × 0.85 for 0.12 s) plays on take-offs, landings and hits. In addition to weight-class sizing (r = 0.60 / 0.50 / 0.45 m), the visual model applies a per-map visual scale (L1 0.95×, L2 0.80×, L3 0.60×, L4 0.90×, L5 0.85×) to fit each Creative arena's proportions; both squash and per-map scale are visual only and never alter the physics collider.
 
 ## 6.3 Collisions and Wobble knockback
+
+**Dash Repay Normal (D97).** Normal lưu xung lực và người gây cú dash trúng gần nhất. Lần dash tiếp theo tiêu lượt Repay khi phóng. Va chạm trúng đầu tiên dùng ×1,5 xung lực đã nhận nếu trúng người gây cú dash trước, hoặc ×1 nếu trúng người khác. Dash hụt sẽ mất lượt Repay và hồi sinh xóa lượt đã lưu.
 
 Fighter-to-fighter contacts are not left to PhysX: fighters are on a layer that ignores other fighters, and the CollisionResolver tests the 15 possible pairs of six fighters each tick. For a pair A, B with centres p_A, p_B, contact exists when |p_B − p_A| < r_A + r_B. With the unit normal n = (p_B − p_A) / |p_B − p_A| and relative velocity v_rel = v_B − v_A, the fighters are approaching when v_rel · n < 0, and the impulse is:
 

@@ -25,12 +25,15 @@ namespace SquishyBump.Editor
     {
         private const string ProjectRoot = "Assets/_Project";
         private const string ArtRoot = ProjectRoot + "/Art/Levels";
+        private const string L2OuterRingMeshPath = ArtRoot + "/L2/OuterRing.asset";
         private const string IceTileMeshPath = ArtRoot + "/L4/IceTile.asset";
         private const float L1IslandY = -6.636805f;
         private const float L1IslandScale = 2.6653836f;
         private const float L1SandTopOffset = 0.02f;
         private const float L1SandSkirtDepth = 0.39f;
         private const float L1WaterY = RingDrop.InitialWaterY;
+        private const float L3WaterDepth = 1.5f;
+        private const float L3WaterRadius = 24f;
         private static readonly Vector3 WaterPlaneScale = new Vector3(4.361233f, 1f, 7.202643f);
 
         private static readonly HashSet<string> L4StaticTileNames = CreateL4StaticTileNames();
@@ -222,6 +225,12 @@ namespace SquishyBump.Editor
             FitArt(root, copper.bounds, ringBounds, coverDepth: false);
             UnityEngine.Physics.SyncTransforms();
 
+            // Close the circular visual gap between Cylinder.001 (turntable) and Cylinder (outer ring).
+            var copperFilter = copper.GetComponent<MeshFilter>()
+                ?? throw new InvalidOperationException("Missing MeshFilter on L2 Cylinder.");
+            var innerLocalRadius = (hazards.TurntableRadius - 0.03f) / copper.transform.lossyScale.x;
+            copperFilter.sharedMesh = BakeAndSaveL2OuterRingMesh(copperFilter.sharedMesh, innerLocalRadius);
+
             center.transform.localScale *= turntableBounds.size.x / center.bounds.size.x;
             UnityEngine.Physics.SyncTransforms();
             AlignTop(center, turntableBounds, 0.002f);
@@ -243,9 +252,40 @@ namespace SquishyBump.Editor
             binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts);
             EditorUtility.SetDirty(binder);
 
+            AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
+        }
+
+        private const float FishModelScale = 0.7f;
+        private const float L5CannonHeight = 3f;
+        private const float L5CannonEdgeGap = 1.2f;
+        private const float L5NozzleScale = 0.45f; // a coloured ring on the snout, not a barrel over the head
+
+        private static void AddPillar(Renderer cannon, float groundY, Material material)
+        {
+            var model = cannon.bounds;
+            var pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(pillar.GetComponent<Collider>()); // scenery only
+            pillar.name = "Cannon pillar";
+            pillar.transform.position = new Vector3(model.center.x, (groundY + model.min.y) * 0.5f, model.center.z);
+            pillar.transform.localScale = new Vector3(1.4f, model.min.y - groundY, 1.4f);
+            pillar.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        private static Renderer CloneRenderer(Renderer source, string name)
+        {
+            var clone = Object.Instantiate(source.gameObject, source.transform.parent).GetComponent<Renderer>();
+            clone.name = name;
+            return clone;
+        }
+
+        private static void ScaleAboutCentre(Renderer renderer, float factor)
+        {
+            var centre = renderer.bounds.center;
+            renderer.transform.localScale *= factor;
+            renderer.transform.position += centre - renderer.bounds.center;
         }
 
         [MenuItem("Squishy Bump/Build Level Art/L3 (Cannon Court)")]
@@ -275,10 +315,28 @@ namespace SquishyBump.Editor
             var centerSphere = renderers.SingleOrDefault(r => r.name == "Sphere");
             if (centerSphere != null) centerSphere.enabled = false;
 
-            var fishNames = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" };
-            var mounts = fishNames.Select((name, index) =>
+            // Water in the recessed bowl between the disc and the red shell; the shell hides the outer edge.
+            var water = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            water.name = "Water";
+            Object.DestroyImmediate(water.GetComponent<Collider>());
+            water.transform.position = targetTop + Vector3.down * L3WaterDepth;
+            water.transform.localScale = new Vector3(L3WaterRadius * 2f, 0.01f, L3WaterRadius * 2f);
+            water.GetComponent<Renderer>().sharedMaterial = LoadAsset<Material>($"{ArtRoot}/L1/Water.mat");
+
+            float Angle(Renderer r) => Mathf.Atan2(r.bounds.center.x - targetTop.x, r.bounds.center.z - targetTop.z) * Mathf.Rad2Deg;
+            var fishModels = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" }
+                .Select(name => renderers.Single(renderer => renderer.name == name)).ToList();
+            fishModels.Add(CloneRenderer(fishModels[0], "Cube.001 extra"));
+            fishModels.Add(CloneRenderer(fishModels[2], "Cube.005 extra"));
+            var firstAngle = Angle(fishModels[0]);
+            // Six mounts, 60° apart, clockwise from the first authored fish.
+            var order = new[] { 0, 1, 4, 2, 3, 5 };
+            var mounts = order.Select((modelIndex, index) =>
             {
-                var fish = renderers.Single(renderer => renderer.name == name).transform;
+                var model3 = fishModels[modelIndex];
+                var fish = model3.transform;
+                fish.RotateAround(targetTop, Vector3.up, Mathf.DeltaAngle(Angle(model3), firstAngle + index * 60f));
+                ScaleAboutCentre(model3, FishModelScale);
                 var mouth = new GameObject("Cannon mouth").transform;
                 mouth.SetParent(fish, false);
                 mouth.localPosition = new Vector3(0f, -0.16f, 0.96f);
@@ -291,7 +349,7 @@ namespace SquishyBump.Editor
                 };
             }).ToArray();
             Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, target.extents.x,
-                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"));
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), FishModelScale);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
@@ -371,12 +429,56 @@ namespace SquishyBump.Editor
 
             FitArt(root, BoundsOf(board), iceBounds, coverDepth: true);
             UnityEngine.Physics.SyncTransforms();
-
-            var entries = board.Select(brick => new LevelArtBinder.IceBrickEntry
+            // Art is fitted to the authored four-ring size; the Chaos field is wider and the extra cells are carriers.
+            var allBricks = board.Concat(AddBrickFrame(board)).ToArray();
+            var entries = allBricks.Select(brick => new LevelArtBinder.IceBrickEntry
             {
                 Renderer = brick,
                 Color = ReadArtColor(brick.sharedMaterial),
             }).ToArray();
+            UnityEngine.Physics.SyncTransforms();
+
+            // Object_20 and Object_20.001 are the authored cannons; two clones fill north and south. The third model stays decorative.
+            Debug.Log("[LevelArtSceneBuilder] L5 non-brick renderers: " +
+                string.Join(", ", renderers.Except(board).Select(renderer => renderer.name)));
+            var fish = new[] { "Object_20", "Object_20.001" }
+                .Select(name => renderers.Single(renderer => renderer.name == name))
+                .OrderBy(renderer => renderer.bounds.center.x).ToList();
+            fish.Add(CloneRenderer(fish[0], "Object_20 extra"));
+            fish.Add(CloneRenderer(fish[1], "Object_20.001 extra"));
+            var angles = new[] { 270f, 90f, 0f, 180f };
+            var hazardProfile = LoadAsset<HazardProfile>($"{ProjectRoot}/Data/Hazards/HazardProfile.asset");
+            var heights = fish.Select(renderer => renderer.bounds.size.y).ToArray(); // before any turn
+            UnityEngine.Physics.SyncTransforms();
+            var field = BoundsOf(allBricks);
+            // The scenery baseplate sits far below the floating board; pillars stand on it.
+            var ground = renderers.Single(r => r.name == "375_mod_Green_0");
+            var mounts = fish.Select((renderer, index) =>
+            {
+                var angle = angles[index];
+                // Clones turn with their new slot so the barrel still faces the centre.
+                if (index >= 2) renderer.transform.RotateAround(renderer.bounds.center, Vector3.up, angle - angles[index - 2]);
+                var mouth = new GameObject("Cannon mouth").transform;
+                mouth.SetParent(renderer.transform, false);
+                // Local centre of the barrel lip, measured on the imported cannon mesh.
+                mouth.localPosition = new Vector3(-18.24646f, 19.10247f, 0f);
+                // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
+                renderer.transform.localScale *= L5CannonHeight / heights[index];
+                // Just outside the board edge on each side.
+                var half = angle % 180f == 0f ? field.extents.z : field.extents.x;
+                var muzzle = Cannons.Compass(angle) * (half + L5CannonEdgeGap) +
+                    Vector3.up * hazardProfile.CannonMuzzleHeight;
+                renderer.transform.position += muzzle - mouth.position;
+                AddPillar(renderer, ground.bounds.max.y, ground.sharedMaterial);
+                return new Cannons.Mount
+                {
+                    Kind = index % 2 == 0 ? CannonKind.Air : CannonKind.Fire,
+                    AngleDegrees = angle,
+                    Mouth = mouth,
+                };
+            }).ToArray();
+            Object.FindFirstObjectByType<Cannons>().ConfigureFishMounts(mounts, Mathf.Max(field.extents.x, field.extents.z),
+                LoadAsset<Material>("Assets/_Project/Data/TrainingRing/Band1.mat"), L5NozzleScale);
 
             var binder = root.AddComponent<LevelArtBinder>();
             binder.ConfigureIceBricks(entries);
@@ -385,6 +487,42 @@ namespace SquishyBump.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
+        }
+
+        // One more ring of bricks on the art's own square grid, so new floor never overlaps the authored bricks.
+        // Authored notches along the old edge are filled too; only the inner ones stay as small pits.
+        private static List<Renderer> AddBrickFrame(Renderer[] board)
+        {
+            var minX = board.Min(b => b.bounds.center.x);
+            var minZ = board.Min(b => b.bounds.center.z);
+            var width = board.Max(b => b.bounds.center.x) - minX;
+            var depth = board.Max(b => b.bounds.center.z) - minZ;
+            // Bricks are square and sit one footprint apart.
+            var footprint = board[0].bounds.size.x;
+            var columns = Mathf.RoundToInt(width / footprint);
+            var rows = Mathf.RoundToInt(depth / footprint);
+            var pitch = new Vector2(width / columns, depth / rows);
+            (int I, int J) Cell(Renderer b) => (Mathf.RoundToInt((b.bounds.center.x - minX) / pitch.x),
+                Mathf.RoundToInt((b.bounds.center.z - minZ) / pitch.y));
+
+            var frame = new List<Renderer>();
+            var taken = new HashSet<(int, int)>(board.Select(Cell));
+            for (var i = -1; i <= columns + 1; i++)
+            for (var j = -1; j <= rows + 1; j++)
+            {
+                var oldEdgeOrFrame = i <= 0 || i >= columns || j <= 0 || j >= rows;
+                if (!oldEdgeOrFrame || taken.Contains((i, j))) continue;
+                var target = new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
+                // Same checker parity keeps the colour and height pattern.
+                var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0)
+                    .OrderBy(b => Vector2.Distance(new Vector2(b.bounds.center.x, b.bounds.center.z), target))
+                    .ThenBy(b => b.name, StringComparer.Ordinal).First();
+                var clone = CloneRenderer(source, $"Brick2x_frame_{frame.Count}");
+                clone.transform.position += new Vector3(target.x - source.bounds.center.x, 0f,
+                    target.y - source.bounds.center.z);
+                frame.Add(clone);
+            }
+            return frame;
         }
 
         [MenuItem("Squishy Bump/Repair L1 Default Materials")]
@@ -920,6 +1058,50 @@ namespace SquishyBump.Editor
             for (var i = 0; i < spawns.Length; i++)
                 list.GetArrayElementAtIndex(i).objectReferenceValue = spawns[i];
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Mesh BakeAndSaveL2OuterRingMesh(Mesh source, float targetInnerLocalRadius)
+        {
+            var baked = Object.Instantiate(source);
+            baked.name = "L2OuterRing";
+            var vertices = baked.vertices;
+            var uv0 = baked.uv;
+            var uv1 = baked.uv2;
+            var uvCenter = new Vector2(0.5f, 0.5f);
+
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                var v = vertices[i];
+                var r = Mathf.Sqrt(v.x * v.x + v.z * v.z);
+                if (r <= 0.001f || r >= 3.8f) continue;
+                var scale = targetInnerLocalRadius / r;
+                v.x *= scale;
+                v.z *= scale;
+                vertices[i] = v;
+                if (uv0 != null && uv0.Length == vertices.Length)
+                    uv0[i] = uvCenter + (uv0[i] - uvCenter) * scale;
+                if (uv1 != null && uv1.Length == vertices.Length)
+                    uv1[i] = uvCenter + (uv1[i] - uvCenter) * scale;
+            }
+
+            baked.vertices = vertices;
+            if (uv0 != null && uv0.Length == vertices.Length) baked.uv = uv0;
+            if (uv1 != null && uv1.Length == vertices.Length) baked.uv2 = uv1;
+            baked.RecalculateBounds();
+            baked.RecalculateTangents();
+
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(L2OuterRingMeshPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(baked, existing);
+                Object.DestroyImmediate(baked);
+                EditorUtility.SetDirty(existing);
+                return existing;
+            }
+
+            EnsureFolder(Path.GetDirectoryName(L2OuterRingMeshPath));
+            AssetDatabase.CreateAsset(baked, L2OuterRingMeshPath);
+            return baked;
         }
 
         private static (Bounds FieldBounds, Vector3 TileSize) ComputeIceFieldBounds(IceProfile profile)

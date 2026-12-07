@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SquishyBump.Core;
 using SquishyBump.Net.Sync;
+using SquishyBump.Physics;
 using SquishyBump.Presentation;
 using Unity.Netcode;
 using UnityEngine;
@@ -23,19 +24,21 @@ namespace SquishyBump.App
         private readonly LocalPlayerInput input;
         private readonly SnapshotBuffer buffer;
         private readonly float tickSeconds;
+        private readonly float fighterVisualScale;
         private readonly List<InputCommand> recent = new();
         private readonly Dictionary<ushort, GameObject> views = new();
         private readonly Dictionary<ushort, Renderer[]> visibleRenderers = new();
         private readonly Dictionary<ushort, RollVisual> visuals = new();
 
         public MatchClientView(GameplayBootstrap bootstrap, GameObject[] prefabs, CameraRig cameraRig,
-            LocalPlayerInput input, BalanceProfile balance)
+            LocalPlayerInput input, BalanceProfile balance, float fighterVisualScale = 1f)
         {
             this.bootstrap = bootstrap;
             manager = bootstrap.GetComponent<NetworkManager>();
             this.prefabs = prefabs;
             this.cameraRig = cameraRig;
             this.input = input;
+            this.fighterVisualScale = fighterVisualScale > 0f ? fighterVisualScale : 1f;
             tickSeconds = 1f / balance.FixedStepHz;
             buffer = new SnapshotBuffer(tickSeconds, balance.InterpolationBufferSeconds);
             bootstrap.Sync.SnapshotReceived += OnSnapshot;
@@ -79,7 +82,9 @@ namespace SquishyBump.App
                     foreach (var c in view.GetComponents<Collider>()) c.enabled = false;
                     views[f.Id] = view;
                     visibleRenderers[f.Id] = view.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
-                    visuals[f.Id] = view.GetComponentInChildren<RollVisual>();
+                    var visual = view.GetComponentInChildren<RollVisual>();
+                    if (visual != null) visual.SetVisualScale(fighterVisualScale);
+                    visuals[f.Id] = visual;
                     ViewSpawned?.Invoke(f.Id, view);
                     if (f.Id == own && cameraRig != null) cameraRig.Follow(view.transform);
                 }
@@ -87,7 +92,10 @@ namespace SquishyBump.App
                 {
                     view.transform.position = position;
                     if (visuals.TryGetValue(f.Id, out var visual) && visual != null)
-                        visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0);
+                    {
+                        visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0,
+                            view.GetComponent<PlayerMotor>().Class.DashChargeSeconds > 0f);
+                    }
                 }
                 view.SetActive((f.Flags & (FighterFlags.Out | FighterFlags.Respawning)) == 0 &&
                     !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id));

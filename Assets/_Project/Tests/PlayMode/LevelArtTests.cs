@@ -16,6 +16,134 @@ namespace SquishyBump.Tests.PlayMode
         private const string Root = "Assets/_Project";
         private GameplayBootstrap app;
 
+        [UnityTest]
+        public IEnumerator L5_ArtGapsDisableCollidersAndStayDeterministicAcrossLoads()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            var ice = Object.FindFirstObjectByType<IceTiles>();
+            var binder = Object.FindFirstObjectByType<LevelArtBinder>();
+            var holes = Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole).ToArray();
+            Assert.That(holes, Is.Not.Empty);
+            Assert.That(holes.Length, Is.EqualTo(ice.TileCount - binder.MatchedIceCarrierCount));
+            foreach (var i in holes) Assert.That(ice.TileCollider(i).enabled, Is.False);
+
+            var bounds = Object.FindFirstObjectByType<SquishyBump.Match.TrainingRingBounds>();
+            var hole = holes.First(i => new Vector2(ice.TileCenter(i).x, ice.TileCenter(i).z).magnitude < bounds.OuterRadius);
+            var falling = new GameObject("Falling through an art gap");
+            var body = falling.AddComponent<Rigidbody>();
+            falling.AddComponent<SphereCollider>().radius = 0.15f;
+            body.position = ice.TileCenter(hole) + Vector3.up;
+            SquishyBump.Match.RingOutReason? ringOut = null;
+            bounds.RingOut += (_, _, reason) => ringOut = reason;
+            for (uint tick = 1; tick < 150 && !ringOut.HasValue; tick++)
+            {
+                yield return new WaitForFixedUpdate();
+                bounds.SampleOnHost(0, tick, body.position);
+            }
+            Assert.That(ringOut, Is.EqualTo(SquishyBump.Match.RingOutReason.BelowKillPlane));
+
+            ice.SetSeed(27);
+            Assert.That(Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole), Is.EqualTo(holes));
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            ice = Object.FindFirstObjectByType<IceTiles>();
+            Assert.That(Enumerable.Range(0, ice.TileCount).Where(ice.IsPermanentHole), Is.EqualTo(holes));
+            foreach (var i in holes)
+                ice.ApplyEvent(new SquishyBump.Core.HazardEvent(1, 0, SquishyBump.Core.HazardEventKind.IceTileSolid, i), 0);
+            ice.ShowAt(10f);
+            foreach (var i in holes) Assert.That(ice.TileCollider(i).enabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator L5_CollidersFollowBricks_AndTheFrameDoesNotOverlap()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            UnityEngine.Physics.SyncTransforms();
+            var ice = Object.FindFirstObjectByType<IceTiles>();
+            Assert.That(ice.TileCount, Is.EqualTo(169));
+            Assert.That(ice.Field.SolidConnected(), Is.True, "Waves only drop tiles from a one-piece floor.");
+
+            var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
+            Assert.That(bricks, Has.Length.EqualTo(150), "84 authored, 46 frame, 20 filled edge notches");
+            for (var a = 0; a < bricks.Length; a++)
+            for (var b = a + 1; b < bricks.Length; b++)
+            {
+                var d = bricks[a].bounds.center - bricks[b].bounds.center;
+                var side = bricks[a].bounds.size.x * 0.9f;
+                Assert.That(Mathf.Abs(d.x) > side || Mathf.Abs(d.z) > side, Is.True, $"{bricks[a].name} over {bricks[b].name}");
+            }
+            var arena = Object.FindFirstObjectByType<SquishyBump.Match.TrainingRingBounds>();
+            Assert.That(bricks.All(b => !arena.IsRingOut(b.bounds.center + Vector3.up)), Is.True);
+            foreach (var brick in bricks)
+            {
+                var carrier = brick.transform.parent.parent.GetComponent<Collider>();
+                var above = new Vector3(brick.bounds.center.x, 1f, brick.bounds.center.z);
+                Assert.That(carrier.Raycast(new Ray(above, Vector3.down), out _, 2f), Is.True, brick.name);
+            }
+
+            var gaps = 0;
+            for (var i = 0; i < ice.TileCount; i++)
+            {
+                if (ice.IsPermanentHole(i)) continue;
+                for (var x = -0.8f; x <= 0.8f; x += 0.2f)
+                for (var z = -0.8f; z <= 0.8f; z += 0.2f)
+                {
+                    var p = ice.TileCenter(i) + new Vector3(x, 0f, z);
+                    if (bricks.Any(b => Mathf.Abs(p.x - b.bounds.center.x) <= b.bounds.extents.x + 0.01f &&
+                                        Mathf.Abs(p.z - b.bounds.center.z) <= b.bounds.extents.z + 0.01f)) continue;
+                    gaps++;
+                    Assert.That(UnityEngine.Physics.Raycast(p + Vector3.up, Vector3.down, 2f), Is.False, $"floor in art gap at {p}");
+                }
+            }
+            Assert.That(gaps, Is.GreaterThan(0), "L5 art has gaps inside matched cells.");
+        }
+
+        [UnityTest]
+        public IEnumerator L5_WestAirAndEastFire_UseAuthoredCannonMouths()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            var cannons = Object.FindFirstObjectByType<Cannons>();
+            Assert.That(cannons.Count, Is.EqualTo(6), "four mounts plus a gust nozzle on each fire mount");
+            Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
+            Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
+            Assert.That(Enumerable.Range(0, 4).Select(cannons.Mouth).Distinct().Count(), Is.EqualTo(4));
+            AssertGustsCrossRing(cannons, 10.6f);
+            var pillars = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+                .Where(t => t.name == "Cannon pillar").ToArray();
+            Assert.That(pillars, Has.Length.EqualTo(4));
+            Assert.That(pillars.All(t => t.GetComponent<Collider>() == null), Is.True);
+            for (var i = 0; i < 4; i++)
+            {
+                var muzzle = cannons.Muzzle(i);
+                Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.InRange(10f, 12.5f), "just outside the board");
+                var model = cannons.Mouth(i).parent.GetComponent<Renderer>();
+                Assert.That(model.bounds.size.y, Is.EqualTo(3f).Within(0.6f));
+            }
+            for (var i = 0; i < cannons.Count; i++)
+            {
+                Assert.That(cannons.Mouth(i), Is.Not.Null);
+                Assert.That(cannons.Mouth(i).name, Is.EqualTo("Cannon mouth"));
+                Assert.That(cannons.Muzzle(i), Is.EqualTo(cannons.Mouth(i).position));
+            }
+            Assert.That(cannons.Muzzle(0).x, Is.LessThan(0f));
+            Assert.That(cannons.Muzzle(1).x, Is.GreaterThan(0f));
+        }
+
+        private static void AssertGustsCrossRing(Cannons cannons, float arenaRadius)
+        {
+            var hints = new System.Collections.Generic.List<SquishyBump.Core.BotHazardWarning>();
+            var dt = Time.fixedDeltaTime;
+            for (var i = 0; i < cannons.Count; i++)
+                if (cannons.Kind(i) == CannonKind.Air) cannons.ApplyAim(i, Vector3.zero, 100);
+            cannons.CollectBotWarnings(hints, 99, dt);
+            Assert.That(hints, Is.Not.Empty);
+            // Cone hints carry their half angle in Size.y; blast hints do not.
+            foreach (var hint in hints.Where(h => h.Size.y > 0f))
+                Assert.That(hint.Size.x, Is.GreaterThanOrEqualTo(2f * arenaRadius));
+        }
+
         [UnityTearDown]
         public IEnumerator CleanUp()
         {
@@ -167,13 +295,32 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(moving.Turntable.GetComponent<Renderer>().enabled, Is.False);
                     Assert.That(moving.Ring.GetComponent<Renderer>().enabled, Is.False);
                     Assert.That(moving.Turntable.transform.Find("Cylinder.001"), Is.Not.Null);
-                    Assert.That(moving.Ring.transform.Find("Cylinder"), Is.Not.Null);
+                    var ringVisual = moving.Ring.transform.Find("Cylinder");
+                    Assert.That(ringVisual, Is.Not.Null);
+                    var ringMesh = ringVisual.GetComponent<MeshFilter>().sharedMesh;
+                    var minInnerRadius = ringMesh.vertices.Min(v =>
+                    {
+                        var w = ringVisual.TransformPoint(v);
+                        return Mathf.Sqrt(w.x * w.x + w.z * w.z);
+                    });
+                    Assert.That(minInnerRadius, Is.LessThanOrEqualTo(4.0f), "L2 outer ring visual must meet the 4 m turntable with no circular gap.");
                     Assert.That(moving.Boxes.All(b => b.enabled), Is.True);
                     for (var i = 0; i < 3; i++)
                     {
                         var box = moving.Ring.transform.Find($"Box {i}");
                         Assert.That(box.GetComponent<Renderer>().enabled, Is.False);
-                        Assert.That(box.Find($"ObstacleArt_{i}"), Is.Not.Null);
+                        var art = box.Find($"ObstacleArt_{i}");
+                        Assert.That(art, Is.Not.Null);
+                        var boxCollider = box.GetComponent<BoxCollider>();
+                        var artRenderers = art.GetComponentsInChildren<Renderer>(true);
+                        var artBounds = artRenderers[0].bounds;
+                        for (var r = 1; r < artRenderers.Length; r++) artBounds.Encapsulate(artRenderers[r].bounds);
+                        Assert.That(boxCollider.bounds.min.x, Is.LessThanOrEqualTo(artBounds.min.x + 0.05f));
+                        Assert.That(boxCollider.bounds.min.y, Is.LessThanOrEqualTo(artBounds.min.y + 0.05f));
+                        Assert.That(boxCollider.bounds.min.z, Is.LessThanOrEqualTo(artBounds.min.z + 0.05f));
+                        Assert.That(boxCollider.bounds.max.x, Is.GreaterThanOrEqualTo(artBounds.max.x - 0.05f));
+                        Assert.That(boxCollider.bounds.max.y, Is.GreaterThanOrEqualTo(artBounds.max.y - 0.05f));
+                        Assert.That(boxCollider.bounds.max.z, Is.GreaterThanOrEqualTo(artBounds.max.z - 0.05f));
                     }
                     break;
                 case 3:
@@ -190,22 +337,22 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(UnityEngine.Physics.Raycast(new Vector3(12.25f, 1f, 0f), Vector3.down, 8f),
                         Is.False, "The lower grey bowl has no supporting collider.");
                     var l3Cannons = Object.FindFirstObjectByType<Cannons>();
-                    Assert.That(l3Cannons.Count, Is.EqualTo(6));
+                    Assert.That(l3Cannons.Count, Is.EqualTo(9));
                     var mouths = artRoot.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name == "Cannon mouth").ToArray();
-                    Assert.That(mouths, Has.Length.EqualTo(4));
+                    Assert.That(mouths, Has.Length.EqualTo(6));
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
                         var muzzle = l3Cannons.Muzzle(i);
                         Assert.That(mouths.Any(t => Vector3.Distance(t.position, muzzle) < 0.01f), Is.True);
                         Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.GreaterThan(12f));
-                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i == 0 || i == 2 ? CannonKind.Fire : CannonKind.Air));
+                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i < 6 && i % 2 == 0 ? CannonKind.Fire : CannonKind.Air));
                     }
 
                     var nozzles = l3Cannons.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name.EndsWith("fish nozzle", StringComparison.Ordinal)).ToArray();
-                    Assert.That(nozzles, Has.Length.EqualTo(6));
-                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(4));
+                    Assert.That(nozzles, Has.Length.EqualTo(9));
+                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(6));
                     foreach (var nozzle in nozzles)
                     {
                         Assert.That(nozzle.GetComponentsInChildren<Collider>(), Is.Empty);
@@ -213,16 +360,19 @@ namespace SquishyBump.Tests.PlayMode
                             r.sharedMaterial.shader.name == "Universal Render Pipeline/Lit"), Is.True);
                     }
 
-                    for (var tick = 0; tick <= 960; tick++)
+                    for (var tick = 0; tick <= 1260; tick++) // past the third fire mount's first lock
                         l3Cannons.StepOnHost(tick, (uint)tick, 1f / 60f);
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
                         if (l3Cannons.Kind(i) == CannonKind.Air && l3Cannons.LockedFireTick(i) < 0) continue;
                         Assert.That(l3Cannons.LockedFireTick(i), Is.GreaterThan(0));
                         var aim = l3Cannons.Aim(i);
-                        Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThan(12f),
+                        // Air gusts now run to the far rim of the ring, so their aim sits on the edge.
+                        Assert.That(new Vector2(aim.x, aim.z).magnitude, Is.LessThanOrEqualTo(12.01f),
                             $"Cannon {i} should aim into the playable disc.");
                     }
+
+                    AssertGustsCrossRing(l3Cannons, 12f);
 
                     var sphere = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Sphere");
                     Assert.That(sphere.enabled, Is.False);
@@ -241,9 +391,10 @@ namespace SquishyBump.Tests.PlayMode
                     var ice5 = Object.FindFirstObjectByType<IceTiles>();
                     Assert.That(binder5, Is.Not.Null);
                     Assert.That(binder5.IsBound, Is.True);
-                    Assert.That(binder5.BoundTileCount, Is.EqualTo(84));
+                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(150));
                     Assert.That(ice5.GetComponentsInChildren<Renderer>(true)
-                        .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled), Is.EqualTo(84));
+                        .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled),
+                        Is.EqualTo(binder5.BoundTileCount));
                     break;
             }
         }

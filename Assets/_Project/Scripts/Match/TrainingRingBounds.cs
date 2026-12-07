@@ -19,14 +19,20 @@ namespace SquishyBump.Match
         public IReadOnlyList<Transform> SpawnPoints => spawnPoints;
         public event Action<ulong, uint, RingOutReason> RingOut;
 
+        private bool OutsideRadius(Vector3 worldCenter)
+        {
+            var offset = worldCenter - transform.position;
+            return offset.x * offset.x + offset.z * offset.z > outerRadius * outerRadius;
+        }
+
+        public bool IsRingOut(Vector3 worldCenter) => worldCenter.y < killPlaneY || OutsideRadius(worldCenter);
+
         public void SampleOnHost(ulong fighterId, uint hostTick, Vector3 worldCenter)
         {
             var reason = RingOutReason.BelowKillPlane;
             if (worldCenter.y >= killPlaneY)
             {
-                var offset = worldCenter - transform.position;
-                if (offset.x * offset.x + offset.z * offset.z <= outerRadius * outerRadius)
-                    return;
+                if (!OutsideRadius(worldCenter)) return;
                 reason = RingOutReason.OutsideArena;
             }
 

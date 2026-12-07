@@ -76,14 +76,29 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => app.Launcher.Lobby != null && app.Launcher.Lobby.Coordinator != null && app.Launcher.Lobby.Motors.Count == 1);
             var lobby = app.Launcher.Lobby;
             var layout = SceneManager.GetActiveScene().GetRootGameObjects().Single(g => g.name == "Store aisle").transform;
+            // Fully zoomed out at the lowest pitch, the lobby camera stays inside the room whatever the yaw.
+            var lobbyRig = Object.FindAnyObjectByType<CameraRig>();
+            var bounds = GameObject.Find("Camera bounds").GetComponent<BoxCollider>();
+            var view = SceneManager.GetActiveScene().GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
+            lobbyRig.Zoom(-100f);
+            for (var turn = 0; turn < 4; turn++)
+            {
+                lobbyRig.Orbit(new Vector2(700f, 10000f));
+                yield return null;
+                yield return null;
+                var eye = view.transform.position;
+                Assert.That(Vector3.Distance(bounds.ClosestPoint(eye), eye), Is.LessThan(0.05f), $"camera outside the room at {eye}");
+            }
+            lobbyRig.Zoom(100f);
             lobby.Motors[0].GetComponent<Rigidbody>().position = layout.Find("Fruit stands/Stand 1/Pick volume").GetComponent<BoxCollider>().bounds.center;
             yield return WaitFor(() => lobby.Coordinator.State.Players[0].Fruit == 0);
             lobby.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.GetComponentInChildren<UnityEngine.UI.Text>().text == "Start").onClick.Invoke();
             yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
             var match = app.Launcher.Match;
-            Assert.That(app.Launcher.Overlay.CardVisible, Is.True, "arena card (B02) before the countdown");
+            Assert.That(app.Launcher.Overlay.CardVisible, Is.False, "overview plays before the card");
             Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Intro), "countdown waits for the card");
-            yield return WaitFor(() => match.Director.Phase != MatchPhase.Intro, 6f);
+            yield return WaitFor(() => app.Launcher.Overlay.CardVisible, 8f);
+            yield return WaitFor(() => match.Director.Phase != MatchPhase.Intro, 8f);
             Assert.That(match.Started, Is.True, "L1 match started from the menu");
             Assert.That(app.Session.State, Is.EqualTo(CoreSession.Hosting));
             Assert.That(match.Director.Phase, Is.Not.EqualTo(MatchPhase.Intro));
@@ -93,7 +108,7 @@ namespace SquishyBump.Tests.PlayMode
             app.Settings.CameraDistance = 1.5f;
             app.Settings.NotifyChanged();
             Assert.That(rig.ShakeEnabled, Is.False);
-            Assert.That(rig.Distance, Is.EqualTo(13.5f).Within(1e-4f));
+            Assert.That(rig.Distance, Is.EqualTo(15.525f).Within(1e-4f));
 
             var pause = app.Launcher.Pause;
             pause.Toggle();

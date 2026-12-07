@@ -52,7 +52,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator FishWind_ChoosesFourMouthsWithoutRepeatsAndPushesThroughCentre()
+        public IEnumerator FishWind_ChoosesFourMouthsWithoutRepeatsAndPushesInward()
         {
             var balance = AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Root}/Data/Balance/BalanceProfile.asset");
             var hazards = AssetDatabase.LoadAssetAtPath<HazardProfile>($"{Root}/Data/Hazards/HazardProfile.asset");
@@ -103,8 +103,10 @@ namespace SquishyBump.Tests.PlayMode
                     .Count(t => t.name.EndsWith("fish nozzle") && Vector3.Distance(t.position, muzzle) < 0.01f);
                 Assert.That(visibleAtMouth, Is.EqualTo(1));
 
-                fighters.Positions[1] = Vector3.zero;
-                fighters.Positions[2] = Vector3.Cross(Vector3.up, axis) * 10f;
+                // Reach crosses the ring: probe 6 m past the centre, and 6 m beside that.
+                var probe = new Vector3(muzzle.x, 0f, muzzle.z) * -0.25f;
+                fighters.Positions[1] = probe;
+                fighters.Positions[2] = probe + Vector3.Cross(Vector3.up, axis) * 6f;
                 fighters.Impulses.Clear();
                 for (; tick <= fire; tick++) cannons.StepOnHost(tick, (uint)tick, dt);
                 Assert.That(sink.Events.Count(e => e.Kind == HazardEventKind.CannonFire && e.HostTick == (uint)fire), Is.EqualTo(1));
@@ -146,13 +148,13 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(cannons.BallFlying(0), Is.True, "The first fish cannon fires at four seconds.");
             var aim = cannons.Aim(0);
             var marker = root.transform.Find("Landing marker").GetComponent<MeshFilter>();
-            Assert.That(marker.sharedMesh.bounds.extents.x, Is.EqualTo(4f).Within(0.01f));
+            Assert.That(marker.sharedMesh.bounds.extents.x, Is.EqualTo(2.5f).Within(0.01f));
             var fireAt = fireTick * dt;
             var flight = Cannons.FlightSeconds(mouth.position, aim, hazards.FireLaunchAngle, balance.Gravity);
             var fireball = root.transform.Find("Fireball");
             var warningPosition = marker.transform.position;
             cannons.ShowAt(fireAt + 0.4f);
-            Assert.That(fireball.localScale.x, Is.EqualTo(7.2f).Within(0.01f));
+            Assert.That(fireball.localScale.x, Is.EqualTo(hazards.FishBallDiameter).Within(0.01f));
             cannons.ShowAt(fireAt + flight + 0.1f);
             Assert.That(marker.GetComponent<Renderer>().enabled, Is.True);
             Assert.That(marker.transform.position, Is.EqualTo(warningPosition));
@@ -163,8 +165,8 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(patch.GetComponent<Renderer>().enabled, Is.True);
             Assert.That(patch.sharedMesh.bounds.extents.x, Is.EqualTo(marker.sharedMesh.bounds.extents.x).Within(0.01f));
 
-            fighters.Positions[1] = aim + Vector3.right * 3.9f;
-            fighters.Positions[2] = aim + Vector3.right * 4.1f;
+            fighters.Positions[1] = aim + Vector3.right * 2.4f;
+            fighters.Positions[2] = aim + Vector3.right * 2.6f;
             fighters.Positions[3] = aim + Vector3.right;
             for (var tick = fireTick + 1; tick <= fireTick + 180 && cannons.BallFlying(0); tick++)
                 cannons.StepOnHost(tick, (uint)tick, dt);

@@ -23,6 +23,7 @@ namespace SquishyBump.App
         [SerializeField] private string[] cardLines;
         [Tooltip("The card shows this long before the countdown (2–3 s).")]
         [SerializeField] private float cardSeconds;
+        [SerializeField] private float overviewSeconds = 6f;
         [SerializeField] private float bannerSeconds;
         [Tooltip("B07 on L2–L5: banner when this much match time is left.")]
         [SerializeField] private float finalWarningSeconds;
@@ -39,6 +40,7 @@ namespace SquishyBump.App
         public string MainMenuScene => mainMenuScene;
         public string CardLine(int level) => cardLines != null && level >= 1 && level <= cardLines.Length ? cardLines[level - 1] : "";
         public float CardSeconds => cardSeconds;
+        public float OverviewSeconds => overviewSeconds;
         public float BannerSeconds => bannerSeconds;
         public float FinalWarningSeconds => finalWarningSeconds;
     }

@@ -33,6 +33,65 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(actual, Is.EqualTo(expected).Within(Mathf.Abs(expected) * Tolerance));
 
         [Test]
+        public void HeavyChargedDash_TransfersMoreImpulseAtTheSameClosingSpeed()
+        {
+            var heavy = UnityEditor.AssetDatabase.LoadAssetAtPath<ClassProfile>("Assets/_Project/Data/Classes/Heavy.asset");
+            var a = new FighterBody { Mass = heavy.Mass, Radius = heavy.Radius,
+                Velocity = Vector3.right * 6f, Class = heavy, Dashing = true };
+            var b = new FighterBody { Mass = 10f, Radius = 0.5f, Position = Vector3.right };
+            var full = a;
+            full.DashCharge = 1f;
+            var target = b;
+            CollisionResolver.Resolve(ref a, ref b, Balance, out _, out var quick);
+            CollisionResolver.Resolve(ref full, ref target, Balance, out _, out var charged);
+            Assert.That(charged, Is.EqualTo(175f).Within(0.001f));
+            Assert.That(charged, Is.GreaterThan(quick));
+        }
+
+        [TestCase(2ul, 120f)]
+        [TestCase(3ul, 80f)]
+        public void NormalRepay_UsesRecordedImpulseOnce(ulong targetId, float expected)
+        {
+            var normal = Body("Normal", 0f, 5f, true);
+            normal.Class = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Normal.asset");
+            normal.RepayImpulse = 80f;
+            normal.RepaySource = 2;
+            var target = Body("Normal", 0.9f, 0f);
+            target.Id = targetId;
+            var startingTarget = target;
+
+            CollisionResolver.Resolve(ref normal, ref target, Balance, out _, out var repay);
+            Assert.That(repay, Is.EqualTo(expected).Within(0.001f));
+            Assert.That(normal.RepayImpulse, Is.Zero);
+
+            normal.Position = Vector3.up * 0.5f;
+            normal.Velocity = Vector3.right * 5f;
+            CollisionResolver.Resolve(ref normal, ref startingTarget, Balance, out _, out var regular);
+            Assert.That(regular, Is.EqualTo(55f).Within(0.001f));
+        }
+
+        [Test]
+        public void LightRepeatDash_UsesNormalKnockbackForEveryTargetClass()
+        {
+            var baselineAttacker = Body("Light", 0f, 7f, dashing: true);
+            var normal = Body("Normal", 0.8f, 0f);
+            normal.Position.y = baselineAttacker.Position.y;
+            CollisionResolver.Resolve(ref baselineAttacker, ref normal, Balance, out _, out var baseImpulse);
+
+            foreach (var weight in new[] { "Heavy", "Normal", "Light" })
+            {
+                var attacker = Body("Light", 0f, 7f, dashing: true);
+                attacker.RepeatDashImpactScale = 2f;
+                var target = Body(weight, 0.8f, 0f);
+                target.Position.y = attacker.Position.y;
+                CollisionResolver.Resolve(ref attacker, ref target, Balance, out _, out var impulse);
+
+                Assert.That(impulse, Is.EqualTo(2f * baseImpulse).Within(0.001f), weight);
+                Assert.That(target.Velocity.x, Is.EqualTo(2f * normal.Velocity.x).Within(0.001f), weight);
+            }
+        }
+
+        [Test]
         public void HeadOn_KnownSpeeds_MatchesImpulseFormula()
         {
             // Two Normal fruits (10 kg), +5 and −3 m/s: j = 2.0 × 8 / 0.2 = 80 N·s.
@@ -157,6 +216,38 @@ namespace SquishyBump.Tests.EditMode
             CollisionResolver.ResolveAll(bodies, 6, Balance, hits);
 
             Assert.That(hits, Has.Count.EqualTo(6));
+        }
+
+        [Test]
+        public void ForceScale_ScalesPushAndDashImpulse()
+        {
+            var a = Body("Normal", 0f, 5f);
+            var b = Body("Normal", 0.9f, 0f);
+            var scaledA = a;
+            var scaledB = b;
+            CollisionResolver.Resolve(ref a, ref b, Balance, out _, out var plain);
+            CollisionResolver.Resolve(ref scaledA, ref scaledB, Balance, out _, out var scaled, forceScale: 1.15f);
+            AssertWithinPercent(scaled, plain * 1.15f);
+        }
+
+        [Test]
+        public void DashHitScale_ScalesOnlyTheDashBranch()
+        {
+            var dash = Body("Normal", 0f, 5f, true);
+            var push = Body("Normal", 0f, 5f);
+            var target = Body("Normal", 0.9f, 0f);
+            var dashTarget = target;
+            var pushTarget = target;
+            var scaledDash = dash;
+            var scaledPush = push;
+            var scaledDashTarget = target;
+            var scaledPushTarget = target;
+            CollisionResolver.Resolve(ref dash, ref dashTarget, Balance, out _, out var dashPlain);
+            CollisionResolver.Resolve(ref scaledDash, ref scaledDashTarget, Balance, out _, out var dashScaled, dashHitScale: 0.65f);
+            CollisionResolver.Resolve(ref push, ref pushTarget, Balance, out _, out var pushPlain);
+            CollisionResolver.Resolve(ref scaledPush, ref scaledPushTarget, Balance, out _, out var pushScaled, dashHitScale: 0.65f);
+            AssertWithinPercent(dashScaled, dashPlain * 0.65f);
+            AssertWithinPercent(pushScaled, pushPlain);
         }
     }
 }

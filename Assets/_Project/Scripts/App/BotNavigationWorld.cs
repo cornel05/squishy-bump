@@ -37,6 +37,8 @@ namespace SquishyBump.App
         }
         public IBotNavigationSnapshot Capture(float radius, int playingTicks, float dt)
         {
+            // shortcut: the bot grid is 26 m wide, so bots ignore floor past 13 m (L5 corners); widen DangerMap if they must use it.
+            radius = Mathf.Min(radius, DangerMap.MaximumSide * 0.5f);
             var side = Mathf.CeilToInt(radius * 2f);
             if (side < 1 || side > DangerMap.MaximumSide) throw new ArgumentOutOfRangeException(nameof(radius));
             var origin = new Vector2(center.x, center.z) - Vector2.one * ((side - 1) * 0.5f);

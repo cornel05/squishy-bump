@@ -21,13 +21,16 @@ namespace SquishyBump.Hazards
         [SerializeField] private Material turntableMaterial;
         [SerializeField] private Material ringMaterial;
         [SerializeField] private Material boxMaterial;
-        [SerializeField] private Color arrowColor = Color.white;
+        [SerializeField] private Color arrowColor = new(0.95f, 0.90f, 0.72f, 0.85f);
+        [SerializeField] private bool showFloorArrows;
 
         private Rigidbody turntable;
         private Rigidbody ring;
         private readonly List<BoxCollider> boxes = new();
         private readonly List<Renderer> arrows = new();
         private readonly List<Transform> arrowRoots = new();
+        private Material arrowMaterial;
+        private Material boxStripeMaterial;
         private readonly Dictionary<(int box, ulong fighter), int> lastHit = new();
         private readonly Collider[] overlaps = new Collider[16];
         private IGameEventSink sink;
@@ -60,6 +63,7 @@ namespace SquishyBump.Hazards
                 if (boxMaterial != null) box.GetComponent<Renderer>().sharedMaterial = boxMaterial;
                 boxes.Add(box.GetComponent<BoxCollider>());
                 // GDD 7.2 / 12.5: an amber stripe on both faces along the ring (the leading face flips at reversal).
+                boxStripeMaterial ??= CreateColorMaterial(boxMaterial, TelegraphColors.Amber);
                 foreach (var side in new[] { -1f, 1f })
                 {
                     var stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -67,33 +71,61 @@ namespace SquishyBump.Hazards
                     stripe.transform.SetParent(box.transform, false);
                     stripe.transform.localPosition = new Vector3(side * 0.51f, 0.15f, 0f);
                     stripe.transform.localScale = new Vector3(0.02f, 0.3f, 1.01f);
-                    stripe.GetComponent<Renderer>().material.color = TelegraphColors.Amber;
+                    stripe.GetComponent<Renderer>().sharedMaterial = boxStripeMaterial;
                 }
             }
 
-            // Four arrows on the disc showing its turning direction.
+            arrowMaterial = new Material(Shader.Find("Sprites/Default")) { color = arrowColor };
+            // Four sleek chevron arrows on the disc showing its turning direction.
             for (var i = 0; i < 4; i++)
             {
                 var arrow = new GameObject($"Arrow {i}").transform;
                 arrow.SetParent(turntable.transform, false);
                 var dir = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
-                arrow.localPosition = dir * (hazards.TurntableRadius * 0.6f) + Vector3.up * 0.01f;
+                arrow.localPosition = dir * (hazards.TurntableRadius * 0.6f) + Vector3.up * 0.012f;
                 arrow.localRotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir));
                 arrowRoots.Add(arrow);
-                AddArrowPart(arrow, new Vector3(0.25f, 0.02f, 1f), Vector3.zero);
-                AddArrowPart(arrow, new Vector3(0.7f, 0.02f, 0.3f), Vector3.forward * 0.6f);
+                AddArrowPart(arrow, new Vector3(0.11f, 0.012f, 0.52f), new Vector3(-0.15f, 0f, -0.05f), Quaternion.Euler(0f, 35f, 0f));
+                AddArrowPart(arrow, new Vector3(0.11f, 0.012f, 0.52f), new Vector3(0.15f, 0f, -0.05f), Quaternion.Euler(0f, -35f, 0f));
             }
+            SetFloorArrowsVisible(showFloorArrows);
             Pose(0f);
         }
 
-        private void AddArrowPart(Transform arrow, Vector3 scale, Vector3 position)
+        public void SetFloorArrowsVisible(bool visible)
+        {
+            showFloorArrows = visible;
+            foreach (var a in arrows)
+                if (a != null) a.enabled = visible;
+        }
+
+        private void AddArrowPart(Transform arrow, Vector3 scale, Vector3 position, Quaternion rotation)
         {
             var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
             DestroyImmediate(part.GetComponent<Collider>()); // visual only
             part.transform.SetParent(arrow, false);
             part.transform.localPosition = position;
+            part.transform.localRotation = rotation;
             part.transform.localScale = scale;
-            arrows.Add(part.GetComponent<Renderer>());
+            var renderer = part.GetComponent<Renderer>();
+            renderer.sharedMaterial = arrowMaterial;
+            arrows.Add(renderer);
+        }
+
+        private static Material CreateColorMaterial(Material template, Color color)
+        {
+            var mat = template != null
+                ? new Material(template)
+                : new Material(Shader.Find("Sprites/Default"));
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            return mat;
+        }
+
+        private void OnDestroy()
+        {
+            if (arrowMaterial != null) Destroy(arrowMaterial);
+            if (boxStripeMaterial != null) Destroy(boxStripeMaterial);
         }
 
         private Rigidbody BuildDisc(string name, float inner, float outer, Material material)
@@ -174,7 +206,7 @@ namespace SquishyBump.Hazards
             turntable.MoveRotation(rotation * Quaternion.Euler(0f, TurntableAngle(t, hazards, od), 0f));
             ring.MoveRotation(rotation * Quaternion.Euler(0f, RingAngle(t, hazards, od), 0f));
             var warning = InReversalWarning(t, hazards, od);
-            foreach (var a in arrows) a.material.color = warning ? TelegraphColors.Amber : arrowColor;
+            if (arrowMaterial != null) arrowMaterial.color = warning ? TelegraphColors.Amber : arrowColor;
             // Arrows point along the current turning direction.
             var backwards = TurntableDegreesPerSecond(t, hazards, od) < 0f;
             for (var i = 0; i < arrowRoots.Count; i++)

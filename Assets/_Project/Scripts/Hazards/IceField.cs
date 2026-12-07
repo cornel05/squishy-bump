@@ -5,7 +5,7 @@ using SquishyBump.Core;
 
 namespace SquishyBump.Hazards
 {
-    public enum IceStage { Solid, Cracking, Fallen, Fading }
+    public enum IceStage { Solid, Cracking, Fallen, Fading, PermanentHole }
 
     /// <summary>Bản sao balance theo tick; dùng cùng dữ liệu SO trên host và trong test.</summary>
     public readonly struct IceRules
@@ -35,7 +35,7 @@ namespace SquishyBump.Hazards
         public static IceRules FromProfile(IceProfile p, float dt, bool chaos = false)
         {
             int T(float seconds) => Math.Max(1, (int)Math.Round(seconds / dt));
-            return new IceRules(p.Rings, p.MinimumSolid, T(chaos ? p.ChaosWaveSeconds : p.WaveSeconds),
+            return new IceRules(chaos ? p.ChaosRings : p.Rings, p.MinimumSolid, T(chaos ? p.ChaosWaveSeconds : p.WaveSeconds),
                 T(p.CrackSeconds), T(p.ReturnSeconds), T(p.FadeSeconds),
                 T(chaos ? p.ChaosPhaseSeconds : p.SecondPhaseSeconds),
                 chaos ? int.MaxValue : T(p.ThirdPhaseSeconds), p.FirstWaveCount,
@@ -67,6 +67,7 @@ namespace SquishyBump.Hazards
         public int Count => stages.Length;
         public event Action<int, IceStage, int> Changed;
         public IceStage Stage(int index) => stages[index];
+        public void MarkPermanentHole(int index) => Set(index, IceStage.PermanentHole, lastTick);
         public int ChangedAt(int index) => changedAt[index];
         public int SolidCount => stages.Count(s => s == IceStage.Solid || s == IceStage.Cracking);
         // Ô nứt đã được dự trữ để cả nhóm rụng không làm mất liên thông.

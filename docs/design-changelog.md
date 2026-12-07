@@ -123,3 +123,65 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D78 · 02/12/2026** · Thêm cây thông Noel ngoài quả cầu Map 4, dây lá thông và quả châu quanh tường, cùng vòng nguyệt quế treo trước cửa kính. · Phạm vi: GDD 9.2.4, Phụ lục C · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
 
 **D79 · 02/12/2026** · Tăng bề ngang cây thông Noel Map 4 thêm 16%. Ngọn cây cách trần khoảng 10% chiều cao phòng. · Phạm vi: GDD 9.2.4 · Nguồn: yêu cầu trực tiếp ngày 02/12/2026.
+
+**D80 · 03/12/2026** · Cân bằng theo hạng cân. Heavy nhận 65 N·s khi phóng dash. Hệ số tác động dash Heavy/Vừa/Nhẹ là 1,18/1,10/1,08. Hệ số push thường là 1,12/1,08/1,22. Với chung tốc độ tiếp cận và mục tiêu, Light vẫn truyền ít xung lực hơn Heavy và Normal. · Phạm vi: GDD 6.1–6.3, PF03, PF06 · Issue: #140.
+
+**D81 · 04/12/2026** · Tăng xung lực tự phóng dash Heavy từ 65 lên 80 N·s để quãng lao dễ nhận ra trên cát Map 1. Thêm tùy chọn test `-level 1 -tutorial` để phát lại bài tập một lần mà không đổi cờ đã hoàn tất hoặc bỏ qua trong save. · Phạm vi: GDD 6.1, 9.3, PF03 · Issue: #140.
+
+**D82 · 04/12/2026** · Đưa thẻ hạng cân ở bước 4 tutorial vào popup giữa màn hình, làm tối nền và giữ hai nút trong khung tự giãn. Trạng thái dash chỉ hiện ở bước tập dash. · Phạm vi: GDD 9.3, SB-50 · Nguồn: duyệt trực tiếp ngày 04/12/2026.
+
+**D83 · 04/12/2026** · Heavy tự phóng 60 N·s khi bấm nhanh hoặc tối đa 80 N·s sau 0,8 giây tụ lực. Thả Shift để phóng. Hệ số va chạm Heavy tăng từ 1,18 lên 1,30 theo mức tụ. Normal và Light bấm để dash tức thời. Tụ lực hiển thị trên HUD và tutorial, đồng bộ host qua gói snapshot thêm một byte. · Phạm vi: GDD 6.1–6.3, 9.3, 10.4, PF03, PF06 · Issue: #140.
+
+**D84 · 04/12/2026** · Heavy khóa input di chuyển khi tụ dash, vẫn bị choáng ngắt tụ. Dash tụ đầy từ đứng yên đi khoảng 2 m trên cát Map 1, truyền xung lực 200 N·s khi húc trúng. · Phạm vi: GDD 6.1–6.3, 9.3, PF03 · Issue: #140.
+
+**D85 · 04/12/2026** · Heavy chỉ phóng khi tụ đầy rồi nhả Shift. Dash di chuyển đúng 4 m trong pha phóng trên đường trống và không để lại quãng trượt do dash. Cú húc truyền 200 N·s. Bot Heavy dùng cùng thời gian tụ và kiểm tra đường phóng. · Phạm vi: GDD 6.1–6.3, 9.3, PF03 · Issue: #140.
+
+**D86 · 04/12/2026** · Heavy tụ đầy sau 1 giây và phóng 3,5 m trong 0,35 giây khi nhả Shift trên đường trống. · Phạm vi: GDD 6.1, PF03 · Issue: #140.
+
+**D87 · 04/12/2026** · Hồi chiêu dash tính từ lúc phóng. Heavy 4 giây, Normal 2,5 giây, Light 1,5 giây. · Phạm vi: GDD 6.1, PF03 · Issue: #140.
+
+**D88 · 04/12/2026** · Light trữ hai lượt dash và hồi lần lượt mỗi 1,5 giây. Cú dash kế tiếp trúng cùng mục tiêu nhận hệ số x2 so với lực cơ sở của cú đó. Dash hụt hoặc đổi mục tiêu ngắt chuỗi. Snapshot LAN bổ sung số lượt dash còn lại. · Phạm vi: GDD 6.1–6.3, 10.4, PF03 · Issue: #140.
+
+**D89 · 04/12/2026** · Light có một lượt dash, hồi chiêu 1,5 giây. Cú kế tiếp trúng cùng mục tiêu vẫn nhận hệ số x2. · Phạm vi: GDD 6.1–6.3, PF03 · Issue: #140.
+
+**D90 · 04/12/2026** · Buff x2 của Light hết hạn sau 4 giây tính từ cú dash trúng trước. · Phạm vi: GDD 6.3, PF03 · Issue: #140.
+
+**D91 · 04/12/2026** · Normal có thể bẻ hướng dash một lần bằng input di chuyển, tối đa 30° trong 0,15 giây đầu khi còn chạm sàn. Giữ lực, thời lượng và hồi chiêu. · Phạm vi: GDD 6.2, PF03 · Issue: #140.
+
+**D92 · 05/12/2026** · Cú dash combo của Light dùng khối lượng Normal để tính xung lực, vận tốc văng ban đầu và thời gian choáng của mục tiêu. · Phạm vi: GDD 6.3, PF06 · Issue: #140.
+
+**D93 · 05/12/2026** · Giảm xung lực cú húc Heavy khi tụ đầy từ 200 xuống 175 N·s. · Phạm vi: GDD 6.1, 6.3, PF03 · Issue: #140.
+
+**D94 · 05/12/2026** · Gỡ bẻ góc của Normal. Dash dùng hướng lúc phóng và lực bám thông thường trong pha di chuyển. · Phạm vi: GDD 6.2, PF03 · Issue: #140.
+
+**D95 · 05/12/2026** · Dash Normal húc trúng đối thủ đang dash hoặc tụ sẽ ngắt chiêu và áp xung lực ×1,5. Hai Normal dash đối đầu cùng phản công. Dash đã phóng tiếp tục hồi chiêu. · Phạm vi: GDD 6.3, PF03 · Issue: #140.
+
+**D96 · 05/12/2026** · Normal báo dash trên đầu trong 0,2 giây rồi phóng 2 m trong 0,35 giây. Host đồng bộ trạng thái báo trước qua cờ snapshot để người chơi LAN nhìn thấy. · Phạm vi: GDD 6.1–6.3, 10.4, PF03 · Issue: #140.
+
+**D97 · 05/12/2026** · Thay phản công ngắt dash của Normal bằng Repay. Lần dash tiếp theo dùng ×1,5 xung lực đã nhận nếu trúng người đã dash mình, hoặc ×1 nếu trúng người khác. Xung lực được áp vào va chạm đầu tiên của cú dash. · Phạm vi: GDD 6.3, PF03 · Issue: #140.
+
+**D98 · 05/12/2026** · Thời gian phóng tính theo tốc độ và quãng dash. Heavy nhả trước khi tụ đầy dash 1 m, tụ đầy dash 3,5 m. Normal dash 2 m, Light dash 2,2 m. · Phạm vi: GDD 6.1–6.2, PF03 · Issue: #140.
+
+**D99 · 05/12/2026** · Bỏ dấu DASH! trên đầu Normal và cờ đồng bộ dấu qua LAN. Normal vẫn chuẩn bị 0,2 giây trước khi phóng. · Phạm vi: GDD 6.1, 10.4, PF03 · Issue: #140.
+
+**D100 · 05/12/2026** · Pha dash kết thúc theo quãng đường Rigidbody đã đi. Dash có thể dừng sớm nếu bị chặn hoặc choáng. · Phạm vi: GDD 6.2, PF03 · Issue: #140.
+
+**D101 · 05/12/2026** · Tăng hệ số push thường Normal từ ×1,08 lên ×1,15. · Phạm vi: GDD 6.1, 6.3 · Issue: #140.
+
+**D102 · 05/12/2026** · Chuyển tutorial Singleplayer ra sau cutscene và trước chọn nhân vật. Sáu bài lần lượt là di chuyển, nhảy, đẩy, dash Light, Heavy và Normal. · Phạm vi: GDD 3.7, 9.3 · Issue: #140.
+
+**D103 · 05/12/2026** · Ba bài dash tutorial dùng Penguin đứng yên làm mục tiêu. Qua bài sau khi dash húc trúng và kết thúc pha phóng. Bài Heavy yêu cầu tụ đầy. · Phạm vi: GDD 9.3 · Issue: #140.
+
+**D104 · 05/12/2026** · Bài Light đếm ngược 4 giây kể từ cú trúng đầu và yêu cầu húc lại Penguin trong cửa sổ combo. Bài Normal cho Penguin dash trúng Cat trước rồi hướng dẫn dùng Repay trả đòn. · Phạm vi: GDD 9.3 · Issue: #140.
+
+**D105 · 05/12/2026** · Map 2 miễn đẩy (vật cản và quả khác) 2,5 giây sau GO và sau mỗi lần hồi sinh, để không bị hất khỏi sàn ngay khi xuất hiện. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 05/12/2026.
+
+**D106 · 05/12/2026** · Map 5 thêm một khung gạch ngoài (13×12), bán kính đấu trường 14,5 m, cannon Peashooter cao 3 m đứng trên trụ sát mép bàn. · Phạm vi: GDD 7.3, 7.4, 9.2.5 · Nguồn: phản hồi playtest ngày 05/12/2026.
+
+**D107 · 05/12/2026** · Playtest vòng 6: intro mở đầu từ trên cao thấy trọn map; cầu lửa model hiển thị 3,2 m (vùng nổ giữ 2,5 m); gió pháo cá thổi hết chiều dài ring; L3 có nước và L1/L3/L4 văng nước khi rơi (chỉ trình diễn); lấy toàn bộ vật lý của PR #145, bỏ hệ số vật lý theo level và theo hạng riêng của nhánh thử. · Phạm vi: GDD 6.1, 7.3, 9.2, 12 · Nguồn: phản hồi playtest ngày 05/12/2026.
+
+**D108 · 06/12/2026** · Nhánh chung giữ cơ chế dash và tutorial 6 bước của PR #145 nhưng nhân thêm hệ số theo màn của ta: lực va chạm (`physicsForceScale`), tốc độ chạy (`moveSpeedScale`) và lực dash trúng (`dashHitScale`) cho L1–L4. Hệ số chỉ đổi tốc độ phóng và xung lực, không đổi quãng dash cố định; tutorial L1 áp cùng hệ số. · Phạm vi: GDD 6.1, 6.3, 9.3 · Nguồn: yêu cầu trực tiếp ngày 06/12/2026.
+
+**D109 · 07/12/2026** · Heavy dash tăng dần theo thời gian giữ Shift: quãng, tốc độ và xung lực húc nội suy tuyến tính từ mức thả nhanh (1 m) tới mức tụ đầy sau 1 giây (3,5 m, 175 N·s). Thay hai mức rời rạc của D98. · Phạm vi: GDD 6.1–6.3, PF03 · Nguồn: phản hồi playtest ngày 07/12/2026.
+
+**D110 · 07/12/2026** · Map 2 miễn đẩy sau GO và sau mỗi lần hồi sinh giảm từ 2,5 giây (D105) xuống 1,5 giây. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 07/12/2026.

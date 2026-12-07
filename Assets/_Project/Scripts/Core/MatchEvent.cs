@@ -12,6 +12,7 @@ namespace SquishyBump.Core
         MatchResult,
         Scoreboard,
         SessionResult,
+        Intro,
     }
 
     /// <summary>Một dòng của kết quả trận hoặc bảng điểm phiên.</summary>
@@ -70,13 +71,16 @@ namespace SquishyBump.Core
         public ulong FighterId { get; }
         /// <summary>Fighter được tính điểm ring-out theo luật chạm cuối, hoặc NoFighter.</summary>
         public ulong CreditedFighterId { get; }
-        /// <summary>Countdown: số giây còn lại. Elimination: thứ hạng. Loại khác: 0.</summary>
+        /// <summary>Countdown seconds, Intro flyover ticks (0 for card only), or Elimination rank.</summary>
         public int Value { get; }
         // Không bao giờ null, kể cả với default(MatchEvent).
         public IReadOnlyList<MatchStanding> Standings => standings ?? Array.Empty<MatchStanding>();
 
         public static MatchEvent Countdown(uint eventId, uint hostTick, int secondsRemaining) =>
             new MatchEvent(eventId, hostTick, MatchEventKind.Countdown, NoFighter, NoFighter, secondsRemaining, null);
+
+        public static MatchEvent Intro(uint eventId, uint hostTick, int overviewTicks) =>
+            new MatchEvent(eventId, hostTick, MatchEventKind.Intro, NoFighter, NoFighter, overviewTicks, null);
 
         public static MatchEvent RingOut(uint eventId, uint hostTick, ulong fighterId, ulong creditedFighterId = NoFighter) =>
             new MatchEvent(eventId, hostTick, MatchEventKind.RingOut, fighterId, creditedFighterId, 0, null);

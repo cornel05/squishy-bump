@@ -16,29 +16,47 @@ namespace SquishyBump.Presentation
         [SerializeField] private float radius;
 
         private const float StretchSeconds = 0.15f;
+        private const float RecoverySeconds = 0.22f;
 
+        private Vector3 prefabScale;
+        private Vector3 prefabPosition;
         private Vector3 baseScale;
         private Vector3 bodyBaseScale = Vector3.one;
         private Vector3 basePosition;
         private Vector3 lastPosition;
+        private float visualScale = 1f;
         private float lastVerticalSpeed;
         private float squashElapsed = float.PositiveInfinity;
         private float stretchElapsed = float.PositiveInfinity;
         private float yaw;
         private bool wasDashing;
+        private bool initialized;
+        private bool settleAfterDash;
+        private Quaternion standingPose;
+        private Quaternion recoveryStart;
+        private Quaternion recoveryTarget;
+        private float recoveryElapsed = RecoverySeconds;
+        private float dashYaw;
 
         public Transform Body => body;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
         public event System.Action<RollVisual> TookOff;
 
-        private void Awake()
+        private void Awake() => EnsureInitialized();
+
+        private void EnsureInitialized()
         {
-            baseScale = transform.localScale;
-            basePosition = transform.localPosition;
+            if (initialized) return;
+            initialized = true;
+            prefabScale = transform.localScale;
+            prefabPosition = transform.localPosition;
+            baseScale = prefabScale;
+            basePosition = prefabPosition;
             lastPosition = transform.parent != null ? transform.parent.position : transform.position;
             if (body != null)
             {
                 yaw = body.eulerAngles.y;
+                standingPose = Quaternion.Inverse(Quaternion.Euler(0f, yaw, 0f)) * body.rotation;
                 bodyBaseScale = body.localScale;
             }
         }
@@ -49,13 +67,32 @@ namespace SquishyBump.Presentation
             radius = rollRadius;
         }
 
+        /// <summary>Per-level visual scale (GDD 6.1); the host scales the collider to match.</summary>
+        public void SetVisualScale(float scale)
+        {
+            EnsureInitialized();
+            visualScale = Mathf.Max(0.01f, scale);
+            baseScale = prefabScale * visualScale;
+            basePosition = prefabPosition;
+            transform.localScale = baseScale;
+            transform.localPosition = basePosition;
+        }
+
         /// <summary>Starts the jelly squash; called on host-confirmed hits and on landings.</summary>
         public void PlaySquash() => squashElapsed = 0f;
 
         /// <summary>Triggers jelly stretch on dash start (host & interpolated clients).</summary>
-        public void SetDashing(bool dashing)
+        public void SetDashing(bool dashing, bool recoverUpright = false)
         {
-            if (dashing && !wasDashing) stretchElapsed = 0f;
+            if (dashing && !wasDashing)
+            {
+                stretchElapsed = 0f;
+                settleAfterDash = false;
+                recoveryElapsed = RecoverySeconds;
+                dashYaw = yaw;
+            }
+            else if (!dashing && wasDashing)
+                settleAfterDash = recoverUpright;
             wasDashing = dashing;
         }
 
@@ -68,17 +105,16 @@ namespace SquishyBump.Presentation
             var velocity = (position - lastPosition) / dt;
             lastPosition = position;
 
+            var effectiveRadius = radius * visualScale;
             if (body != null && profile.Upright)
             {
                 var flat = new Vector3(velocity.x, 0f, velocity.z);
                 yaw = FacingYaw(yaw, flat, profile.FaceMinSpeed, profile.TurnDegreesPerSecond * dt);
                 body.rotation = UprightRotation(yaw, flat.magnitude, profile.LeanMaxDegrees, profile.LeanFullSpeed);
             }
-            else if (body != null && radius > 0f)
+            else if (body != null && effectiveRadius > 0f)
             {
-                var omega = AngularVelocity(velocity, radius);
-                var degrees = omega.magnitude * Mathf.Rad2Deg * dt;
-                if (degrees > 0f) body.rotation = Quaternion.AngleAxis(degrees, omega.normalized) * body.rotation;
+                UpdateRollingPose(velocity, dt);
             }
 
             // Landing: falling fast, then the fall stops within one frame.
@@ -94,12 +130,41 @@ namespace SquishyBump.Presentation
 
             transform.localScale = Vector3.Scale(baseScale, factor);
             // Keep the bottom on the floor while the height shrinks.
-            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * radius);
+            transform.localPosition = basePosition + Vector3.down * ((1f - factor.y) * effectiveRadius);
 
             var stretch = StretchFactor(stretchElapsed, StretchSeconds);
             stretchElapsed += dt;
             if (body != null) body.localScale = Vector3.Scale(bodyBaseScale, stretch);
             else transform.localScale = Vector3.Scale(transform.localScale, stretch);
+        }
+
+        private void UpdateRollingPose(Vector3 velocity, float dt)
+        {
+            if (wasDashing || settleAfterDash)
+                dashYaw = FacingYaw(dashYaw, new Vector3(velocity.x, 0f, velocity.z), profile.FaceMinSpeed, 180f);
+
+            if (recoveryElapsed >= RecoverySeconds)
+            {
+                var omega = AngularVelocity(velocity, radius * visualScale);
+                var degrees = omega.magnitude * Mathf.Rad2Deg * dt;
+                if (degrees > 0f) body.rotation = Quaternion.AngleAxis(degrees, omega.normalized) * body.rotation;
+            }
+
+            if (settleAfterDash)
+            {
+                settleAfterDash = false;
+                recoveryStart = body.rotation;
+                recoveryTarget = Quaternion.Euler(0f, dashYaw, 0f) * standingPose;
+                if (Vector3.Angle(recoveryStart * Vector3.up, recoveryTarget * Vector3.up) > 1f)
+                    recoveryElapsed = 0f;
+            }
+
+            if (recoveryElapsed < RecoverySeconds)
+            {
+                recoveryElapsed = Mathf.Min(recoveryElapsed + dt, RecoverySeconds);
+                var t = Mathf.SmoothStep(0f, 1f, recoveryElapsed / RecoverySeconds);
+                body.rotation = Quaternion.Slerp(recoveryStart, recoveryTarget, t);
+            }
         }
 
         public static Vector3 StretchFactor(float elapsed, float seconds)

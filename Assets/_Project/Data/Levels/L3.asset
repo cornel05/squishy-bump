@@ -16,6 +16,8 @@ MonoBehaviour:
   arenaName: Cannon Court
   scenePath: Assets/_Project/Scenes/Levels/L3.unity
   arenaRadiusMeters: 12
+  moveSpeedScale: 1.3
+  physicsForceScale: 1.15
   spawnPoints:
   - {x: 0, y: 0, z: 7.33333}
   - {x: 6.35085, y: 0, z: 3.66667}
@@ -29,3 +31,4 @@ MonoBehaviour:
   supportsOverdrive: 1
   supportsGoldenCentreRing: 1
   goldenCentreRingRadius: 2.5
+  overviewStartDistance: 100

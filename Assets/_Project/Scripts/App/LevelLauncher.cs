@@ -26,6 +26,11 @@ namespace SquishyBump.App
         private GameplayBootstrap bootstrap;
         private MatchSetup setup;
         private bool singlePlayer;
+        private enum TutorialRoute { None, Lobby, ReplayMatch }
+        private TutorialRoute tutorialRoute;
+        private LocalPlayerInput tutorialInput;
+        private CameraRig tutorialCamera;
+        private bool tutorialFinished;
         private double perfSeconds;
         private NetworkSceneManager loadingThrough;
         private string pendingScene;
@@ -39,6 +44,7 @@ namespace SquishyBump.App
         private uint singleSeed;
         private bool singleResultHandled, singleLoadPending;
         private bool singleWon;
+        private readonly HashSet<int> enteredLevels = new();
         public SinglePlayerRun SingleRun => singleRun;
 
         private void ResetRankSession()
@@ -55,6 +61,7 @@ namespace SquishyBump.App
         public MatchOverlay Overlay { get; private set; }
         public AudioDirector Audio { get; private set; }
         public LobbyController Lobby { get; private set; }
+        public TutorialSession Tutorial { get; private set; }
 
         /// <summary>Reads -level 1..5 (or L1..L5) from CLI args; returns 0 when omitted or invalid.</summary>
         public static int ReadStartLevel(string[] args)
@@ -99,24 +106,33 @@ namespace SquishyBump.App
 
         private void OnDestroy()
         {
+            DisposeTutorial();
             StopWaitingForScene();
             SceneManager.sceneLoaded -= OnSceneLoaded;
             if (bootstrap != null)
                 bootstrap.Session.StateChanged -= OnSessionStateChanged;
         }
 
-        /// <summary>Menu path (GDD 3.5): Single Player always goes lobby → L1.</summary>
+        /// <summary>Called after the opening cutscene, including when it is skipped.</summary>
         public void EnterSinglePlayerLobby()
         {
-            if (BeginSinglePlayer()) LoadLobby();
+            if (!BeginSinglePlayer()) return;
+            if (setup.Tutorial == null || !TutorialFlow.ShouldRun(true, 1, bootstrap.Saved.TutorialCompleted, bootstrap.Saved.TutorialSkipped))
+            {
+                LoadLobby();
+                return;
+            }
+            tutorialRoute = TutorialRoute.Lobby;
+            LoadLevel(1);
         }
 
         /// <summary>Direct start of one level, no lobby (tests and tools).</summary>
-        public void StartSinglePlayer(int level = 1, uint? seed = null)
+        public void StartSinglePlayer(int level = 1, uint? seed = null, bool replayTutorial = false)
         {
             if (BeginSinglePlayer())
             {
                 if (seed.HasValue) singleSeed = seed.Value;
+                if (level == 1 && replayTutorial && setup.Tutorial != null) tutorialRoute = TutorialRoute.ReplayMatch;
                 LoadLevel(level);
             }
         }
@@ -124,7 +140,9 @@ namespace SquishyBump.App
         private bool BeginSinglePlayer()
         {
             singlePlayer = true;
+            DisposeTutorial();
             singleRun = null;
+            enteredLevels.Clear();
             singleSeed = unchecked((uint)System.Environment.TickCount);
             singleResultHandled = singleLoadPending = false;
             ResetRankSession();
@@ -170,6 +188,12 @@ namespace SquishyBump.App
 
         private void Update()
         {
+            if (Tutorial != null)
+            {
+                if (!tutorialFinished) UpdateTutorialInput();
+                else if (loadingThrough == null) ContinueAfterTutorial();
+                return;
+            }
             if (singlePlayer && singleRun != null && bootstrap.Session.CanSimulateGameplay)
             { UpdateSinglePlayer(); return; }
             if (survivalRun == null || survivalFinished || !bootstrap.Session.CanSimulateGameplay) return;
@@ -226,6 +250,17 @@ namespace SquishyBump.App
             singleLoadPending = true;
             if (!TryLoadLevel(next)) { singleLoadPending = false; return; }
             singleRun.Continue(singleWon);
+        }
+
+        public void RetrySinglePlayerNow()
+        {
+            if (singleLoadPending || singleRun == null || singleRun.Finished ||
+                singleRun.Rule != MatchRule.Survival || Match?.Director?.Phase != MatchPhase.Playing ||
+                Match.Director.AliveFighters.Contains(0UL)) return;
+            singleWon = false;
+            singleResultHandled = true;
+            ContinueSinglePlayer();
+            if (!singleLoadPending) singleResultHandled = false;
         }
 
         private void ContinueSurvival()
@@ -316,6 +351,7 @@ namespace SquishyBump.App
 
         private void LoadMenu()
         {
+            DisposeTutorial();
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             SceneManager.LoadScene(setup.MainMenuScene, LoadSceneMode.Single);
@@ -332,6 +368,7 @@ namespace SquishyBump.App
                 evaluatedPeers = -1;
                 singleRun = null;
                 singleLoadPending = singleResultHandled = false;
+                enteredLevels.Clear();
             }
             if (state != SessionState.Idle || bootstrap.Session.LastEndReason == SessionEndReason.LocalLeave)
                 return;
@@ -360,8 +397,92 @@ namespace SquishyBump.App
             // A disconnect can finish before an in-flight network scene load reaches this callback.
             if (bootstrap.Session.State == SessionState.Idle && bootstrap.Session.LastEndReason == SessionEndReason.HostLost)
                 LoadMenu();
+            else if (level.LevelNumber == 1 && tutorialRoute != TutorialRoute.None)
+                BuildTutorial(scene, level);
             else
                 BuildMatch(scene, level);
+        }
+
+        private void BuildTutorial(Scene scene, LevelDefinition level)
+        {
+            var bounds = FindInScene<TrainingRingBounds>(scene);
+            var normal = setup.Roster.FirstOrDefault(prefab => prefab.name == "Cat");
+            var light = setup.Roster.FirstOrDefault(prefab => prefab.name == "Chick");
+            var heavy = setup.Roster.FirstOrDefault(prefab => prefab.name == "Bear");
+            var target = setup.Roster.FirstOrDefault(prefab => prefab.name == "Penguin");
+            if (bounds == null || normal == null || light == null || heavy == null || target == null)
+            {
+                Debug.LogError("[LevelLauncher] Tutorial requires the Map 1 bounds and Cat, Chick, Bear and Penguin prefabs.");
+                LeaveToMenu();
+                return;
+            }
+            tutorialCamera = BuildCameraRig(scene, level, bounds.transform.position);
+            tutorialInput = new LocalPlayerInput(tutorialCamera, bootstrap.Saved.Bindings);
+            Tutorial = new TutorialSession(bootstrap, setup.Tutorial, setup.Balance, bounds, normal, light, heavy, target,
+                tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial,
+                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
+        }
+
+        // Mouse stays in the window while practising; Esc frees it for the Skip button, a click elsewhere takes it back.
+        private void UpdateTutorialInput()
+        {
+            if (tutorialInput.MenuPressed) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            else if (tutorialInput.ClickPressed && !Tutorial.PointerOverUi) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+            tutorialInput.LookEnabled = Cursor.lockState == CursorLockMode.Locked;
+            tutorialInput.UpdateLook();
+        }
+
+        private void FinishTutorial(bool skipped)
+        {
+            if (tutorialFinished) return;
+            if (tutorialRoute == TutorialRoute.Lobby)
+            {
+                if (skipped) bootstrap.Saved.TutorialSkipped = true;
+                else bootstrap.Saved.TutorialCompleted = true;
+                bootstrap.WriteSave();
+            }
+            tutorialFinished = true;
+        }
+
+        private void ContinueAfterTutorial()
+        {
+            var route = tutorialRoute;
+            DisposeTutorial();
+            if (route == TutorialRoute.Lobby) LoadLobby();
+            else
+            {
+                var scene = SceneManager.GetActiveScene();
+                BuildMatch(scene, setup.Levels.First(level => level.ScenePath == scene.path));
+            }
+        }
+
+        private void DisposeTutorial()
+        {
+            Tutorial?.Dispose();
+            Tutorial = null;
+            tutorialInput?.Dispose();
+            tutorialInput = null;
+            if (tutorialCamera != null)
+            {
+                tutorialCamera.gameObject.SetActive(false);
+                Destroy(tutorialCamera.gameObject);
+            }
+            tutorialCamera = null;
+            tutorialRoute = TutorialRoute.None;
+            tutorialFinished = false;
+        }
+
+        private CameraRig BuildCameraRig(Scene scene, LevelDefinition level, Vector3 center)
+        {
+            var rigObject = new GameObject("Camera Rig");
+            rigObject.SetActive(false);
+            SceneManager.MoveGameObjectToScene(rigObject, scene);
+            var rig = rigObject.AddComponent<CameraRig>();
+            rig.Configure(setup.Presentation, FindInScene<Camera>(scene));
+            rig.ConfigureLevel(level.CameraDistanceOverride, level.CameraPitchOverride,
+                level.CameraPitchMinOverride, level.CameraPitchMaxOverride, level.FaceCenterOnSpawn, center);
+            rigObject.SetActive(true);
+            return rig;
         }
 
         private void BuildMenu(Scene scene)
@@ -397,12 +518,7 @@ namespace SquishyBump.App
                 return;
             }
 
-            var rigObject = new GameObject("Camera Rig");
-            rigObject.SetActive(false);
-            SceneManager.MoveGameObjectToScene(rigObject, scene);
-            var rig = rigObject.AddComponent<CameraRig>();
-            rig.Configure(setup.Presentation, FindInScene<Camera>(scene));
-            rigObject.SetActive(true);
+            var rig = BuildCameraRig(scene, level, bounds.transform.position);
 
             var hostObject = new GameObject("Match");
             hostObject.SetActive(false);
@@ -412,6 +528,7 @@ namespace SquishyBump.App
             var roster = lanSurvival ? setup.Roster : MatchRoster();
             Match.Configure(bootstrap, setup.Balance, bounds, FindInScene<RingDrop>(scene), rig, roster,
                 level.LevelNumber, autoHost: false);
+            Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
             if (lanSurvival)
             {
                 var contestants = survivalRun == null ? null : bootstrap.LobbySelection.Players
@@ -427,10 +544,9 @@ namespace SquishyBump.App
                 Match.ConfigureSinglePlayer(singleRun.Current, setup);
                 singleResultHandled = singleLoadPending = false;
             }
-            Match.ConfigureTutorial(setup.Tutorial);
             Pause = hostObject.AddComponent<PauseMenu>();
             Pause.Init(bootstrap.Settings, singlePlayer);
-            Match.AttachPause(Pause, singlePlayer, LeaveToMenu);
+            Match.AttachPause(Pause, singlePlayer, LeaveToMenu, singlePlayer ? RetrySinglePlayerNow : null);
             Audio = hostObject.AddComponent<AudioDirector>();
             Audio.Configure(setup.Presentation);
             Match.AttachAudio(Audio);
@@ -438,7 +554,9 @@ namespace SquishyBump.App
             Overlay = hostObject.AddComponent<MatchOverlay>();
             Overlay.Init();
             Match.AttachOverlay(Overlay, setup.CardSeconds, setup.BannerSeconds, setup.FinalWarningSeconds);
-            Overlay.ShowCard(level.ArenaName, setup.CardLine(level.LevelNumber), setup.CardSeconds);
+            Match.ConfigureIntro(level.ArenaName, setup.CardLine(level.LevelNumber), level.OverviewRadius,
+                level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber), level.OverviewStartDistance);
+            Match.ConfigureSpawnShield(level.SpawnShieldSeconds);
             if (perfSeconds > 0d)
                 hostObject.AddComponent<FrameStatsRecorder>().Configure(setup.Presentation, perfSeconds);
             hostObject.SetActive(true);

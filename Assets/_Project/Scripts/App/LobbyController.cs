@@ -16,6 +16,7 @@ namespace SquishyBump.App
     {
         private sealed class Avatar
         { public int Fruit; public GameObject Object; public PlayerMotor Motor; public Rigidbody Body; public float Radius; }
+        private const float CameraInset = 0.5f;
         private GameplayBootstrap app;
         private MatchSetup setup;
         private bool single;
@@ -71,7 +72,19 @@ namespace SquishyBump.App
             var go = new GameObject("Lobby follow camera"); go.SetActive(false); go.transform.SetParent(transform, false);
             var camera = go.AddComponent<CameraRig>();
             var output = gameObject.scene.GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
-            camera.Configure(setup.Presentation, output); go.SetActive(true); return camera;
+            camera.Configure(setup.Presentation, output); go.SetActive(true);
+            camera.Confine(MakeCameraBounds()); return camera;
+        }
+        // The room interior: floor footprint up to the wall tops, inset so the near plane stays off the glass.
+        private BoxCollider MakeCameraBounds()
+        {
+            var top = layout.Find("Colliders/Wall back").GetComponent<Collider>().bounds.max.y;
+            var go = new GameObject("Camera bounds") { layer = 2 }; // Ignore Raycast
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(floor.center.x, (top + CameraInset) / 2f, floor.center.z);
+            var box = go.AddComponent<BoxCollider>(); box.isTrigger = true;
+            box.size = new Vector3(floor.size.x - 2f * CameraInset, top - CameraInset, floor.size.z - 2f * CameraInset);
+            return box;
         }
         private void MakeDisplays(Transform stands)
         {

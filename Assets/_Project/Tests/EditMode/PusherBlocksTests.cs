@@ -37,8 +37,8 @@ namespace SquishyBump.Tests.EditMode
         [Test]
         public void BlockImpulse_IsSixtyAlongTheLane()
         {
-            Assert.That(PusherBlocks.BlockImpulse(1, H), Is.EqualTo(new Vector3(60f, 0f, 0f)));
-            Assert.That(PusherBlocks.BlockImpulse(-1, H), Is.EqualTo(new Vector3(-60f, 0f, 0f)));
+            Assert.That(PusherBlocks.BlockImpulse(1, H), Is.EqualTo(new Vector3(48f, 0f, 0f)));
+            Assert.That(PusherBlocks.BlockImpulse(-1, H), Is.EqualTo(new Vector3(-48f, 0f, 0f)));
         }
 
         [Test]

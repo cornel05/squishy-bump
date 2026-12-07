@@ -8,6 +8,8 @@ namespace SquishyBump.Physics
     {
         public Vector3 Velocity;
         public int DashCooldownTicks;
+        public int SpentDashCharges;
+        public ulong DashSequence;
         public int DashStateTicks;
         public int StunTicks;
         public int JumpBufferTicks;
@@ -15,6 +17,16 @@ namespace SquishyBump.Physics
         public bool AirDashUsed;
         public bool JumpHeld;
         public bool DashHeld;
+        public bool DashPending;
+        public Vector3 FixedDashDirection;
+        public Vector3 DashWindupDirection;
+        public int DashWindupTicks;
+        public int DashChargeTicks;
+        public float LaunchedDashCharge;
+        public float StoredDashImpulse;
+        public ulong StoredDashSource;
+        public float ActiveRepayImpulse;
+        public ulong ActiveRepaySource;
     }
 
     /// <summary>The floor under the fighter this tick.</summary>
@@ -39,6 +51,7 @@ namespace SquishyBump.Physics
     [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
     public sealed class PlayerMotor : MonoBehaviour, IFighterMotor
     {
+
         [SerializeField] private BalanceProfile balance;
         [SerializeField] private ClassProfile fighterClass;
         [Tooltip("Layers that count as floor.")]
@@ -49,19 +62,42 @@ namespace SquishyBump.Physics
         private Rigidbody body;
         private SphereCollider sphere;
         private MotorState state;
+        private Vector3 dashStartPosition;
+        private float dashDistance;
+        private float dashTravelSpeed;
+        private float lastDashTravel;
+        private int dashStalledTicks;
+        private const float DashDistanceTolerance = 0.001f;
+        private const int DashStallLimit = 2;
 
         public bool IsDashing => state.DashStateTicks > 0;
         public bool IsStunned => state.StunTicks > 0;
-        public bool DashReady => state.DashCooldownTicks == 0;
+        public bool DashReady => DashCharges > 0 && !IsPreparingDash;
+        public bool IsPreparingDash => state.DashWindupTicks > 0;
+        public int DashCharges => fighterClass.DashCapacity > 1
+            ? fighterClass.DashCapacity - state.SpentDashCharges : state.DashCooldownTicks == 0 ? 1 : 0;
+        internal ulong DashSequence => state.DashSequence;
         public int DashCooldownTicks => state.DashCooldownTicks;
+        public float DashChargeProgress => state.DashPending
+            ? Mathf.Clamp01(state.DashChargeTicks * Time.fixedDeltaTime / fighterClass.DashChargeSeconds) : -1f;
+        public float LaunchedDashCharge => state.LaunchedDashCharge;
+        internal float ActiveRepayImpulse => state.ActiveRepayImpulse;
+        internal ulong ActiveRepaySource => state.ActiveRepaySource;
         public bool Grounded => ProbeGround().Grounded;
         public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
         public bool Invulnerable { get; set; }
+        public bool UseSurfaceVelocity { get; set; } = true;
+        /// <summary>Per-level multiplier on dash launch speed (the fixed dash distance does not change).</summary>
+        public float DashScale { get; set; } = 1f;
+        /// <summary>Per-level multiplier on top speed and acceleration.</summary>
+        public float SpeedScale { get; set; } = 1f;
 
         public void ResetForRespawn(Vector3 position)
         {
+            var dashSequence = state.DashSequence;
             state = default;
+            state.DashSequence = dashSequence + 2;
             // Khi GameObject tắt, PhysX chưa có actor; OnEnable sẽ tạo lại từ Transform.
             // Cập nhật cả hai để không khôi phục pose cũ dưới kill plane khi bật lại.
             transform.position = position;
@@ -95,8 +131,20 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>Locks input for the stun of a hit (PF06). Called by the collision resolver on the host.</summary>
-        public void Stun(float seconds) =>
+        public void Stun(float seconds)
+        {
             state.StunTicks = Mathf.Max(state.StunTicks, Mathf.RoundToInt(seconds / Time.fixedDeltaTime));
+            if (state.StunTicks > 0) state.DashPending = false;
+        }
+
+        internal void StoreDashHit(ulong source, float impulse)
+        {
+            if (fighterClass.DashRepaySameTargetScale <= 0f) return;
+            state.StoredDashSource = source;
+            state.StoredDashImpulse = impulse;
+        }
+
+        internal void ConsumeActiveRepay() => state.ActiveRepayImpulse = 0f;
 
         public void Step(InputCommand command, float fixedDeltaTime)
         {
@@ -104,8 +152,37 @@ namespace SquishyBump.Physics
             if (!command.HasValidValues)
                 command = new InputCommand(command.Sequence, Vector2.zero, state.JumpHeld, state.DashHeld, 0f);
 
+            var previousDash = state.DashSequence;
+            var remaining = 0f;
+            var direction = state.FixedDashDirection;
+            if (IsDashing && direction != Vector3.zero)
+            {
+                var traveled = Vector3.Dot(body.position - dashStartPosition, direction);
+                remaining = dashDistance - traveled;
+                dashStalledTicks = traveled - lastDashTravel < DashDistanceTolerance ? dashStalledTicks + 1 : 0;
+                lastDashTravel = traveled;
+                // Tick's countdown is only an estimate. The host keeps the dash active
+                // until the body reaches the endpoint or can no longer make progress.
+                state.DashStateTicks = remaining <= DashDistanceTolerance || IsStunned || dashStalledTicks >= DashStallLimit
+                    ? 1 : 2;
+            }
             state.Velocity = body.linearVelocity;
-            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime);
+            Tick(ref state, command, ProbeGround(), balance, fighterClass, fixedDeltaTime, DashScale, SpeedScale);
+            if (IsDashing && state.FixedDashDirection != Vector3.zero)
+            {
+                direction = state.FixedDashDirection;
+                if (state.DashSequence != previousDash)
+                {
+                    dashStartPosition = body.position;
+                    dashDistance = Mathf.Lerp(fighterClass.QuickDashDistance, fighterClass.ChargedDashDistance, state.LaunchedDashCharge);
+                    dashTravelSpeed = Vector3.Dot(state.Velocity, direction);
+                    lastDashTravel = 0f;
+                    dashStalledTicks = 0;
+                    remaining = dashDistance;
+                }
+                var speed = Mathf.Min(dashTravelSpeed, remaining / fixedDeltaTime);
+                state.Velocity += (speed - Vector3.Dot(state.Velocity, direction)) * direction;
+            }
             body.linearVelocity = state.Velocity;
         }
 
@@ -123,20 +200,24 @@ namespace SquishyBump.Physics
             var friction = material != null ? material.dynamicFriction : balance.FloorFriction;
             // A hazard floor (turntable, ring) states its own v_surface = ω × r_c; other bodies report PhysX velocity.
             var motion = hit.collider.GetComponentInParent<ISurfaceMotion>();
-            var surface = motion != null ? motion.VelocityAt(hit.point)
+            var surface = !UseSurfaceVelocity ? Vector3.zero : motion != null ? motion.VelocityAt(hit.point)
                 : hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(hit.point) : Vector3.zero;
             return new GroundInfo(friction, surface);
         }
 
         /// <summary>One host tick: jump, dash, then movement (GDD 4.4). Pure, so EditMode tests can drive it.</summary>
         public static void Tick(ref MotorState s, InputCommand command, GroundInfo ground,
-            BalanceProfile balance, ClassProfile fighter, float dt)
+            BalanceProfile balance, ClassProfile fighter, float dt, float dashScale = 1f, float speedScale = 1f)
         {
             var stunned = s.StunTicks > 0;
             // A press counts on its own tick, or for the buffer window when it arrives during stun.
             var pressLife = stunned ? Mathf.RoundToInt(balance.StunInputBufferSeconds / dt) : 1;
             if (command.Jump && !s.JumpHeld) s.JumpBufferTicks = pressLife;
-            if (command.Dash && !s.DashHeld) s.DashBufferTicks = pressLife;
+            var pressedDash = command.Dash && !s.DashHeld;
+            var chargeDash = fighter.DashChargeSeconds > 0f;
+            var charge = 0f;
+            var windup = fighter.DashWindupSeconds > 0f;
+            if (pressedDash && !chargeDash) s.DashBufferTicks = pressLife;
             s.JumpHeld = command.Jump;
             s.DashHeld = command.Dash;
             if (ground.Grounded) s.AirDashUsed = false;
@@ -144,33 +225,109 @@ namespace SquishyBump.Physics
             var yaw = Quaternion.Euler(0f, command.YawDegrees, 0f);
             var steer = stunned ? Vector3.zero : yaw * new Vector3(command.Move.x, 0f, command.Move.y);
 
-            if (!stunned && s.JumpBufferTicks > 0 && ground.Grounded)
+            var jumped = !stunned && s.JumpBufferTicks > 0 && ground.Grounded;
+            if (jumped)
             {
                 s.Velocity.y = balance.JumpSpeed;
                 s.JumpBufferTicks = 0;
             }
 
-            // Host-side cooldown check: extra dash commands inside the cooldown are dropped.
-            if (!stunned && s.DashBufferTicks > 0 && s.DashCooldownTicks == 0 && (ground.Grounded || !s.AirDashUsed))
+            var hasDash = fighter.DashCapacity > 1
+                ? s.SpentDashCharges < fighter.DashCapacity : s.DashCooldownTicks == 0;
+            var canDash = !stunned && hasDash && (ground.Grounded || !s.AirDashUsed);
+            var launch = canDash && s.DashBufferTicks > 0;
+            if (chargeDash)
             {
-                var direction = steer.sqrMagnitude > 0f ? steer.normalized : yaw * Vector3.forward;
-                s.Velocity += direction * balance.DashDeltaV(fighter);
-                s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownSeconds / dt);
+                var requiredTicks = Mathf.CeilToInt(fighter.DashChargeSeconds / dt);
+                if (!canDash || !ground.Grounded || jumped)
+                    s.DashPending = false;
+                else if (pressedDash)
+                {
+                    s.DashPending = true;
+                    s.DashChargeTicks = 0;
+                }
+                else if (s.DashPending && command.Dash)
+                    s.DashChargeTicks = Mathf.Min(s.DashChargeTicks + 1, requiredTicks);
+
+                launch = s.DashPending && !command.Dash;
+                // Distance, speed and impact grow with how long Shift was held, up to the full charge.
+                charge = launch ? Mathf.Clamp01(s.DashChargeTicks / (float)requiredTicks) : 0f;
+                if (!command.Dash) s.DashPending = false;
+            }
+
+            var direction = steer.sqrMagnitude > 0f ? steer.normalized : yaw * Vector3.forward;
+            if (windup)
+            {
+                if (stunned) s.DashWindupTicks = 0;
+                if (s.DashWindupTicks > 0)
+                {
+                    launch = --s.DashWindupTicks == 0 && canDash;
+                    direction = s.DashWindupDirection;
+                }
+                else if (launch)
+                {
+                    s.DashWindupTicks = Mathf.Max(1, Mathf.RoundToInt(fighter.DashWindupSeconds / dt));
+                    s.DashWindupDirection = direction;
+                    launch = false;
+                }
+            }
+
+            if (launch)
+            {
+                s.ActiveRepayImpulse = s.StoredDashImpulse;
+                s.ActiveRepaySource = s.StoredDashSource;
+                s.StoredDashImpulse = 0f;
+                s.LaunchedDashCharge = charge;
+                s.DashSequence++;
+                if (fighter.DashCapacity > 1) s.SpentDashCharges++;
+                if (s.DashCooldownTicks == 0)
+                    s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(fighter) / dt);
                 s.DashStateTicks = Mathf.RoundToInt(balance.DashStateSeconds / dt);
+                var distance = Mathf.Lerp(fighter.QuickDashDistance, fighter.ChargedDashDistance, charge);
+                if (distance > 0f)
+                {
+                    var speed = Mathf.Lerp(balance.QuickDashSpeed(fighter), balance.DashDeltaV(fighter), charge) * dashScale;
+                    s.DashStateTicks = Mathf.Max(1, Mathf.RoundToInt(distance / (speed * dt)));
+                    s.FixedDashDirection = direction;
+                    var launchSpeed = distance / (s.DashStateTicks * dt);
+                    s.Velocity = direction * launchSpeed + Vector3.up * s.Velocity.y;
+                    // The timer is decremented before PhysX integrates this tick.
+                    s.DashStateTicks++;
+                }
+                else
+                {
+                    s.FixedDashDirection = Vector3.zero;
+                    s.Velocity += direction * (balance.QuickDashSpeed(fighter) * dashScale);
+                }
                 s.AirDashUsed = !ground.Grounded;
                 s.DashBufferTicks = 0;
             }
+
+            if (s.DashPending || s.DashWindupTicks > 0) steer = Vector3.zero;
 
             var maxAcceleration = ground.Grounded
                 ? balance.MaxAcceleration(fighter, ground.Friction)
                 : balance.MaxAcceleration(fighter, balance.FloorFriction) * balance.AirControl;
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
-            var target = new Vector3(surface.x, 0f, surface.z) + fighter.MaxSpeed * steer;
-            var horizontal = Traction(new Vector3(s.Velocity.x, 0f, s.Velocity.z), target, maxAcceleration * dt);
+            var target = new Vector3(surface.x, 0f, surface.z) + (fighter.MaxSpeed * speedScale) * steer;
+            var horizontal = new Vector3(s.Velocity.x, 0f, s.Velocity.z);
+            if (s.FixedDashDirection == Vector3.zero || s.DashStateTicks <= 1)
+            {
+                // PhysX can change the launch speed during contact. End the forward boost
+                // while preserving lateral motion and knockback that interrupts the dash.
+                if (s.DashStateTicks == 1 && !stunned && Vector3.Dot(horizontal, s.FixedDashDirection) > 0f)
+                    horizontal += Vector3.Project(target - horizontal, s.FixedDashDirection);
+                else horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
+            }
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 
-            if (s.DashCooldownTicks > 0) s.DashCooldownTicks--;
-            if (s.DashStateTicks > 0) s.DashStateTicks--;
+            if (s.DashCooldownTicks > 0 && --s.DashCooldownTicks == 0 && s.SpentDashCharges > 0)
+            {
+                s.SpentDashCharges--;
+                if (s.SpentDashCharges > 0)
+                    s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(fighter) / dt);
+            }
+            if (s.DashStateTicks > 0 && --s.DashStateTicks == 0) s.ActiveRepayImpulse = 0f;
             if (s.StunTicks > 0) s.StunTicks--;
             if (s.JumpBufferTicks > 0) s.JumpBufferTicks--;
             if (s.DashBufferTicks > 0) s.DashBufferTicks--;

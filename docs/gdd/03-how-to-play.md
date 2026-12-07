@@ -76,4 +76,4 @@ Bots exist only in single-player and take the five fighters the player did not c
 
 ## 3.7 Onboarding
 
-Level 1 (Training Ring) is the tutorial on the first single-player run. Context prompts appear one at a time and advance when the action is performed: move, jump, dash, then push a stationary training toy off the mat. A short card explains the player's weight class with one sentence and one icon. Only then do the five bots activate, all at difficulty D1, and the first ring drop at 45 s teaches players to watch the floor. The prompts can be skipped and are not shown again once completed. In multiplayer, the 3D lobby has a controls board that players can walk up to.
+The first Single Player run opens the Training Ring tutorial after the opening cutscene and before fighter selection. Practice movement, jumping and pushing the toy, then dash with Light, Heavy and Normal. Each dash lesson explains the class and its special ability. Completing or skipping the tutorial opens the selection lobby and saves that choice. In multiplayer, the 3D lobby has a controls board players can walk up to.

@@ -101,7 +101,7 @@ namespace SquishyBump.Tests.PlayMode
                 if (tick == 20) Assert.That(fighters.Impulses, Has.Count.EqualTo(1), "re-hit within 0.5 s ignored");
             }
             Assert.That(fighters.Impulses, Has.Count.EqualTo(2), "hits again after 0.5 s");
-            Assert.That(fighters.Impulses[0].magnitude, Is.EqualTo(60f).Within(0.01f));
+            Assert.That(fighters.Impulses[0].magnitude, Is.EqualTo(48f).Within(0.01f));
         }
     }
 }
