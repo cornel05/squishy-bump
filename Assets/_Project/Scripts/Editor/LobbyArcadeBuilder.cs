@@ -23,13 +23,14 @@ namespace SquishyBump.Editor
         private const string CarpetTexPath = ArtDir + "/ArcadeCarpet.png";
         private const string VolumeProfilePath = ArtDir + "/LobbyArcadeVolume.asset";
         private const string PrefabPath = ArtDir + "/LobbyArcadeEnvironment.prefab";
+        private const string LobbyProfilePath = "Assets/_Project/Data/LobbyProfile.asset";
 
-        // Room bounds: camera at 3.2x zoom reaches ~-39 m in Z and ~31 m in Y, so enclose generously.
-        private const float RoomMinX = -46f;
-        private const float RoomMaxX = 46f;
-        private const float RoomMinZ = -52f;
-        private const float RoomMaxZ = 16.5f;
-        private const float CeilY = 38f;
+        // Room bounds: camera at 7.0x zoom (~72.5 m) reaches ~-78 m in Z and ~68 m in Y, so enclose generously.
+        private const float RoomMinX = -90f;
+        private const float RoomMaxX = 90f;
+        private const float RoomMinZ = -92f;
+        private const float RoomMaxZ = 18f;
+        private const float CeilY = 80f;
         private const float WallThick = 0.8f;
 
         // Palette aligned with Creative UX/UI (#410E9E, #FD5FB0, #3ED5D0) + warm gold/lime arcade accents.
@@ -71,6 +72,7 @@ namespace SquishyBump.Editor
             BuildToyStoreBackgroundShelves(root, floorY, pal);
             BuildLighting(scene, root, floorY);
             ConfigurePostProcessing(scene, mainCamera);
+            SyncLobbyProfileZoom();
 
             // Save as prefab and instantiate so Lobby.unity stays compact (< 1 MB).
             var prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, PrefabPath);
@@ -124,7 +126,7 @@ namespace SquishyBump.Editor
             Part(shell, "Arcade ceiling", new Vector3(cx, CeilY + 0.25f, cz),
                 new Vector3(width + 2f, 0.5f, depth + 2f), pal.Ceiling, castShadows: false);
 
-            for (var z = RoomMinZ + 8f; z <= RoomMaxZ - 4f; z += 12f)
+            for (var z = RoomMinZ + 12f; z <= RoomMaxZ - 6f; z += 20f)
             {
                 Part(shell, "Ceiling beam", new Vector3(cx, CeilY - 0.8f, z),
                     new Vector3(width, 1.2f, 0.9f), pal.Wainscot, castShadows: false);
@@ -390,8 +392,11 @@ namespace SquishyBump.Editor
         {
             var signs = Group(root, "Neon signs");
 
-            // Main hero neon sign "GAME ZONE" centered on the back wall above STAR CATCHER (in front of wall pillars).
-            var mainSign = Group(signs, "Neon Sign GAME ZONE", new Vector3(0.2f, 18.2f, RoomMaxZ - 1.25f), Quaternion.identity);
+            // Main hero neon sign "GAME ZONE" mounted on an overhead arch directly above STAR CATCHER's back edge
+            // so the entire sign stays clearly in frame even at default 45-degree pitch when zoomed out.
+            var mainSign = Group(signs, "Neon Sign GAME ZONE", new Vector3(0.2f, 17.6f, 9.2f), Quaternion.identity);
+            Part(mainSign, "Support left", new Vector3(-12.5f, -5.5f, 0.35f), new Vector3(0.6f, 11f, 0.6f), pal.DarkMetal, castShadows: false);
+            Part(mainSign, "Support right", new Vector3(12.5f, -5.5f, 0.35f), new Vector3(0.6f, 11f, 0.6f), pal.DarkMetal, castShadows: false);
             Part(mainSign, "Backing board", new Vector3(0f, 0f, 0.25f), new Vector3(31.5f, 6.2f, 0.45f), pal.DarkMetal, castShadows: false);
             // Glowing cyan border frame.
             Part(mainSign, "Frame top", new Vector3(0f, 3.0f, -0.05f), new Vector3(31.8f, 0.34f, 0.24f), pal.NeonCyan, castShadows: false);
@@ -567,6 +572,20 @@ namespace SquishyBump.Editor
             vol.sharedProfile = profile;
         }
 
+        private static void SyncLobbyProfileZoom()
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<SquishyBump.Core.LobbyProfile>(LobbyProfilePath);
+            if (profile == null) return;
+            var so = new SerializedObject(profile);
+            var prop = so.FindProperty("cameraZoomMax");
+            if (prop != null && !Mathf.Approximately(prop.floatValue, 7.0f))
+            {
+                prop.floatValue = 7.0f;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(profile);
+            }
+        }
+
         private static Palette LoadOrCreateMaterials()
         {
             var lit = Shader.Find("Universal Render Pipeline/Lit")
@@ -575,7 +594,7 @@ namespace SquishyBump.Editor
             var carpetTex = EnsureCarpetTexture();
             var carpet = EnsureLitMat("ArcadeCarpet", lit, Color.white, 0.12f, 0f);
             carpet.SetTexture("_BaseMap", carpetTex);
-            carpet.SetTextureScale("_BaseMap", new Vector2(16f, 12f));
+            carpet.SetTextureScale("_BaseMap", new Vector2(24f, 16f));
             EditorUtility.SetDirty(carpet);
 
             return new Palette

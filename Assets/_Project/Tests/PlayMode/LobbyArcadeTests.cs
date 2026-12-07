@@ -102,9 +102,10 @@ namespace SquishyBump.Tests.PlayMode
             var closeSummary = statsClose.Summarize();
             CaptureCamera(cam, Path.Combine(outDir, $"{prefix}_close.png"));
 
-            // 2. Max zoom-out (3.2x) through glass front + FPS sample.
-            rig.Zoom(-40f);
+            // 2. Max zoom-out (5.5x) through glass front + FPS sample.
+            rig.Zoom(-100f);
             for (var i = 0; i < 15; i++) yield return null;
+            Debug.Log($"[SB88] Max zoomed camera pos={cam.transform.position}, rot={cam.transform.eulerAngles}, dist={rig.Distance:F2}");
 
             var statsZoom = new FrameStats(256);
             for (var i = 0; i < 120; i++)
@@ -115,8 +116,8 @@ namespace SquishyBump.Tests.PlayMode
             var zoomSummary = statsZoom.Summarize();
             CaptureCamera(cam, Path.Combine(outDir, $"{prefix}_zoomed_out.png"));
 
-            // 3. Lower-pitch wide shot at max 3.2x zoom showing STAR CATCHER + flanking machines.
-            rig.Orbit(new Vector2(60f, 350f));
+            // 3. Lower-pitch wide shot at max 5.5x zoom showing STAR CATCHER + full GAME ZONE neon sign + arcade.
+            rig.Orbit(new Vector2(45f, 220f));
             for (var i = 0; i < 10; i++) yield return null;
             CaptureCamera(cam, Path.Combine(outDir, $"{prefix}_wide_neon.png"));
 
