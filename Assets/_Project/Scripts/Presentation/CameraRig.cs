@@ -62,9 +62,20 @@ namespace SquishyBump.Presentation
             arenaCenter = center;
         }
 
-        /// <summary>Keeps the follow camera inside an indoor volume; call after Awake.</summary>
-        public void Confine(Collider volume) =>
-            virtualCamera.gameObject.AddComponent<CinemachineConfiner3D>().BoundingVolume = volume;
+        /// <summary>Walls on these layers pull the camera in towards the fighter instead of letting it pass; call after Awake.</summary>
+        public void AvoidWalls(LayerMask walls)
+        {
+            var deoccluder = virtualCamera.gameObject.AddComponent<CinemachineDeoccluder>();
+            deoccluder.CollideAgainst = walls;
+            var avoid = deoccluder.AvoidObstacles;
+            avoid.Enabled = true;
+            avoid.Strategy = CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PullCameraForward;
+            avoid.CameraRadius = 0.4f;
+            avoid.MaximumEffort = 4;
+            // No easing: an eased camera would show the far side of the wall while it catches up.
+            avoid.SmoothingTime = avoid.Damping = avoid.DampingWhenOccluded = 0f;
+            deoccluder.AvoidObstacles = avoid;
+        }
 
         /// <summary>Player option: multiplier on the profile's camera distance.</summary>
         public void SetDistanceScale(float scale)

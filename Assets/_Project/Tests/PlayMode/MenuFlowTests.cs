@@ -76,19 +76,33 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => app.Launcher.Lobby != null && app.Launcher.Lobby.Coordinator != null && app.Launcher.Lobby.Motors.Count == 1);
             var lobby = app.Launcher.Lobby;
             var layout = SceneManager.GetActiveScene().GetRootGameObjects().Single(g => g.name == "Store aisle").transform;
-            // Fully zoomed out at the lowest pitch, the lobby camera stays inside the room whatever the yaw.
+            // Fully zoomed out, the purple walls and ceiling pull the camera in; only the glass front (-Z) lets it out.
             var lobbyRig = Object.FindAnyObjectByType<CameraRig>();
-            var bounds = GameObject.Find("Camera bounds").GetComponent<BoxCollider>();
             var view = SceneManager.GetActiveScene().GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
+            var floor = layout.Find("Floor").GetComponent<Collider>().bounds;
+            var top = layout.Find("Colliders/Wall back").GetComponent<Collider>().bounds.max.y;
+            var walls = GameObject.Find("Camera walls").transform;
+            var left = walls.Find("Left").GetComponent<Collider>().bounds.max.x;
+            var right = walls.Find("Right").GetComponent<Collider>().bounds.min.x;
+            var back = walls.Find("Back").GetComponent<Collider>().bounds.min.z;
+            var sensitivity = UnityEditor.AssetDatabase.LoadAssetAtPath<PresentationProfile>(
+                $"{Root}/Data/Presentation/PresentationProfile.asset").LookSensitivity * lobbyRig.SensitivityScale;
+            lobby.Motors[0].GetComponent<Rigidbody>().position = floor.center + Vector3.up;
             lobbyRig.Zoom(-100f);
-            for (var turn = 0; turn < 4; turn++)
-            {
-                lobbyRig.Orbit(new Vector2(700f, 10000f));
-                yield return null;
-                yield return null;
-                var eye = view.transform.position;
-                Assert.That(Vector3.Distance(bounds.ClosestPoint(eye), eye), Is.LessThan(0.05f), $"camera outside the room at {eye}");
-            }
+            var wentOutFront = false;
+            foreach (var pitchPush in new[] { 10000f, -10000f })
+                for (var step = 0; step < 12; step++)
+                {
+                    lobbyRig.Orbit(new Vector2(30f / sensitivity, pitchPush));
+                    yield return null;
+                    yield return null;
+                    var eye = view.transform.position;
+                    if (eye.z < floor.min.z) { wentOutFront = true; continue; }
+                    Assert.That(eye.x, Is.InRange(left, right), $"camera through a side wall at {eye}");
+                    Assert.That(eye.z, Is.LessThanOrEqualTo(back), $"camera through the back wall at {eye}");
+                    Assert.That(eye.y, Is.LessThanOrEqualTo(top), $"camera above the walls at {eye}");
+                }
+            Assert.That(wentOutFront, Is.True, "the glass front lets the camera leave the room");
             lobbyRig.Zoom(100f);
             lobby.Motors[0].GetComponent<Rigidbody>().position = layout.Find("Fruit stands/Stand 1/Pick volume").GetComponent<BoxCollider>().bounds.center;
             yield return WaitFor(() => lobby.Coordinator.State.Players[0].Fruit == 0);
