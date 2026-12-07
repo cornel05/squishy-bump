@@ -420,6 +420,15 @@ namespace SquishyBump.Editor
             EditorUtility.SetDirty(binder);
             BuildSnowGlobe(renderers.Where(r => r.enabled).ToArray(), iceBounds);
 
+            // Replace the imported ground slab and blend the authored snow banks into the new field.
+            renderers.Single(r => r.name == "Cube").enabled = false;
+            var snowMaterial = LoadAsset<Material>($"{ArtRoot}/L4/Snowfield.mat");
+            foreach (var ground in renderers.Where(r => r.name is "Object_116" or "Object_120" or "Object_322" ||
+                r.name.StartsWith("Object_116.", StringComparison.Ordinal)))
+            {
+                ground.sharedMaterial = snowMaterial;
+            }
+
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, level.ScenePath);
@@ -800,9 +809,11 @@ namespace SquishyBump.Editor
                 new Vector3(baseRadius * 2.16f, 0.22f, baseRadius * 2.16f), wood);
 
             var waterRadius = Mathf.Sqrt(radius * radius - Mathf.Pow(ArenaWaterY - centre.y, 2f)) - 0.3f;
+            var shoreRadius = Mathf.Max(iceBounds.extents.x, iceBounds.extents.z) + 1.7f;
+            var pondRadius = shoreRadius + 0.95f;
             var water = GlobePart("Water", PrimitiveType.Cylinder, null,
                 new Vector3(centre.x, ArenaWaterY - 0.02f, centre.z),
-                new Vector3(waterRadius * 2f, 0.02f, waterRadius * 2f),
+                new Vector3(pondRadius * 2f, 0.02f, pondRadius * 2f),
                 LoadAsset<Material>($"{ArtRoot}/L1/Water.mat"));
             water.shadowCastingMode = ShadowCastingMode.Off;
 
@@ -832,8 +843,129 @@ namespace SquishyBump.Editor
             emission.rateOverTime = 13f;
             snow.GetComponent<ParticleSystemRenderer>().sharedMaterial =
                 GlobeMaterial("SnowGlobeFlakes", Shader.Find("Sprites/Default"), Color.white);
+            BuildL4Snowfield(globe, centre, shoreRadius, waterRadius);
             BuildWinterDisplay(centre, radius, baseTop - 1.4f);
             Debug.Log($"[Snow Globe] centre {centre}, radius {radius:F2}, base {baseTop:F2}");
+        }
+
+        private static void BuildL4Snowfield(Transform globe, Vector3 centre, float shoreRadius,
+            float outerRadius)
+        {
+            const int sections = 128;
+            const int rings = 24;
+            const string meshPath = ArtRoot + "/L4/Snowfield.asset";
+            var field = new GameObject("L4 Snowfield");
+            field.transform.SetParent(globe, false);
+            field.transform.position = new Vector3(centre.x, ArenaWaterY, centre.z);
+
+            // Bias rings toward the waterline so the bank rolls smoothly into the pond.
+            var vertices = new Vector3[(rings + 1) * sections];
+            var indices = new int[rings * sections * 6];
+            for (var section = 0; section < sections; section++)
+            {
+                var angle = section * (2f * Mathf.PI / sections);
+                var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                var shoreline = shoreRadius - 0.42f * Mathf.Cos(6f * angle) + 0.24f * Mathf.Sin(3f * angle);
+                for (var ring = 0; ring <= rings; ring++)
+                {
+                    var fraction = ring / (float)rings;
+                    var radius = Mathf.Lerp(shoreline, outerRadius, fraction * fraction);
+                    var distance = radius - shoreline;
+                    var edge = Mathf.SmoothStep(0f, 1f, distance / 2.2f);
+                    var rim = Mathf.SmoothStep(0f, 1f, (outerRadius - radius) / 1.8f);
+                    var drift = Mathf.PerlinNoise(direction.x * radius * 0.23f + 13f,
+                        direction.y * radius * 0.23f + 27f);
+                    // Rounded lip just behind the waterline so the snow does not end as a flat cut.
+                    var bank = 0.38f * Mathf.Exp(-Mathf.Pow((distance - 0.75f) / 0.45f, 2f));
+                    var height = Mathf.Lerp(-0.055f, 0.14f + drift * drift * 1.4f, edge * rim) + bank * rim;
+                    var index = ring * sections + section;
+                    vertices[index] = new Vector3(direction.x * radius, height, direction.y * radius);
+                    if (ring == rings) continue;
+                    var next = ring * sections + (section + 1) % sections;
+                    var triangle = index * 6;
+                    indices[triangle] = index;
+                    indices[triangle + 1] = next;
+                    indices[triangle + 2] = index + sections;
+                    indices[triangle + 3] = next;
+                    indices[triangle + 4] = next + sections;
+                    indices[triangle + 5] = index + sections;
+                }
+            }
+
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "L4 Snowfield" };
+                AssetDatabase.CreateAsset(mesh, meshPath);
+            }
+            mesh.Clear();
+            mesh.vertices = vertices;
+            mesh.triangles = indices;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            field.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = field.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = GlobeMaterial("Snowfield", LoadAsset<Shader>($"{ArtRoot}/L4/Snowfield.shader"), Color.white);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            var wind = new GameObject("Ground snow gusts").AddComponent<ParticleSystem>();
+            wind.transform.SetParent(field.transform, false);
+            wind.transform.localPosition = Vector3.up * 0.68f;
+            var main = wind.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.25f, 2.1f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
+            main.startColor = new Color(1f, 1f, 1f, 0.75f);
+            main.maxParticles = 32;
+            main.prewarm = true;
+            var emission = wind.emission;
+            emission.rateOverTime = 18f;
+            var shape = wind.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.rotation = new Vector3(90f, 0f, 0f);
+            shape.radius = Mathf.Min(shoreRadius + 10f, outerRadius - 3f);
+            shape.radiusThickness = 1f - (shoreRadius + 3f) / shape.radius;
+            var motion = wind.velocityOverLifetime;
+            motion.enabled = true;
+            motion.x = new ParticleSystem.MinMaxCurve(1.1f, 2.4f);
+            motion.y = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+            motion.z = new ParticleSystem.MinMaxCurve(0.21f, 0.49f);
+            var fade = wind.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.28f),
+                    new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var particles = wind.GetComponent<ParticleSystemRenderer>();
+            // Soft round sprite; the untextured flake material draws hard squares at gust size.
+            var gust = GlobeMaterial("SnowfieldGusts", Shader.Find("Sprites/Default"), Color.white);
+            if (gust.mainTexture == null)
+            {
+                // White with radial alpha: the built-in particle sprite shows a grey ring over snow.
+                const int size = 64;
+                var puff = new Texture2D(size, size) { name = "SnowfieldGust", wrapMode = TextureWrapMode.Clamp };
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var offset = new Vector2(x + 0.5f, y + 0.5f) * (2f / size) - Vector2.one;
+                    var alpha = Mathf.SmoothStep(1f, 0f, offset.magnitude);
+                    puff.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+                puff.Apply();
+                AssetDatabase.AddObjectToAsset(puff, gust);
+                gust.mainTexture = puff;
+                EditorUtility.SetDirty(gust);
+            }
+            particles.sharedMaterial = gust;
+            particles.renderMode = ParticleSystemRenderMode.Stretch;
+            particles.lengthScale = 2.4f;
+            particles.velocityScale = 0.35f;
+            particles.shadowCastingMode = ShadowCastingMode.Off;
+            // Store the particle modules in a prefab to keep L4.unity below the repo size cap.
+            PrefabUtility.SaveAsPrefabAssetAndConnect(field, $"{ArtRoot}/L4/Snowfield.prefab",
+                InteractionMode.AutomatedAction);
         }
 
         private static void BuildWinterDisplay(Vector3 centre, float radius, float tableTop)

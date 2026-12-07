@@ -1014,3 +1014,9 @@ EditMode đạt 475/475, PlayMode tutorial và va chạm đạt 16/16. Kiểm tr
 - B đạt 471 EditMode và 95 PlayMode, 10 lỗi, 2 bỏ qua. Ca LAN thứ mười lỗi do UDP 7777 đã được dùng. Chạy riêng ca đó đạt 1/1. Wrapper input được sinh lại bằng Scaffold Project. Đã thử cuộn zoom trên bản Windows L2.
 - C đạt 471 EditMode và 98 PlayMode, 9 lỗi nền, 2 bỏ qua. Nhóm test L5 và art đạt 9/9, gồm rơi qua lỗ tới kill plane, giữ cùng sơ đồ lỗ khi tải lại, pháo Air phía tây và Fire phía đông.
 - Cả 6 ca `SinglePlayerRunTests` đạt với bản sửa cuối của D. Ca mới xác nhận flyover, skip ở tick kế, Retry sớm, di chuyển trong Result và đặt lại nhân vật trên sàn còn lại. Bản Windows tải được L1–L5 qua các launcher. Retry trước Result trên L2 tải lại đúng map.
+
+### SB-87 · Bãi tuyết Map 4 · 08/12/2026
+
+- `tools/verify.ps1 -PlayMode` trên nhánh (nguồn 487185c): EditMode 481/481, PlayMode 119 đạt, 5 lỗi, 2 skip. 5 lỗi (AI3, AI4, AI5, AI6, `L3_FireTargetOnlyVisibleAfterLaunch…`) cũng xảy ra trên `main` de8ed40 với cùng thông báo; riêng số đo CPU của AI5 dao động theo tải máy. `check_repo` PASS.
+- L4 trong Windows build, 1600×900, 30 giây, RTX 4050 laptop: trước 291,6 FPS trung vị / p95 8,12 ms; sau 473,8 FPS / p95 3,25 ms. Máy chạy song song job khác nên chỉ kết luận không tụt hiệu năng.
+- cornel05 chốt bản build ngày 08/12/2026. Ảnh trước/sau: [toàn cảnh trước](testing/sb87/before-04.jpg), [sau](testing/sb87/after-04.jpg), [gameplay trước](testing/sb87/before-01.jpg), [sau](testing/sb87/after-01.jpg), [crack đỏ](testing/sb87/after-09.jpg).
