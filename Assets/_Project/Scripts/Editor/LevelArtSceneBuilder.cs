@@ -288,6 +288,27 @@ namespace SquishyBump.Editor
             renderer.transform.position += centre - renderer.bounds.center;
         }
 
+        // Map3's "Yellow Plastic" lost its colour in the glTF export, which left that fish white.
+        private static void RestoreFishYellow(Renderer fish)
+        {
+            const string path = ArtRoot + "/L3/FishYellow.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "FishYellow" };
+                mat.SetColor("_BaseColor", new Color(1f, 0.78f, 0.05f));
+                mat.SetFloat("_Smoothness", 0.5f);
+                mat.SetFloat("_Cull", 0f); // the glb material is double-sided
+                mat.doubleSidedGI = true;
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            var materials = fish.sharedMaterials;
+            var slot = Array.FindIndex(materials, m => m.name == "Yellow Plastic");
+            if (slot < 0) throw new InvalidOperationException($"Missing Yellow Plastic on {fish.name}.");
+            materials[slot] = mat;
+            fish.sharedMaterials = materials;
+        }
+
         [MenuItem("Squishy Bump/Build Level Art/L3 (Cannon Court)")]
         public static void BuildL3()
         {
@@ -325,17 +346,13 @@ namespace SquishyBump.Editor
 
             float Angle(Renderer r) => Mathf.Atan2(r.bounds.center.x - targetTop.x, r.bounds.center.z - targetTop.z) * Mathf.Rad2Deg;
             var fishModels = new[] { "Cube.001", "Cube.002", "Cube.005", "Cube.003" }
-                .Select(name => renderers.Single(renderer => renderer.name == name)).ToList();
-            fishModels.Add(CloneRenderer(fishModels[0], "Cube.001 extra"));
-            fishModels.Add(CloneRenderer(fishModels[2], "Cube.005 extra"));
-            var firstAngle = Angle(fishModels[0]);
-            // Six mounts, 60° apart, clockwise from the first authored fish.
-            var order = new[] { 0, 1, 4, 2, 3, 5 };
-            var mounts = order.Select((modelIndex, index) =>
+                .Select(name => renderers.Single(renderer => renderer.name == name)).ToArray();
+            RestoreFishYellow(fishModels[1]);
+            // One fish per cross slot of the toy box (0°, 90°, 180°, 270°), clockwise from +Z.
+            var mounts = fishModels.Select((model3, index) =>
             {
-                var model3 = fishModels[modelIndex];
                 var fish = model3.transform;
-                fish.RotateAround(targetTop, Vector3.up, Mathf.DeltaAngle(Angle(model3), firstAngle + index * 60f));
+                fish.RotateAround(targetTop, Vector3.up, Mathf.DeltaAngle(Angle(model3), index * 90f));
                 ScaleAboutCentre(model3, FishModelScale);
                 var mouth = new GameObject("Cannon mouth").transform;
                 mouth.SetParent(fish, false);
