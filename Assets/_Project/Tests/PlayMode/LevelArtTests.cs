@@ -385,6 +385,12 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(binder4.BoundTileCount, Is.EqualTo(61));
                     Assert.That(ice4.GetComponentsInChildren<Renderer>(true)
                         .Count(r => r.name == "CreativeIceTile" && r.enabled), Is.EqualTo(61));
+                    var snowfield = GameObject.Find("L4 Snowfield");
+                    Assert.That(snowfield, Is.Not.Null);
+                    Assert.That(snowfield.GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+                    Assert.That(snowfield.GetComponentsInChildren<Collider>(true), Is.Empty);
+                    Assert.That(snowfield.GetComponentInChildren<ParticleSystem>().main.maxParticles,
+                        Is.InRange(1, 32));
                     break;
                 case 5:
                     var binder5 = artRoot.GetComponent<LevelArtBinder>();
