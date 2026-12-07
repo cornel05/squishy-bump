@@ -16,7 +16,10 @@ namespace SquishyBump.App
     {
         private sealed class Avatar
         { public int Fruit; public GameObject Object; public PlayerMotor Motor; public Rigidbody Body; public float Radius; }
-        private const float CameraInset = 0.5f;
+        // Lobby.glb: the purple walls' inner faces sit 0.24-0.63 m inside the floor edge (x3 model scale).
+        private const float WallInset = 0.7f;
+        private const float WallThickness = 1f;
+        private const int CameraWallLayer = 2; // Ignore Raycast: physics queries elsewhere skip these walls
         private GameplayBootstrap app;
         private MatchSetup setup;
         private bool single;
@@ -73,18 +76,27 @@ namespace SquishyBump.App
             var camera = go.AddComponent<CameraRig>();
             var output = gameObject.scene.GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
             camera.Configure(setup.Presentation, output); go.SetActive(true);
-            camera.Confine(MakeCameraBounds()); return camera;
+            MakeCameraWalls(); camera.AvoidWalls(1 << CameraWallLayer); camera.SetZoomMax(setup.Lobby.CameraZoomMax); return camera;
         }
-        // The room interior: floor footprint up to the wall tops, inset so the near plane stays off the glass.
-        private BoxCollider MakeCameraBounds()
+        // Solid stand-ins for the purple walls (left, right, back) and a ceiling: the camera is pulled in towards the
+        // fighter when they come between them. The glass front (-Z) has none, so the camera may leave the room there.
+        private void MakeCameraWalls()
         {
             var top = layout.Find("Colliders/Wall back").GetComponent<Collider>().bounds.max.y;
-            var go = new GameObject("Camera bounds") { layer = 2 }; // Ignore Raycast
-            go.transform.SetParent(transform, false);
-            go.transform.position = new Vector3(floor.center.x, (top + CameraInset) / 2f, floor.center.z);
-            var box = go.AddComponent<BoxCollider>(); box.isTrigger = true;
-            box.size = new Vector3(floor.size.x - 2f * CameraInset, top - CameraInset, floor.size.z - 2f * CameraInset);
-            return box;
+            var inner = new Bounds(floor.center, floor.size - new Vector3(2f * WallInset, 0f, 2f * WallInset));
+            var walls = new GameObject("Camera walls").transform; walls.SetParent(transform, false);
+            void Wall(string name, Vector3 center, Vector3 size)
+            {
+                var box = new GameObject(name) { layer = CameraWallLayer }.AddComponent<BoxCollider>();
+                box.transform.SetParent(walls, false); box.transform.position = center; box.size = size;
+            }
+            var height = new Vector3(0f, top / 2f, 0f);
+            // Side walls run past the open front so the camera cannot slip round their front edges.
+            var sideDepth = floor.size.z + 2f * WallThickness;
+            Wall("Left", new Vector3(inner.min.x - WallThickness / 2f, 0f, floor.center.z) + height, new Vector3(WallThickness, top, sideDepth));
+            Wall("Right", new Vector3(inner.max.x + WallThickness / 2f, 0f, floor.center.z) + height, new Vector3(WallThickness, top, sideDepth));
+            Wall("Back", new Vector3(floor.center.x, 0f, inner.max.z + WallThickness / 2f) + height, new Vector3(floor.size.x, top, WallThickness));
+            Wall("Ceiling", new Vector3(floor.center.x, top + WallThickness / 2f, floor.center.z), new Vector3(floor.size.x, WallThickness, floor.size.z));
         }
         private void MakeDisplays(Transform stands)
         {

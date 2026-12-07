@@ -24,6 +24,7 @@ namespace SquishyBump.Presentation
         private float distanceOverride;
         private float distanceScale = 1f;
         private float zoom = 1f;
+        private float zoomMaxOverride;
         private float pitchOverride;
         private float pitchMinOverride;
         private float pitchMaxOverride;
@@ -62,9 +63,20 @@ namespace SquishyBump.Presentation
             arenaCenter = center;
         }
 
-        /// <summary>Keeps the follow camera inside an indoor volume; call after Awake.</summary>
-        public void Confine(Collider volume) =>
-            virtualCamera.gameObject.AddComponent<CinemachineConfiner3D>().BoundingVolume = volume;
+        /// <summary>Walls on these layers pull the camera in towards the fighter instead of letting it pass; call after Awake.</summary>
+        public void AvoidWalls(LayerMask walls)
+        {
+            var deoccluder = virtualCamera.gameObject.AddComponent<CinemachineDeoccluder>();
+            deoccluder.CollideAgainst = walls;
+            var avoid = deoccluder.AvoidObstacles;
+            avoid.Enabled = true;
+            avoid.Strategy = CinemachineDeoccluder.ObstacleAvoidance.ResolutionStrategy.PullCameraForward;
+            avoid.CameraRadius = 0.4f;
+            avoid.MaximumEffort = 4;
+            // No easing: an eased camera would show the far side of the wall while it catches up.
+            avoid.SmoothingTime = avoid.Damping = avoid.DampingWhenOccluded = 0f;
+            deoccluder.AvoidObstacles = avoid;
+        }
 
         /// <summary>Player option: multiplier on the profile's camera distance.</summary>
         public void SetDistanceScale(float scale)
@@ -76,12 +88,15 @@ namespace SquishyBump.Presentation
         public void Zoom(float scrollDelta)
         {
             if (scrollDelta == 0f) return;
-            zoom = StepZoom(zoom, scrollDelta, profile);
+            zoom = StepZoom(zoom, scrollDelta, profile, zoomMaxOverride);
             ApplyDistance();
         }
 
-        public static float StepZoom(float current, float notches, PresentationProfile profile) =>
-            Mathf.Clamp(current - notches * profile.ZoomStep, profile.ZoomMin, profile.ZoomMax);
+        /// <summary>Scene-specific zoom-out limit (x distance); 0 keeps the profile's.</summary>
+        public void SetZoomMax(float max) => zoomMaxOverride = max;
+
+        public static float StepZoom(float current, float notches, PresentationProfile profile, float maxOverride = 0f) =>
+            Mathf.Clamp(current - notches * profile.ZoomStep, profile.ZoomMin, maxOverride > 0f ? maxOverride : profile.ZoomMax);
 
         private void ApplyDistance() => orbit.Radius = BaseDistance * distanceScale * zoom;
 
