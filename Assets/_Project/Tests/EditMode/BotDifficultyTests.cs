@@ -314,24 +314,60 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void D5_FrontalPredictionCrossesSelf_SidestepPreservesExistingLateralMomentum()
+        public void D5_FrontalPredictionCrossesSelf_SidestepsWithoutDashKeepingLateralMomentum()
         {
             var own = Load<ClassProfile>("Classes/Normal");
             var position = Vector3.forward;
             var brain = new BotBrain(Load<BotProfile>("Bots/D5"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, position, Vector3.forward * 3, true, own.Mass),
                 new BotFighter(1001, position + Vector3.right * 2, Vector3.left * 6, true, own.Mass) };
-            var sawDash = false;
+            var dashed = false;
             for (var i = 0; i < 90; i++)
-            {
-                var command = brain.Step(true, true, true, false, true, position, 90,
-                    Vector3.zero, 9, fighters, 1f / 60, new Floor());
-                if (!command.Dash) continue;
-                sawDash = true;
-                Assert.That(Vector3.Dot(Quaternion.Euler(0, command.YawDegrees, 0) * Vector3.forward, Vector3.forward), Is.GreaterThan(0.9f));
-                break;
-            }
-            Assert.That(sawDash, Is.True);
+                dashed |= brain.Step(true, true, true, false, true, position, 90,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor()).Dash;
+            Assert.That(dashed, Is.False, "The dash windup stops steering, so a dash is a worse dodge than walking.");
+            var end = brain.Navigation.Position(brain.PlannedPath.Cells[brain.PlannedPath.Cells.Count - 1]);
+            Assert.That(end.z, Is.GreaterThan(position.z + 1));
+        }
+
+        // D111: a Normal dash covers 2 m, so with two 0.5 m radii it reaches 3 m; the 3.5 m Heavy dash keeps the A.2 range.
+        [TestCase(2, "Normal", true)] [TestCase(3, "Normal", false)] [TestCase(3, "Heavy", true)]
+        public void TargetBeyondDashReach_D3AndAboveHoldTheDash(int tier, string fruitClass, bool expectedDash)
+        {
+            var own = Load<ClassProfile>($"Classes/{fruitClass}");
+            var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, Vector3.forward * 3.25f, Vector3.zero, true, own.Mass) };
+            var dashed = false;
+            for (var i = 0; i < 90; i++)
+                dashed |= brain.Step(true, true, true, false, true, Vector3.zero, 0,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor()).Dash;
+            Assert.That(dashed, Is.EqualTo(expectedDash));
+        }
+
+        [TestCase(3, false)] [TestCase(4, true)]
+        public void BoxOverlapBeforeJumpApex_D4Jumps(int tier, bool jumps)
+        {
+            var own = Load<ClassProfile>("Classes/Normal");
+            var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            // At 12 m/s the bot crosses the box 2 m ahead and is already past it at the jump apex.
+            var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.right * 12, true, own.Mass) };
+            var jumped = false;
+            for (var i = 0; i < 30; i++)
+                jumped |= brain.Step(true, true, true, false, false, Vector3.zero, 0,
+                    Vector3.zero, 9, fighters, 1f / 60, new BoxAheadFloor()).Jump;
+            Assert.That(jumped, Is.EqualTo(jumps));
+        }
+
+        private sealed class BoxAheadFloor : IBotNavigationSnapshot
+        {
+            public int Width => 17;
+            public int Height => 17;
+            public Vector2 Origin => new(-8, -8);
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
+            public IReadOnlyList<BotHazardWarning> Warnings { get; } = new[] {
+                new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box, new Vector2(2, 0),
+                    new Vector2(0.5f, 0.5f), 0, 0) };
         }
 
         [TestCase(1)] [TestCase(5)]
