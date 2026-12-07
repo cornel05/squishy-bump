@@ -65,6 +65,7 @@ namespace SquishyBump.Editor
 
                 var camera = scene.GetRootGameObjects().Select(go => go.GetComponent<Camera>()).First(c => c != null);
                 camera.transform.SetPositionAndRotation(new Vector3(0f, 14f, -22f), Quaternion.Euler(32f, 0f, 0f));
+                LobbyArcadeBuilder.Build(scene, model, camera);
                 if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException($"Could not save {ScenePath}.");
             }
             finally

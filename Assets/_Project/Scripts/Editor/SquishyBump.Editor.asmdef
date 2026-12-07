@@ -10,7 +10,9 @@
         "Unity.Netcode.Runtime",
         "SquishyBump.Presentation",
         "Unity.InputSystem",
-        "glTFast"
+        "glTFast",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"
