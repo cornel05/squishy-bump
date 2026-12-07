@@ -577,10 +577,13 @@ namespace SquishyBump.Editor
             var profile = AssetDatabase.LoadAssetAtPath<SquishyBump.Core.LobbyProfile>(LobbyProfilePath);
             if (profile == null) return;
             var so = new SerializedObject(profile);
-            var prop = so.FindProperty("cameraZoomMax");
-            if (prop != null && !Mathf.Approximately(prop.floatValue, 7.0f))
+            var changed = false;
+            var maxProp = so.FindProperty("cameraZoomMax");
+            if (maxProp != null && !Mathf.Approximately(maxProp.floatValue, 7.0f)) { maxProp.floatValue = 7.0f; changed = true; }
+            var stepProp = so.FindProperty("cameraZoomStepScale");
+            if (stepProp != null && !Mathf.Approximately(stepProp.floatValue, 1.5f)) { stepProp.floatValue = 1.5f; changed = true; }
+            if (changed)
             {
-                prop.floatValue = 7.0f;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(profile);
             }

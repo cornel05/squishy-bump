@@ -25,6 +25,7 @@ namespace SquishyBump.Presentation
         private float distanceScale = 1f;
         private float zoom = 1f;
         private float zoomMaxOverride;
+        private float zoomStepScale = 1f;
         private float pitchOverride;
         private float pitchMinOverride;
         private float pitchMaxOverride;
@@ -88,15 +89,18 @@ namespace SquishyBump.Presentation
         public void Zoom(float scrollDelta)
         {
             if (scrollDelta == 0f) return;
-            zoom = StepZoom(zoom, scrollDelta, profile, zoomMaxOverride);
+            zoom = StepZoom(zoom, scrollDelta, profile, zoomMaxOverride, zoomStepScale);
             ApplyDistance();
         }
 
         /// <summary>Scene-specific zoom-out limit (x distance); 0 keeps the profile's.</summary>
         public void SetZoomMax(float max) => zoomMaxOverride = max;
 
-        public static float StepZoom(float current, float notches, PresentationProfile profile, float maxOverride = 0f) =>
-            Mathf.Clamp(current - notches * profile.ZoomStep, profile.ZoomMin, maxOverride > 0f ? maxOverride : profile.ZoomMax);
+        /// <summary>Scene-specific multiplier on <see cref="PresentationProfile.ZoomStep"/>; values &lt;= 0 keep 1x.</summary>
+        public void SetZoomStepScale(float scale) => zoomStepScale = scale > 0f ? scale : 1f;
+
+        public static float StepZoom(float current, float notches, PresentationProfile profile, float maxOverride = 0f, float stepScale = 1f) =>
+            Mathf.Clamp(current - notches * profile.ZoomStep * (stepScale > 0f ? stepScale : 1f), profile.ZoomMin, maxOverride > 0f ? maxOverride : profile.ZoomMax);
 
         private void ApplyDistance() => orbit.Radius = BaseDistance * distanceScale * zoom;
 
