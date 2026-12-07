@@ -35,6 +35,7 @@ namespace SquishyBump.App
         private bool lightFirstHitPending, incomingDashStarted, incomingDashHit, repayReady;
         private bool touchedToy, hitDashTarget, disposed, waitForDashRelease;
         public TutorialFlow Flow { get; }
+        public bool PointerOverUi => panel.PointerOver;
         public PlayerMotor Player => player;
         public PlayerMotor Toy => toy;
         public PlayerMotor DashTarget => dashTarget;
@@ -83,7 +84,7 @@ namespace SquishyBump.App
             panel.Init();
             Flow = new TutorialFlow(() => app.Session.CanSimulateGameplay);
             Flow.Changed += OnStep; panel.SkipRequested += Flow.Skip;
-            app.Clock.Ticked += OnTick; Cursor.lockState = CursorLockMode.None;
+            app.Clock.Ticked += OnTick; Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
         }
         private void OnTick(uint tick)
         {
@@ -254,6 +255,7 @@ namespace SquishyBump.App
             app.Clock.Ticked -= OnTick; Flow.Changed -= OnStep;
             panel.SkipRequested -= Flow.Skip;
             resolver.Hit -= OnHit;
+            Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             // Collider biến mất ngay trước khi roster thật được spawn ở frame kế tiếp.
             root.SetActive(false); UnityEngine.Object.Destroy(root);
             UnityEngine.Object.Destroy(markerMaterial); UnityEngine.Object.Destroy(toyMaterial);

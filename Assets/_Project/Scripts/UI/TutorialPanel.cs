@@ -2,6 +2,7 @@ using System;
 using SquishyBump.Core;
 using SquishyBump.UI.Menus;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace SquishyBump.UI
@@ -13,6 +14,7 @@ namespace SquishyBump.UI
 
         public string PromptText => prompt.text;
         public string FeedbackText => feedback.text;
+        public bool PointerOver => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         public event Action SkipRequested;
 
         public void Init()
@@ -29,7 +31,7 @@ namespace SquishyBump.UI
             prompt.GetComponent<LayoutElement>().minHeight = 110;
             feedback = UiFactory.Label(page, "", 24);
             feedback.GetComponent<LayoutElement>().minHeight = 36;
-            var skip = UiFactory.Button(page, "Skip tutorial", () => SkipRequested?.Invoke());
+            var skip = UiFactory.Button(page, "Skip tutorial (Esc frees mouse)", () => SkipRequested?.Invoke());
             var skipLayout = skip.GetComponent<LayoutElement>();
             skipLayout.minHeight = skipLayout.preferredHeight = 64f;
             Show(TutorialStep.Move, true);

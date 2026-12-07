@@ -53,6 +53,8 @@ namespace SquishyBump.App
         /// <summary>Esc this frame (GDD 3.4).</summary>
         public bool MenuPressed => controls.Gameplay.Menu.WasPressedThisFrame();
 
+        public bool ClickPressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+
         public bool ScoreboardHeld => !Suspended && controls.Gameplay.Scoreboard.IsPressed();
 
         public int SpectatorCycle => Suspended || Keyboard.current == null ? 0 :

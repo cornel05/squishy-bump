@@ -190,7 +190,7 @@ namespace SquishyBump.App
         {
             if (Tutorial != null)
             {
-                if (!tutorialFinished) tutorialInput.UpdateLook();
+                if (!tutorialFinished) UpdateTutorialInput();
                 else if (loadingThrough == null) ContinueAfterTutorial();
                 return;
             }
@@ -421,6 +421,15 @@ namespace SquishyBump.App
             Tutorial = new TutorialSession(bootstrap, setup.Tutorial, setup.Balance, bounds, normal, light, heavy, target,
                 tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial,
                 level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
+        }
+
+        // Mouse stays in the window while practising; Esc frees it for the Skip button, a click elsewhere takes it back.
+        private void UpdateTutorialInput()
+        {
+            if (tutorialInput.MenuPressed) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+            else if (tutorialInput.ClickPressed && !Tutorial.PointerOverUi) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+            tutorialInput.LookEnabled = Cursor.lockState == CursorLockMode.Locked;
+            tutorialInput.UpdateLook();
         }
 
         private void FinishTutorial(bool skipped)

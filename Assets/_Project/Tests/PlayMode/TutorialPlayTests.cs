@@ -193,7 +193,7 @@ namespace SquishyBump.Tests.PlayMode
 
             var panel = Object.FindFirstObjectByType<SquishyBump.UI.TutorialPanel>();
             if (skip)
-                panel.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "Skip tutorial").onClick.Invoke();
+                panel.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "Skip tutorial (Esc frees mouse)").onClick.Invoke();
             else
             {
                 var flow = app.Launcher.Tutorial.Flow;
