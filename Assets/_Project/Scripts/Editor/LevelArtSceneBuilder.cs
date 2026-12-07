@@ -826,13 +826,13 @@ namespace SquishyBump.Editor
             emission.rateOverTime = 13f;
             snow.GetComponent<ParticleSystemRenderer>().sharedMaterial =
                 GlobeMaterial("SnowGlobeFlakes", Shader.Find("Sprites/Default"), Color.white);
-            BuildL4Snowfield(globe, centre, shoreRadius, waterRadius, snow.GetComponent<ParticleSystemRenderer>().sharedMaterial);
+            BuildL4Snowfield(globe, centre, shoreRadius, waterRadius);
             BuildWinterDisplay(centre, radius, baseTop - 1.4f);
             Debug.Log($"[Snow Globe] centre {centre}, radius {radius:F2}, base {baseTop:F2}");
         }
 
         private static void BuildL4Snowfield(Transform globe, Vector3 centre, float shoreRadius,
-            float outerRadius, Material flakeMaterial)
+            float outerRadius)
         {
             const int sections = 128;
             const int rings = 24;
@@ -858,7 +858,9 @@ namespace SquishyBump.Editor
                     var rim = Mathf.SmoothStep(0f, 1f, (outerRadius - radius) / 1.8f);
                     var drift = Mathf.PerlinNoise(direction.x * radius * 0.23f + 13f,
                         direction.y * radius * 0.23f + 27f);
-                    var height = Mathf.Lerp(-0.055f, 0.14f + drift * drift * 1.4f, edge * rim);
+                    // Rounded lip just behind the waterline so the snow does not end as a flat cut.
+                    var bank = 0.38f * Mathf.Exp(-Mathf.Pow((distance - 0.75f) / 0.45f, 2f));
+                    var height = Mathf.Lerp(-0.055f, 0.14f + drift * drift * 1.4f, edge * rim) + bank * rim;
                     var index = ring * sections + section;
                     vertices[index] = new Vector3(direction.x * radius, height, direction.y * radius);
                     if (ring == rings) continue;
@@ -896,12 +898,12 @@ namespace SquishyBump.Editor
             var main = wind.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.25f, 2.1f);
             main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.32f);
-            main.startColor = new Color(0.84f, 0.95f, 1f, 0.38f);
-            main.maxParticles = 28;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
+            main.startColor = new Color(1f, 1f, 1f, 0.75f);
+            main.maxParticles = 32;
             main.prewarm = true;
             var emission = wind.emission;
-            emission.rateOverTime = 12f;
+            emission.rateOverTime = 18f;
             var shape = wind.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.rotation = new Vector3(90f, 0f, 0f);
@@ -920,7 +922,26 @@ namespace SquishyBump.Editor
                     new GradientAlphaKey(0f, 1f) });
             fade.color = gradient;
             var particles = wind.GetComponent<ParticleSystemRenderer>();
-            particles.sharedMaterial = flakeMaterial;
+            // Soft round sprite; the untextured flake material draws hard squares at gust size.
+            var gust = GlobeMaterial("SnowfieldGusts", Shader.Find("Sprites/Default"), Color.white);
+            if (gust.mainTexture == null)
+            {
+                // White with radial alpha: the built-in particle sprite shows a grey ring over snow.
+                const int size = 64;
+                var puff = new Texture2D(size, size) { name = "SnowfieldGust", wrapMode = TextureWrapMode.Clamp };
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var offset = new Vector2(x + 0.5f, y + 0.5f) * (2f / size) - Vector2.one;
+                    var alpha = Mathf.SmoothStep(1f, 0f, offset.magnitude);
+                    puff.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+                puff.Apply();
+                AssetDatabase.AddObjectToAsset(puff, gust);
+                gust.mainTexture = puff;
+                EditorUtility.SetDirty(gust);
+            }
+            particles.sharedMaterial = gust;
             particles.renderMode = ParticleSystemRenderMode.Stretch;
             particles.lengthScale = 2.4f;
             particles.velocityScale = 0.35f;

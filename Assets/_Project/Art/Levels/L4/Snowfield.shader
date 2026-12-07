@@ -29,13 +29,27 @@ Shader "SquishyBump/L4 Snowfield"
                 return output;
             }
 
+            float Hash(float2 cell)
+            {
+                return frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
+            }
+
+            // Value noise: sine products read as a woven fabric from the gameplay camera.
+            float Noise(float2 p)
+            {
+                float2 cell = floor(p);
+                float2 f = smoothstep(0, 1, frac(p));
+                return lerp(lerp(Hash(cell), Hash(cell + float2(1, 0)), f.x),
+                    lerp(Hash(cell + float2(0, 1)), Hash(cell + 1), f.x), f.y);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 xz = input.positionWS.xz;
-                half broad = sin(xz.x * 1.71 + xz.y * 0.57) * sin(xz.y * 1.41 - xz.x * 0.46);
-                half grain = sin(xz.x * 17.7 + xz.y * 11.1 + broad * 6.3) *
-                    sin(xz.y * 21.9 - xz.x * 7.2 - broad * 4.1);
-                half3 normal = normalize(input.normalWS + half3(grain * 0.045, 0, broad * 0.055));
+                half broad = Noise(xz * 1.1) * 2 - 1;
+                half bumpX = Noise(xz * 3.2 + 19) - 0.5;
+                half bumpZ = Noise(xz * 3.2 + 71) - 0.5;
+                half3 normal = normalize(input.normalWS + half3(bumpX * 0.34, 0, bumpZ * 0.34));
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     Light sun = GetMainLight(ComputeScreenPos(TransformWorldToHClip(input.positionWS)));
                 #else
@@ -48,14 +62,16 @@ Shader "SquishyBump/L4 Snowfield"
                 glint *= glint;
                 glint *= glint;
                 glint *= glint;
-                float2 crystal = xz * 9.0;
-                float seed = frac(52.9829189 * frac(dot(floor(crystal), float2(0.06711056, 0.00583715))));
+                float2 crystal = xz * 7.0;
+                float seed = Hash(floor(crystal));
                 float2 inset = frac(seed * float2(53.379, 91.819)) * 0.52 + 0.24;
                 float2 delta = frac(crystal) - inset;
-                half dust = (1 - smoothstep(0.005, 0.038, dot(delta, delta))) *
-                    step(0.76, seed) * glint * sun.shadowAttenuation * 0.24;
-                half3 color = lerp(half3(0.52, 0.67, 0.83), half3(0.88, 0.94, 0.98), light);
-                return half4(color + broad * 0.036 + grain * 0.013 + dust, 1);
+                half twinkle = 0.5 + 0.5 * sin(_Time.y * 2.5 + seed * 60 + dot(view.xz, float2(23, 31)));
+                half dust = (1 - smoothstep(0.008, 0.06, dot(delta, delta))) *
+                    step(0.8, seed) * (0.35 + glint) * twinkle * sun.shadowAttenuation * 0.5;
+                // Lit colour stays below white so slopes and sparkles have headroom.
+                half3 color = lerp(half3(0.46, 0.61, 0.80), half3(0.85, 0.91, 0.97), smoothstep(0.25, 0.95, light));
+                return half4(color + broad * 0.03 + dust, 1);
             }
             ENDHLSL
         }
