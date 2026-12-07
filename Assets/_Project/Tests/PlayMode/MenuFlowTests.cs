@@ -76,6 +76,20 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => app.Launcher.Lobby != null && app.Launcher.Lobby.Coordinator != null && app.Launcher.Lobby.Motors.Count == 1);
             var lobby = app.Launcher.Lobby;
             var layout = SceneManager.GetActiveScene().GetRootGameObjects().Single(g => g.name == "Store aisle").transform;
+            // Fully zoomed out at the lowest pitch, the lobby camera stays inside the room whatever the yaw.
+            var lobbyRig = Object.FindAnyObjectByType<CameraRig>();
+            var bounds = GameObject.Find("Camera bounds").GetComponent<BoxCollider>();
+            var view = SceneManager.GetActiveScene().GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
+            lobbyRig.Zoom(-100f);
+            for (var turn = 0; turn < 4; turn++)
+            {
+                lobbyRig.Orbit(new Vector2(700f, 10000f));
+                yield return null;
+                yield return null;
+                var eye = view.transform.position;
+                Assert.That(Vector3.Distance(bounds.ClosestPoint(eye), eye), Is.LessThan(0.05f), $"camera outside the room at {eye}");
+            }
+            lobbyRig.Zoom(100f);
             lobby.Motors[0].GetComponent<Rigidbody>().position = layout.Find("Fruit stands/Stand 1/Pick volume").GetComponent<BoxCollider>().bounds.center;
             yield return WaitFor(() => lobby.Coordinator.State.Players[0].Fruit == 0);
             lobby.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.GetComponentInChildren<UnityEngine.UI.Text>().text == "Start").onClick.Invoke();

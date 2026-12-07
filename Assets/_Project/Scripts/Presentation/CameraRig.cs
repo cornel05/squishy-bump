@@ -62,6 +62,10 @@ namespace SquishyBump.Presentation
             arenaCenter = center;
         }
 
+        /// <summary>Keeps the follow camera inside an indoor volume; call after Awake.</summary>
+        public void Confine(Collider volume) =>
+            virtualCamera.gameObject.AddComponent<CinemachineConfiner3D>().BoundingVolume = volume;
+
         /// <summary>Player option: multiplier on the profile's camera distance.</summary>
         public void SetDistanceScale(float scale)
         {
