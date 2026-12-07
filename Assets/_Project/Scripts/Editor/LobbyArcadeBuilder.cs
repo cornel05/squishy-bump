@@ -545,24 +545,29 @@ namespace SquishyBump.Editor
                 profile = ScriptableObject.CreateInstance<VolumeProfile>();
                 AssetDatabase.CreateAsset(profile, VolumeProfilePath);
             }
+            profile.components.RemoveAll(c => c == null);
 
-            if (!profile.TryGet<Bloom>(out var bloom)) bloom = profile.Add<Bloom>(true);
+            var bloom = EnsureOverride<Bloom>(profile);
             bloom.active = true;
             bloom.threshold.Override(0.95f);
             bloom.intensity.Override(0.55f);
             bloom.scatter.Override(0.65f);
             bloom.clamp.Override(8f);
+            EditorUtility.SetDirty(bloom);
 
-            if (!profile.TryGet<Tonemapping>(out var tone)) tone = profile.Add<Tonemapping>(true);
+            var tone = EnsureOverride<Tonemapping>(profile);
             tone.active = true;
             tone.mode.Override(TonemappingMode.Neutral);
+            EditorUtility.SetDirty(tone);
 
-            if (!profile.TryGet<Vignette>(out var vignette)) vignette = profile.Add<Vignette>(true);
+            var vignette = EnsureOverride<Vignette>(profile);
             vignette.active = true;
             vignette.intensity.Override(0.16f);
             vignette.smoothness.Override(0.45f);
+            EditorUtility.SetDirty(vignette);
 
             EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
 
             var volGo = new GameObject(VolumeRootName);
             SceneManager.MoveGameObjectToScene(volGo, scene);
@@ -570,6 +575,16 @@ namespace SquishyBump.Editor
             vol.isGlobal = true;
             vol.priority = 10f;
             vol.sharedProfile = profile;
+        }
+
+        private static T EnsureOverride<T>(VolumeProfile profile) where T : VolumeComponent
+        {
+            if (!profile.TryGet<T>(out var component))
+                component = profile.Add<T>(true);
+            if (!AssetDatabase.Contains(component))
+                AssetDatabase.AddObjectToAsset(component, profile);
+            component.hideFlags = HideFlags.HideInHierarchy;
+            return component;
         }
 
         private static void SyncLobbyProfileZoom()

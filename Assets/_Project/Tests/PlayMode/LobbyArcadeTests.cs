@@ -9,6 +9,8 @@ using SquishyBump.App;
 using SquishyBump.Presentation;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -55,10 +57,21 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(arcade.Find("Neon signs/Neon Sign GAME ZONE"), Is.Not.Null);
             Assert.That(arcade.Find("Room shell/Arcade carpet floor"), Is.Not.Null);
 
-            // After-hours lighting & post-processing volume must be present.
-            var volume = roots.FirstOrDefault(g => g.name == "Lobby Volume");
+            // After-hours lighting & post-processing volume must be present with persisted overrides.
+            var volumeGo = roots.FirstOrDefault(g => g.name == "Lobby Volume");
+            Assert.That(volumeGo, Is.Not.Null);
+            var volume = volumeGo.GetComponent<Volume>();
             Assert.That(volume, Is.Not.Null);
-            Assert.That(volume.GetComponents<Component>().Any(c => c != null && c.GetType().Name == "Volume"), Is.True);
+            Assert.That(volume.sharedProfile, Is.Not.Null, "Lobby Volume must reference a saved VolumeProfile asset.");
+            Assert.That(volume.sharedProfile.components.All(c => c != null), Is.True, "VolumeProfile must not contain null component entries.");
+            Assert.That(volume.sharedProfile.TryGet<Bloom>(out var bloom), Is.True, "Lobby VolumeProfile must contain a saved Bloom override.");
+            Assert.That(bloom.active, Is.True);
+            Assert.That(bloom.intensity.overrideState, Is.True);
+            Assert.That(bloom.intensity.value, Is.GreaterThan(0f));
+            Assert.That(volume.sharedProfile.TryGet<Tonemapping>(out var tone), Is.True, "Lobby VolumeProfile must contain a saved Tonemapping override.");
+            Assert.That(tone.active, Is.True);
+            Assert.That(volume.sharedProfile.TryGet<Vignette>(out var vignette), Is.True, "Lobby VolumeProfile must contain a saved Vignette override.");
+            Assert.That(vignette.active, Is.True);
             Assert.That(arcade.Find("After-hours lighting")?.GetComponentsInChildren<Light>().Length, Is.GreaterThanOrEqualTo(2));
         }
 
