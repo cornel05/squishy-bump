@@ -81,6 +81,7 @@ namespace SquishyBump.Tests.EditMode
             for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, 1f, profile);
             Assert.That(zoom, Is.EqualTo(0.7f).Within(1e-5f));
             for (var i = 0; i < 20; i++) zoom = CameraRig.StepZoom(zoom, -1f, profile);
+            Assert.That(CameraRig.StepZoom(1f, -100f, profile, 3.2f), Is.EqualTo(3.2f), "a scene override replaces ZoomMax");
             Assert.That(zoom, Is.EqualTo(1.8f).Within(1e-5f));
         }
 

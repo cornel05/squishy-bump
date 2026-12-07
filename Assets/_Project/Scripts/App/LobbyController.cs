@@ -76,7 +76,7 @@ namespace SquishyBump.App
             var camera = go.AddComponent<CameraRig>();
             var output = gameObject.scene.GetRootGameObjects().Select(g => g.GetComponent<Camera>()).First(c => c != null);
             camera.Configure(setup.Presentation, output); go.SetActive(true);
-            MakeCameraWalls(); camera.AvoidWalls(1 << CameraWallLayer); return camera;
+            MakeCameraWalls(); camera.AvoidWalls(1 << CameraWallLayer); camera.SetZoomMax(setup.Lobby.CameraZoomMax); return camera;
         }
         // Solid stand-ins for the purple walls (left, right, back) and a ceiling: the camera is pulled in towards the
         // fighter when they come between them. The glass front (-Z) has none, so the camera may leave the room there.

@@ -103,6 +103,7 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(eye.y, Is.LessThanOrEqualTo(top), $"camera above the walls at {eye}");
                 }
             Assert.That(wentOutFront, Is.True, "the glass front lets the camera leave the room");
+            Assert.That(lobbyRig.Distance, Is.GreaterThan(30f), "lobby zoom-out reaches past the global limit to frame the machine");
             lobbyRig.Zoom(100f);
             lobby.Motors[0].GetComponent<Rigidbody>().position = layout.Find("Fruit stands/Stand 1/Pick volume").GetComponent<BoxCollider>().bounds.center;
             yield return WaitFor(() => lobby.Coordinator.State.Players[0].Fruit == 0);

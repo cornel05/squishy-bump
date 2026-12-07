@@ -10,9 +10,12 @@ namespace SquishyBump.Core
         [SerializeField] private Vector3 firstSpawn = new(-5, 0, -6);
         [SerializeField] private float spawnSpacing = 2;
         [SerializeField] private float deskReach = 3;
+        [Tooltip("Mouse-wheel zoom-out limit in the lobby (x camera distance): room to see the whole claw machine through the glass front.")]
+        [SerializeField] private float cameraZoomMax = 3.2f;
         public ClassProfile WalkingClass => walkingClass;
         public float CountdownSeconds => countdownSeconds;
         public Vector3 Spawn(int index) => firstSpawn + Vector3.right * (index * spawnSpacing);
         public float DeskReach => deskReach;
+        public float CameraZoomMax => cameraZoomMax;
     }
 }
