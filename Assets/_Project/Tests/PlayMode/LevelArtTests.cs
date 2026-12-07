@@ -337,22 +337,30 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(UnityEngine.Physics.Raycast(new Vector3(12.25f, 1f, 0f), Vector3.down, 8f),
                         Is.False, "The lower grey bowl has no supporting collider.");
                     var l3Cannons = Object.FindFirstObjectByType<Cannons>();
-                    Assert.That(l3Cannons.Count, Is.EqualTo(9));
+                    // 4 fish mounts (fire, air, fire, air) + 1 hidden gust nozzle sharing each fire fish.
+                    Assert.That(l3Cannons.Count, Is.EqualTo(6));
                     var mouths = artRoot.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name == "Cannon mouth").ToArray();
-                    Assert.That(mouths, Has.Length.EqualTo(6));
+                    Assert.That(mouths, Has.Length.EqualTo(4));
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
                         var muzzle = l3Cannons.Muzzle(i);
                         Assert.That(mouths.Any(t => Vector3.Distance(t.position, muzzle) < 0.01f), Is.True);
                         Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.GreaterThan(12f));
-                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i < 6 && i % 2 == 0 ? CannonKind.Fire : CannonKind.Air));
+                        Assert.That(l3Cannons.Kind(i), Is.EqualTo(i < 4 && i % 2 == 0 ? CannonKind.Fire : CannonKind.Air));
+                    }
+
+                    foreach (var mouth in mouths)
+                    {
+                        var slot = Mathf.Atan2(mouth.position.x, mouth.position.z) * Mathf.Rad2Deg;
+                        Assert.That(Mathf.Abs(Mathf.DeltaAngle(slot, Mathf.Round(slot / 90f) * 90f)), Is.LessThan(3f),
+                            "Each fish sits in one cross slot of the toy box.");
                     }
 
                     var nozzles = l3Cannons.GetComponentsInChildren<Transform>(true)
                         .Where(t => t.name.EndsWith("fish nozzle", StringComparison.Ordinal)).ToArray();
-                    Assert.That(nozzles, Has.Length.EqualTo(9));
-                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(6));
+                    Assert.That(nozzles, Has.Length.EqualTo(6));
+                    Assert.That(nozzles.Count(n => n.gameObject.activeInHierarchy), Is.EqualTo(4));
                     foreach (var nozzle in nozzles)
                     {
                         Assert.That(nozzle.GetComponentsInChildren<Collider>(), Is.Empty);
@@ -360,7 +368,7 @@ namespace SquishyBump.Tests.PlayMode
                             r.sharedMaterial.shader.name == "Universal Render Pipeline/Lit"), Is.True);
                     }
 
-                    for (var tick = 0; tick <= 1260; tick++) // past the third fire mount's first lock
+                    for (var tick = 0; tick <= 1260; tick++) // past the second fire mount's first lock
                         l3Cannons.StepOnHost(tick, (uint)tick, 1f / 60f);
                     for (var i = 0; i < l3Cannons.Count; i++)
                     {
