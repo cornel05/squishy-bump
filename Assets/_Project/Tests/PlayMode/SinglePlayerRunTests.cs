@@ -280,7 +280,6 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(app.Launcher.Overlay.GetComponentInChildren<CupCutscene>(), Is.Null);
                     Assert.That(app.Launcher.Overlay.ResultText, Is.EqualTo(resultBeforeSkip));
                     Assert.That(app.Launcher.Overlay.ResultText, Does.Contain("CLEARED 5/5 LEVELS"));
-                    Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.name == "Single Run Summary" && t.text.Contains("RETRIES:")), Is.True);
                     if (Application.platform == RuntimePlatform.WindowsPlayer)
                     {
                         Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(UnityEngine.Rendering.GraphicsDeviceType.Null));
@@ -293,9 +292,9 @@ namespace SquishyBump.Tests.PlayMode
                         yield return new WaitForSecondsRealtime(0.5f);
                         Assert.That(File.Exists(capture), Is.True);
                     }
-                    yield return ClickResult("Main Menu");
-                    yield return WaitFor(() => app.Session.State == SessionState.Idle);
-                    Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+                    yield return ClickResult("Next");
+                    yield return WaitFor(() => SceneManager.GetActiveScene().name == "Lobby");
+                    Assert.That(app.Session.State, Is.Not.EqualTo(SessionState.Idle));
                 }
             }
             Directory.CreateDirectory(Path.Combine(EvidenceRoot(), "TestResults"));
@@ -338,7 +337,7 @@ namespace SquishyBump.Tests.PlayMode
                 return button != null;
             }, 6);
             button.onClick.Invoke();
-            if (caption != "Main Menu") button.onClick.Invoke(); // Nhấp lặp không được nhảy hai màn/tăng retry hai lần.
+            if (caption != "Next") button.onClick.Invoke(); // Nhấp lặp không được nhảy hai màn/tăng retry hai lần.
         }
 
         private IEnumerator Boot()

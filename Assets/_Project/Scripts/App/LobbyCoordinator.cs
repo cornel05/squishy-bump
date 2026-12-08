@@ -28,7 +28,10 @@ namespace SquishyBump.App
                 Room = new LobbyRoom(0, 5, countdownTicks);
                 Room.TryConfigure(0, rule, 5);
                 foreach (var id in session.Peers) Room.TryAdd(id);
+                // Back from a finished game: keep the room options and replace the clients' stale "started" state.
+                if (initialState != null) Room.TryConfigureRoom(0, initialState.Capacity, initialState.Public);
                 State = Snapshot();
+                if (initialState != null) channel.Broadcast(State);
             }
             else State = initialState;
             session.PeerJoined += Add; session.PeerLeft += Remove; clock.Ticked += Tick;

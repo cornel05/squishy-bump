@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System;
 using System.Collections.Generic;
@@ -11,7 +12,7 @@ namespace SquishyBump.UI.Menus
     /// Arena card (B02–B06) before the countdown and the hazard banner under the match clock (GDD 11.2, B.3, B.6).
     /// At most one banner: a new one replaces the current one. Display only; App decides what to show and when.
     /// </summary>
-    public sealed class MatchOverlay : MonoBehaviour
+    public sealed partial class MatchOverlay : MonoBehaviour
     {
         private RectTransform card;
         private Text cardTitle, cardLine, banner, skipHint;
@@ -26,7 +27,11 @@ namespace SquishyBump.UI.Menus
         private readonly List<Image> hearts = new();
         private int shownLives = -1, shownMax = -1;
         private bool winnerLayout;
-        private static readonly Color Greyed = new(0.72f, 0.72f, 0.75f);
+        private static readonly Color LitOutline = new(0.06f, 0.55f, 0.56f), GreyOutline = new(0.33f, 0.33f, 0.34f);
+        private Material grey;
+        private Button home;
+        private GameObject portraitStage;
+        private RenderTexture portrait;
         private Transform canvasRoot;
         public string ResultText => result != null && result.gameObject.activeSelf ? result.text : "";
 
@@ -122,7 +127,7 @@ namespace SquishyBump.UI.Menus
             if (lives == shownLives && maxLives == shownMax) return;
             shownLives = lives; shownMax = maxLives;
             while (hearts.Count < maxLives)
-                hearts.Add(UiFactory.Place(hud, "hud_heart", Vector2.up, new Vector2(40 + 120 * hearts.Count, -36), new Vector2(113, 91)));
+                hearts.Add(UiFactory.Place(hud, "hud_heart", Vector2.up, new Vector2(180 + 120 * hearts.Count, -54), new Vector2(113, 91)));
             for (var i = 0; i < hearts.Count; i++)
             {
                 hearts[i].gameObject.SetActive(i < maxLives);
@@ -130,39 +135,39 @@ namespace SquishyBump.UI.Menus
             }
         }
 
-        private static void Stretch(RectTransform rect)
+        /// <summary>
+        /// Match-long Home button, top-left, above every page of this overlay (WINNER included). App decides what it does.
+        /// </summary>
+        public void AttachHome(Action onClick)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            home = UiFactory.HomeButton(canvasRoot, () =>
+            {
+                // A clicked button stays selected, and Space (jump) would then press it again.
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+                onClick();
+            });
+            // The mouse is locked to the camera during live play: Esc opens the pause menu, same as this button.
+            var hint = UiFactory.Outlined(UiFactory.Label(home.transform, "Esc", 24));
+            hint.name = "Home Hint";
+            var rect = hint.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(160f, 40f);
+            hint.raycastTarget = false;
         }
 
         /// <summary>
-        /// Round result (kit "3 - Giao diện tổng điểm mỗi round"): Round n banner, the ranked column on the right with the
-        /// local fighter highlighted, and the local score ribbon. Chỉ trình bày kết quả đã được host xác nhận; không tự xếp lại thứ hạng.
+        /// Round result (SB-92 design): lobby backdrop, ROUND n banner, the ranked column on the right with only the local
+        /// row in colour, the local fighter's model on the podium and its score ribbon.
+        /// Chỉ trình bày kết quả đã được host xác nhận; không tự xếp lại thứ hạng.
         /// </summary>
         public void ShowResult(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit = null,
-            int round = 0, ulong localId = 0, bool docked = false)
+            int round = 0, ulong localId = 0, GameObject localModel = null)
         {
-            if (docked) BuildDockedRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
-            else BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId);
-            var bump = standings.OrderByDescending(s => s.BiggestBump).FirstOrDefault();
-            var bumpLine = bump.BiggestBump > 0f
-                ? $"\nBIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)"
-                : "";
-            if (bump.BiggestBump > 0f)
-            {
-                var highlight = UiFactory.Outlined(UiFactory.Label(resultPage, $"BIGGEST BUMP: {label(bump.FighterId).ToUpperInvariant()} ({bump.BiggestBump:0} N·s)", docked ? 22 : 28), 2);
-                highlight.name = "Biggest Bump Highlight";
-                highlight.color = new Color(1f, 0.84f, 0.2f);
-                var hRect = highlight.rectTransform;
-                hRect.anchorMin = hRect.anchorMax = hRect.pivot = docked ? Vector2.right : new Vector2(0.5f, 0f);
-                hRect.anchoredPosition = docked ? new Vector2(-25f, 10f) : new Vector2(0f, 36f);
-                hRect.sizeDelta = new Vector2(docked ? 570f : 900f, 44f);
-                highlight.raycastTarget = false;
-            }
+            BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId, localModel);
             ShowResultText("RESULTS\n" + string.Join("\n", standings.Select(s =>
-                $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")) + bumpLine);
+                $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
         }
 
         /// <summary>Session result (kit "4 - Giao diện final"): WINNER frame with the top three on podiums.</summary>
@@ -171,7 +176,7 @@ namespace SquishyBump.UI.Menus
             var headline = standings.Count(s => s.Rank == 1) == 1
                 ? $"CHAMPION - {label(standings[0].FighterId)}"
                 : "SESSION FINISHED";
-            BuildWinnerPage(headline, standings, label, fruit ?? DefaultFruit);
+            BuildWinnerPage(standings, label, fruit ?? DefaultFruit);
             ShowResultText(headline + "\n" + string.Join("\n", standings.Select(s => $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
         }
 
@@ -179,7 +184,9 @@ namespace SquishyBump.UI.Menus
         {
             // Kit art exists for "Next" (pill on the round page, round button on the WINNER page); other captions
             // ("Về menu", "Tiếp tục") get the blank kit pill with their own text.
-            var art = UiFactory.Kit(winnerLayout && caption == "Next" ? "btn_next_big" : "btn_" + UiFactory.Slug(caption));
+            // On the round page the design's NEXT pill also stands for "Continue".
+            var art = UiFactory.Kit(winnerLayout && caption == "Next" ? "btn_next_big"
+                : "btn_" + UiFactory.Slug(!winnerLayout && caption == "Continue" ? "Next" : caption));
             var image = resultButton.GetComponent<Image>();
             if (art != null) { image.sprite = art; image.type = Image.Type.Simple; image.preserveAspect = true; }
             else UiFactory.Slice(image, "btn_blank", 1f);
@@ -188,10 +195,9 @@ namespace SquishyBump.UI.Menus
             var rect = (RectTransform)resultButton.transform;
             if (winnerLayout)
             {
-                // The empty Next slot of the WINNER frame.
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(-12, -290);
-                rect.sizeDelta = art != null ? new Vector2(239, 205) : new Vector2(340, 96);
+                // The empty Next slot of the WINNER frame; a child of the stage so it follows the art at any aspect.
+                rect.SetParent(nextSlot, false);
+                Stretch(rect);
             }
             else
             {
@@ -203,17 +209,9 @@ namespace SquishyBump.UI.Menus
             resultButton.gameObject.SetActive(onClick != null && Time.unscaledTime >= resultReadyAt);
         }
 
-        public void ShowSinglePlayerSummary(int levelsCleared, int retries)
-        {
-            var summary = $"CLEARED {levelsCleared}/5 LEVELS - RETRIES: {retries}";
-            result.text += "\n" + summary;
-            var text = UiFactory.Outlined(UiFactory.Label(resultPage, summary, 30), 2);
-            text.name = "Single Run Summary";
-            var rect = text.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0);
-            rect.anchoredPosition = new Vector2(0, 24);
-            rect.sizeDelta = new Vector2(1200, 48);
-        }
+        /// <summary>SB-91: kept in the hidden summary only; the WINNER page shows no text under the podiums.</summary>
+        public void ShowSinglePlayerSummary(int levelsCleared, int retries) =>
+            result.text += $"\nCLEARED {levelsCleared}/5 LEVELS - RETRIES: {retries}";
 
         public void ShowSpectating(bool visible) => spectating.gameObject.SetActive(visible && !result.gameObject.activeSelf);
 
@@ -224,10 +222,19 @@ namespace SquishyBump.UI.Menus
             result.text = content;
             spectating.gameObject.SetActive(false);
             if (hud != null) hud.gameObject.SetActive(false);
+            // Result pages free the cursor, so the Esc hint is only for live play.
+            if (home != null) home.transform.Find("Home Hint").gameObject.SetActive(false);
             result.gameObject.SetActive(true);
             resultReadyAt = Time.unscaledTime + ResultReadSeconds;
             resultAction = null;
             resultButton.gameObject.SetActive(false);
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         private static int DefaultFruit(ulong id) => (int)(id % 6);
@@ -236,140 +243,149 @@ namespace SquishyBump.UI.Menus
 
         private RectTransform NewResultPage()
         {
+            resultButton.transform.SetParent(canvasRoot, false); // it may sit inside the old WINNER page
             if (resultPage != null) Destroy(resultPage.gameObject);
+            ClearPortrait();
             resultPage = UiFactory.Layer(canvasRoot, "Results");
             resultButton.transform.SetAsLastSibling();
+            if (home != null) home.transform.SetAsLastSibling();
             return resultPage;
         }
 
-        private void BuildDockedRoundPage(int round, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label,
-            Func<ulong, int> fruit, ulong localId)
-        {
-            winnerLayout = false;
-            var page = NewResultPage();
-            var panel = UiFactory.Layer(page, "Round standings");
-            panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
-            panel.anchoredPosition = new Vector2(-25f, -25f);
-            panel.sizeDelta = new Vector2(460f, 62f + standings.Count * 52f);
-            var background = panel.gameObject.AddComponent<Image>();
-            background.color = new Color(0.06f, 0.09f, 0.15f, 0.86f);
-            background.raycastTarget = false;
-            AddDockedLabel(panel, round > 0 ? $"Round {round} results" : "Round results", 30,
-                new Vector2(18f, -12f), 420f, Color.white);
-            var y = -62f;
-            foreach (var row in standings)
-            {
-                var tint = row.FighterId == localId ? new Color(1f, 0.84f, 0.2f) : Color.white;
-                var avatar = UiFactory.Place(panel, Avatar(fruit(row.FighterId)), Vector2.up,
-                    new Vector2(18f, y), new Vector2(38f, 38f));
-                avatar.raycastTarget = false;
-                AddDockedLabel(panel, $"{row.Rank}. {label(row.FighterId)}", 22, new Vector2(66f, y), 150f, tint);
-                AddDockedLabel(panel, $"{row.Points} pts · {row.Lives} lives", 21, new Vector2(220f, y), 222f, tint);
-                y -= 52f;
-            }
-        }
-
-        private static void AddDockedLabel(RectTransform panel, string caption, int size, Vector2 position,
-            float width, Color color)
-        {
-            var label = UiFactory.Label(panel, caption, size);
-            label.alignment = TextAnchor.MiddleLeft;
-            label.color = color;
-            label.raycastTarget = false;
-            var rect = label.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-            rect.anchoredPosition = position;
-            rect.sizeDelta = new Vector2(width, 38f);
-        }
-
         private void BuildRoundPage(int round, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label,
-            Func<ulong, int> fruit, ulong localId)
+            Func<ulong, int> fruit, ulong localId, GameObject localModel)
         {
             winnerLayout = false;
             var page = NewResultPage();
-            if (round is >= 1 and <= 5) UiFactory.Place(page, $"banner_round_{round}", Vector2.up, new Vector2(40, -30));
+            var background = UiFactory.FullScreen(page, "score_bg");
+            var fitter = background.gameObject.AddComponent<AspectRatioFitter>(); // crop, never stretch
+            fitter.aspectRatio = 16f / 9f;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            UiFactory.Place(page, "score_podium", new Vector2(0.5f, 0f), new Vector2(4f, 0f), new Vector2(910f, 394f));
+            if (localModel != null) BuildPortrait(page, localModel);
+            if (round is >= 1 and <= 5) UiFactory.Place(page, $"banner_round_{round}", Vector2.up, new Vector2(203, -28));
             else
             {
                 var title = UiFactory.Outlined(UiFactory.Label(page, "RESULTS", 64), 3);
                 var rect = title.rectTransform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                rect.anchoredPosition = new Vector2(40, -30);
+                rect.anchoredPosition = new Vector2(203, -40);
                 rect.sizeDelta = new Vector2(600, 110);
             }
-            var y = -40f;
+
+            if (grey == null) grey = new Material(Resources.Load<Shader>("UI/UiGrayscale"));
+            var y = -48f;
             foreach (var s in standings.Take(6))
             {
                 var mine = s.FighterId == localId;
-                var tint = mine ? Color.white : Greyed;
-                var row = UiFactory.Place(page, "row_score", Vector2.one, new Vector2(0, y), new Vector2(s.Rank <= 3 ? 560 : 470, 120));
+                var material = mine ? null : grey;
+                var medalRank = s.Rank is >= 1 and <= 3 ? s.Rank : 0;
+                // Positions measured on the 1920x1080 design: the top three rows reach further left.
+                var (width, avatarX, medalX, medalSize) = medalRank switch
+                {
+                    1 => (500f, 48f, -25f, new Vector2(117, 158)),
+                    2 => (442f, 59f, -23f, new Vector2(124, 130)),
+                    3 => (380f, 62f, -10f, new Vector2(111, 118)),
+                    _ => (340f, 38f, 0f, Vector2.zero),
+                };
+                var row = UiFactory.Place(page, "row_score", Vector2.one, new Vector2(0, y), new Vector2(width, 111));
                 row.name = $"Row {s.Rank}" + (mine ? " (you)" : "");
                 row.preserveAspect = false;
                 UiFactory.Slice(row, "row_score", 1f);
-                row.color = tint;
-                var x = 18f;
-                if (s.Rank <= 3)
+                row.material = material;
+                if (medalRank > 0)
                 {
-                    // The medal hangs over the row's left end, as in the mockup.
-                    var medal = UiFactory.Place(row.transform, "medal_" + s.Rank, new Vector2(0, 0.5f), new Vector2(-46, 0), new Vector2(110, 140));
-                    medal.color = tint;
-                    x = 76f;
+                    var medal = UiFactory.Place(row.transform, "medal_" + medalRank, new Vector2(0, 0.5f), new Vector2(medalX, 6), medalSize);
+                    medal.rectTransform.pivot = Vector2.one * 0.5f;
+                    medal.material = material;
                 }
-                else
-                {
-                    var place = UiFactory.Label(row.transform, $"{s.Rank}", 44);
-                    place.color = mine ? UiFactory.Ink : Color.gray;
-                    var placeRect = place.rectTransform;
-                    placeRect.anchorMin = placeRect.anchorMax = placeRect.pivot = new Vector2(0, 0.5f);
-                    placeRect.anchoredPosition = new Vector2(x, 0);
-                    placeRect.sizeDelta = new Vector2(50, 90);
-                    x += 50f;
-                }
-                UiFactory.Place(row.transform, Avatar(fruit(s.FighterId)), new Vector2(0, 0.5f), new Vector2(x, 0), new Vector2(92, 92)).color = tint;
-                var text = UiFactory.Label(row.transform, $"{label(s.FighterId).ToUpperInvariant()}\n{s.Points} pts - {s.Lives} lives", 28);
-                text.alignment = TextAnchor.MiddleLeft;
-                text.color = mine ? UiFactory.Ink : new Color(0.3f, 0.3f, 0.35f);
-                var textRect = text.rectTransform;
-                textRect.anchorMin = textRect.anchorMax = textRect.pivot = new Vector2(0, 0.5f);
-                textRect.anchoredPosition = new Vector2(x + 108, 0);
-                textRect.sizeDelta = new Vector2(row.rectTransform.sizeDelta.x - (x + 108) - 16, 100);
+                UiFactory.Place(row.transform, "score_avatar_" + Mathf.Abs(fruit(s.FighterId)) % 6, new Vector2(0, 0.5f),
+                    new Vector2(avatarX, 0), new Vector2(82, 82)).material = material;
+                var textX = avatarX + 100f;
+                var outline = mine ? LitOutline : GreyOutline;
+                RowText(row.transform, label(s.FighterId).ToUpperInvariant(), 28, textX, 22f, width - textX - 4f, outline);
+                RowText(row.transform, $"SCORE: {s.Points}", 40, textX, -17f, width - textX - 4f, outline);
                 y -= 136f;
             }
-            BuildPodiums(page, standings, label, fruit, compact: true);
-            var own = standings.FirstOrDefault(s => s.FighterId == localId);
-            if (standings.Any(s => s.FighterId == localId))
-            {
-                var ribbon = UiFactory.Place(page, "ribbon_score", Vector2.zero, new Vector2(0, 90));
-                var score = UiFactory.Outlined(UiFactory.Label(ribbon.transform, $"SCORE: {own.Points}", 84), 4);
-                score.color = Color.white;
-                var scoreRect = score.rectTransform;
-                scoreRect.anchorMin = Vector2.zero;
-                scoreRect.anchorMax = Vector2.one;
-                scoreRect.offsetMin = new Vector2(60, 40);
-                scoreRect.offsetMax = new Vector2(-120, -60);
-            }
+
+            if (!standings.Any(s => s.FighterId == localId)) return;
+            var own = standings.First(s => s.FighterId == localId);
+            var ribbon = UiFactory.Place(page, "ribbon_score", Vector2.zero, new Vector2(-12, 72));
+            var score = UiFactory.Outlined(UiFactory.Label(ribbon.transform, $"SCORE: {own.Points}", 96), 5);
+            score.GetComponent<Outline>().effectColor = LitOutline;
+            var scoreRect = score.rectTransform;
+            scoreRect.anchorMin = Vector2.zero;
+            scoreRect.anchorMax = Vector2.one;
+            scoreRect.offsetMin = new Vector2(60, 40);
+            scoreRect.offsetMax = new Vector2(-60, -40);
         }
 
-        private void BuildWinnerPage(string headline, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit)
+        private static void RowText(Transform row, string caption, int size, float x, float y, float width, Color outline)
         {
-            winnerLayout = true;
-            var page = NewResultPage();
-            UiFactory.FullScreen(page, "frame_winner");
-            var line = UiFactory.Outlined(UiFactory.Label(page, headline, 34), 2);
-            var lineRect = line.rectTransform;
-            lineRect.anchorMin = lineRect.anchorMax = lineRect.pivot = new Vector2(0.5f, 1f);
-            lineRect.anchoredPosition = new Vector2(0, -190);
-            lineRect.sizeDelta = new Vector2(1200, 60);
-            BuildPodiums(page, standings, label, fruit, compact: false);
-            var rest = standings.Where(s => s.Rank > 3).ToArray();
-            for (var i = 0; i < rest.Length; i++)
-            {
-                var row = rest[i];
-                var lower = UiFactory.Outlined(UiFactory.Label(page, $"{row.Rank}. {label(row.FighterId).ToUpperInvariant()}\n{row.Points} pts - {row.Lives} lives", 28), 2);
-                lower.name = $"Standing {row.FighterId}";
-                lower.rectTransform.anchorMin = lower.rectTransform.anchorMax = lower.rectTransform.pivot = new Vector2(0.5f, 0);
-                lower.rectTransform.anchoredPosition = new Vector2((i - (rest.Length - 1) * 0.5f) * 460, 85);
-                lower.rectTransform.sizeDelta = new Vector2(440, 80);
-            }
+            var text = UiFactory.Outlined(UiFactory.Label(row, caption, size), 3);
+            text.GetComponent<Outline>().effectColor = outline;
+            text.alignment = TextAnchor.MiddleLeft;
+            text.resizeTextForBestFit = true; // long names shrink instead of wrapping
+            text.resizeTextMaxSize = size;
+            text.resizeTextMinSize = 14;
+            var rect = text.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 0.5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, size * 1.4f);
+        }
+
+        // The overlay canvas cannot show meshes: a private camera renders a copy of the model, high above the arena.
+        private void BuildPortrait(Transform page, GameObject model)
+        {
+            portraitStage = new GameObject("Result Portrait");
+            portraitStage.transform.SetParent(transform, false);
+            portraitStage.transform.position = Vector3.up * 500f;
+            var copy = Instantiate(model, portraitStage.transform.position, model.transform.rotation, portraitStage.transform);
+            copy.transform.localScale = model.transform.lossyScale;
+            var renderers = copy.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+
+            var view = new GameObject("Portrait Camera").AddComponent<Camera>();
+            view.transform.SetParent(portraitStage.transform, false);
+            view.orthographic = true;
+            view.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.y, bounds.extents.z) * 1.15f;
+            view.clearFlags = CameraClearFlags.SolidColor;
+            view.backgroundColor = Color.clear;
+            view.allowHDR = false; // the HDR buffer has no alpha
+            var distance = view.orthographicSize * 4f;
+            view.nearClipPlane = 0.01f;
+            view.farClipPlane = distance * 2f;
+            // Feet at the bottom of the picture, seen from the front (+Z), a little to the side and above.
+            var target = bounds.center + Vector3.up * (view.orthographicSize * 0.92f - bounds.extents.y);
+            view.transform.position = target + Quaternion.Euler(-10f, 20f, 0f) * Vector3.forward * distance;
+            view.transform.LookAt(target);
+            portrait = new RenderTexture(768, 768, 24, RenderTextureFormat.ARGB32);
+            view.targetTexture = portrait;
+
+            var picture = new GameObject("Player Model", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            picture.transform.SetParent(page, false);
+            picture.texture = portrait;
+            picture.raycastTarget = false;
+            var rect = picture.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(4f, 260f);
+            rect.sizeDelta = new Vector2(600f, 600f);
+        }
+
+        private void ClearPortrait()
+        {
+            if (portraitStage != null) Destroy(portraitStage);
+            if (portrait != null) { portrait.Release(); Destroy(portrait); }
+            portraitStage = null;
+            portrait = null;
+        }
+
+        private void OnDestroy()
+        {
+            ClearPortrait();
+            if (grey != null) Destroy(grey);
         }
 
         private static void BuildPodiums(Transform page, IReadOnlyList<MatchStanding> standings,

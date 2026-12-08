@@ -169,6 +169,8 @@ namespace SquishyBump.App
         public void AttachOverlay(MatchOverlay matchOverlay, float cardSeconds, float banner, float finalWarning)
         {
             overlay = matchOverlay;
+            // Home never quits by itself: it opens the pause menu, whose Home / Exit Game leave to the main menu.
+            if (pause != null) overlay.AttachHome(() => pause.SetOpen(true));
             this.cardSeconds = cardSeconds;
             bannerSeconds = banner;
             finalWarningSeconds = finalWarning;
@@ -258,7 +260,7 @@ namespace SquishyBump.App
         {
             var paused = pause != null && pause.IsOpen;
             var cursorFree = paused || survivalResult || earlyRetryOffered;
-            localInput.Suspended = paused || survivalResult && singleRoster == null;
+            localInput.Suspended = paused || survivalResult;
             localInput.LookEnabled = !cursorFree && !overviewPlaying;
             Cursor.lockState = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = cursorFree;
@@ -797,15 +799,16 @@ namespace SquishyBump.App
             }
             if (e.Kind == MatchEventKind.MatchResult)
             {
-                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, networkManager.LocalClientId,
-                    docked: singleRoster != null);
-                if (singleRoster != null)
-                {
-                    survivalResult = true;
-                    earlyRetryOffered = false;
-                    UpdateInputMode();
-                }
-                else if (!lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
+                var own = networkManager.LocalClientId;
+                var fruit = FighterFruit(own);
+                var model = e.Standings.Any(s => s.FighterId == own) && fruit >= 0 && fruit < fighterPrefabs.Length
+                    ? fighterPrefabs[fruit].transform.Find("Visual/Body/Model") : null;
+                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null);
+                // The result page covers the arena on every peer: free the cursor for NEXT and Home.
+                survivalResult = true;
+                earlyRetryOffered = false;
+                UpdateInputMode();
+                if (singleRoster == null && !lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
             }
             if (e.Kind != MatchEventKind.SessionResult && (!lanSurvival || e.Kind != MatchEventKind.MatchResult)) return;
 
@@ -815,7 +818,7 @@ namespace SquishyBump.App
             {
                 sessionFinished = true;
                 overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
-                overlay.OfferResultAction("Main Menu", leaveCompletedSession ?? leaveMatch);
+                overlay.OfferResultAction("Next", leaveCompletedSession);
             }
         }
 

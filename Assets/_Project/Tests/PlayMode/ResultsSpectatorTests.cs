@@ -87,18 +87,18 @@ namespace SquishyBump.Tests.PlayMode
             var overlay = root.AddComponent<MatchOverlay>(); overlay.Init();
             overlay.ShowResult(Rows, id => "Animal " + id, round: 2);
             yield return null;
-            AssertPodium();
+            Assert.That(root.GetComponentsInChildren<Text>().Count(t => t.text.StartsWith("SCORE: ")), Is.GreaterThanOrEqualTo(Rows.Length));
             overlay.ShowSessionResult(Rows, id => "Animal " + id);
             yield return null;
-            AssertPodium();
+            AssertPodium("SCORE: 17");
             Assert.That(overlay.ResultText, Does.Contain("17 pts - 2 lives").And.Contain("6. Animal 0"));
         }
 
-        private void AssertPodium()
+        private void AssertPodium(string score)
         {
             Assert.That(root.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Podium ")).Select(i => i.name),
                 Is.EquivalentTo(new[] { "Podium 1", "Podium 2", "Podium 3" }));
-            Assert.That(root.GetComponentsInChildren<Text>().Any(t => t.enabled && t.text.Contains("17 pts - 2 lives")), Is.True);
+            Assert.That(root.GetComponentsInChildren<Text>().Any(t => t.enabled && t.text.Contains(score)), Is.True);
         }
 
         [UnityTest]
@@ -263,7 +263,7 @@ namespace SquishyBump.Tests.PlayMode
                     else { hud.SetStandings(Rows, id => "Animal " + id, _ => Color.cyan, MatchRule.Rank, 2, 5); hud.ShowScoreboard(true); }
                     if (state < 2)
                     {
-                        overlay.OfferResultAction(state == 0 ? "Continue" : "Main Menu", () => { });
+                        overlay.OfferResultAction(state == 0 ? "Continue" : "Next", () => { });
                         yield return WaitFor(() => overlay.GetComponentsInChildren<Button>().Length == 1);
                     }
                     yield return null; yield return null;
@@ -271,9 +271,9 @@ namespace SquishyBump.Tests.PlayMode
                     if (state == 0)
                     {
                         var ribbon = root.GetComponentsInChildren<Image>().Single(i => i.sprite != null && i.sprite.name == "ribbon_score");
-                        foreach (var plate in root.GetComponentsInChildren<Image>().Where(i => i.sprite != null && i.sprite.name == "plate"))
-                            Assert.That(ScreenRect(ribbon.rectTransform).Overlaps(ScreenRect(plate.rectTransform)), Is.False,
-                                "Dải điểm không được che bảng tên podium.");
+                        foreach (var row in root.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Row ")))
+                            Assert.That(ScreenRect(ribbon.rectTransform).Overlaps(ScreenRect(row.rectTransform)), Is.False,
+                                "Dải điểm không được che bảng xếp hạng.");
                     }
                     foreach (var text in root.GetComponentsInChildren<Text>().Where(t => t.enabled))
                     {
