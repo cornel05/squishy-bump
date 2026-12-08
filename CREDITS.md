@@ -158,4 +158,29 @@ Không có ảnh hoặc âm thanh mới. Mục CUT-STORY-001 trong danh mục as
 Bản sửa material L1 tái dùng từ PR #133. MapDefault.mat là bản lưu material mặc
 định glTFast 6.20.0 (Apache-2.0) qua Editor API, dùng cho 19 prop Roundcube.
 
-- Map 1 lawn colour texture: [Grass 005 by ambientCG](https://ambientcg.com/view?id=Grass005), CC0 1.0. Uses the 1K colour map.
+## Bổ sung SB-90 — Cảnh quan sân vườn hồ bơi Map 1
+Texture lớn hơn 1024 px (file rời và texture nhúng trong GLB) đã được thu nhỏ còn tối đa 1024 px so với bản gốc.
+
+| Asset | Tác giả & Nguồn | Giấy phép | Đường dẫn & Sử dụng |
+| --- | --- | --- | --- |
+| Fences - lowpoly | reramil · [Sketchfab](https://sketchfab.com/3d-models/none-422193af2bc84f08a1b590385f43f36f) | CC BY 4.0 | `Assets/ThirdParty/FencesLowpoly/fences_-_lowpoly.glb` · Hàng rào gỗ bao quanh khu vườn Map 1 (`L1GardenBuilder`). |
+| Patio Set | zhixson · [Sketchfab](https://sketchfab.com/3d-models/none-37c3f6ee451f495ba183427a38a804b4) | CC BY 4.0 | `Assets/ThirdParty/PatioSet/patio_set.glb` · Bộ bàn ghế + ô cạnh hồ Map 1 (`L1GardenBuilder`). |
+| Grass 004 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/Grass004) | CC0 1.0 | `Assets/ThirdParty/AmbientCGGrass004/` · Diffuse, NormalGL, Roughness 1K cho mặt cỏ sân vườn Map 1 (`GardenGrass.shader`). |
+| Coast Sand 01 (1K PBR) | Rob Tuytel · [Poly Haven](https://polyhaven.com/a/coast_sand_01) | CC0 1.0 | `Assets/ThirdParty/PolyHavenCoastSand/` · Diffuse, Normal 1K cho viền cát ven hồ và bãi cát biển ngoài hàng rào (`GardenGrass.shader`). |
+| Cobblestone 01 (1K PBR) | Rob Tuytel · [Poly Haven](https://polyhaven.com/a/cobblestone_01) | CC0 1.0 | `Assets/ThirdParty/PolyHavenCobblestone/` · Diffuse, Normal 1K cho nền lát patio, lối đá bước dạo và vỉa hè phố biển Map 1. |
+| Fern 02 (1K glTF + Alpha) | Rob Tuytel, Rico Cilliers · [Poly Haven](https://polyhaven.com/a/fern_02) | CC0 1.0 | `Assets/ThirdParty/PolyHavenFern02/` · Cây dương xỉ quanh bồn hoa, đá và hàng rào Map 1. |
+| Flower Gazania (1K glTF + Alpha) | James Ray Cock, Jenelle van Heerden · [Poly Haven](https://polyhaven.com/a/flower_gazania) | CC0 1.0 | `Assets/ThirdParty/PolyHavenFlowerGazania/` · Bụi hoa cam quanh bồn hoa và ven lối đi Map 1. |
+| Flower Ursinia (1K FBX + Alpha) | Jenelle van Heerden, Rico Cilliers · [Poly Haven](https://polyhaven.com/a/flower_ursinia) | CC0 1.0 | `Assets/ThirdParty/PolyHavenFlowerUrsinia/` · Cụm hoa vàng rực quanh bồn hoa và cạnh hồ Map 1. |
+| Potted Plant 04 (1K glTF) | James Ray Cock · [Poly Haven](https://polyhaven.com/a/potted_plant_04) | CC0 1.0 | `Assets/ThirdParty/PolyHavenPottedPlant04/potted_plant_04_1k.gltf` · Chậu cây cảnh đặt cạnh bộ bàn ô Map 1. |
+| Namaqualand Boulders 01 (1K FBX) | Greg Zaal, Jenelle van Heerden · [Poly Haven](https://polyhaven.com/a/namaqualand_boulders_01) | CC0 1.0 | `Assets/ThirdParty/PolyHavenNamaqualandBoulders01/` · Đá tảng nhỏ tông ấm ven bồn hoa và lối đi Map 1. |
+| Namaqualand Boulder 03 (1K FBX) | Jenelle van Heerden, Dario Barresi · [Poly Haven](https://polyhaven.com/a/namaqualand_boulder_03) | CC0 1.0 | `Assets/ThirdParty/PolyHavenNamaqualandBoulder03/` · Đá tảng nhỏ tông ấm trang trí sân vườn Map 1. |
+| Pachira Aquatica 01 (1K FBX) | Rob Tuytel, Rico Cilliers · [Poly Haven](https://polyhaven.com/a/pachira_aquatica_01) | CC0 1.0 | `Assets/ThirdParty/PolyHavenPachiraAquatica/` · Cây xanh nhiệt đới dọc vỉa hè đại lộ ven biển Map 1. |
+| Coconut palm with curved trunk | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/coconut-palm-with-curved-trunk-15-m-3ac10ffa) | CC0 1.0 | `Assets/ThirdParty/InnersceneCoconutPalm/coconut-palm-with-curved-trunk.glb` · Dừa thân cong dọc bãi cát và bờ kè biển Map 1. |
+| Flowering Rose Bush | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/flowering-rose-bush-a9534324) | CC0 1.0 | `Assets/ThirdParty/InnersceneRoseBush/flowering-rose-bush.glb` · Bụi hoa nhiều màu tạo luống hoa nổi bật quanh hồ Map 1. |
+| Rounded Landscape Shrub | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/rounded-landscape-shrub-71bcc316) | CC0 1.0 | `Assets/ThirdParty/InnersceneRoundedShrub/rounded-landscape-shrub.glb` · Bụi cây xanh lá dày ven hàng rào bên trong vườn Map 1. |
+| Fishing boat | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/fishing-boat-3c5a6bfd) | CC0 1.0 | `Assets/ThirdParty/InnersceneFishingBoat/fishing-boat.glb` · Thuyền đánh cá neo trên vịnh biển ngoài hàng rào Map 1. |
+| Beach umbrella (2 m tilted) | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/beach-umbrella-2-m-tilted-with-sand-anchor-3fcfd8de) | CC0 1.0 | `Assets/ThirdParty/InnersceneBeachUmbrella/beach-umbrella.glb` · Dù che nắng bãi biển ngoài hàng rào Map 1. |
+| Sun lounger with cushion | Innerscene · [Innerscene 3D Parts](https://www.innerscene.com/tools/library/3d-parts/sun-lounger-with-cushion-reclined-and-side-table-2233b511) | CC0 1.0 | `Assets/ThirdParty/InnersceneSunLounger/sun-lounger.glb` · Ghế tắm nắng bãi biển dưới dù ngoài hàng rào Map 1. |
+| Asphalt 012 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/Asphalt012) | CC0 1.0 | `Assets/ThirdParty/AmbientCGAsphalt012/` · Nhựa đường đại lộ ven biển bên phải Map 1. |
+| Plaster 001 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/Plaster001) | CC0 1.0 | `Assets/ThirdParty/AmbientCGPlaster001/` · Tường vữa pastel dãy nhà phố biển bên phải Map 1 (`BeachBuildingWall.shader`). |
+| Roofing Tiles 010 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/RoofingTiles010) | CC0 1.0 | `Assets/ThirdParty/AmbientCGRoofingTiles010/` · Ngói đất nung cho mái nhà phố biển thấp tầng Map 1. |

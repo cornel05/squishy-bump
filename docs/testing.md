@@ -1025,3 +1025,11 @@ EditMode đạt 475/475, PlayMode tutorial và va chạm đạt 16/16. Kiểm tr
 ### D112 · Map 1 hồ sân vườn · 08/12/2026
 
 Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Training Ring và mạng đạt 13/13. Kiểm tra hồ 43,6 × 54 m, đủ 10 phao không chồng nhau, bờ cao hơn mực nước cuối trận, collider tắt khi ngập và hai cây dừa ngả theo hướng khác nhau.
+
+### SB-90 · Cảnh quan sân vườn trong hàng rào + biển cát và phố biển Map 1 · 08/12/2026
+
+- Bên trong hàng rào: thảm cỏ 3D dày đặc hơn (3.100 khóm × 7 lá/khóm bằng `GardenGrassField`, mảng sáng/tối lớn, lối đá sỏi nối liền mạch, bồn hoa 4 màu ghép prefab + Ursinia/Gazania/dương xỉ không viền đen, đá ấm UV chuẩn, 4 bộ patio dù bãi biển rực rỡ); `L1.unity` còn 925.116 B (< 1 MB).
+- Bên ngoài hàng rào: bỏ đồi cỏ và giữ thảm cỏ gọn trong hàng rào; thay bằng vịnh biển xanh ngọc – xanh dương có sóng lăn tăn & vệt bọt trắng (`BeachSea.shader`), bãi cát vàng với dừa cong, 6 cụm dù + ghế tắm nắng và 2 thuyền cá CC0; phía phải & phía xa uốn cong là đại lộ ven biển với 22 tòa nhà phố biển pastel/trắng 2–7 tầng có cửa sổ, ban công và mái ngói (`BeachTownScenery.cs`, 0 collider ngoài).
+- PlayMode L1 lọc qua `LevelArtTests` (`L1_GardenPool_KeepsWaterFloatsAndPalmAnimationInBounds` và `Level_WithCreativeArt_SpawnsFightersAndBindsVisuals(1)`): đạt **2/2**, 0 lỗi, 0 cảnh báo `SquishyBump.*`.
+- Windows x64 (`tools/build-windows.ps1`): `BUILD: PASS` -> `Builds/Windows/SquishyBump.exe` (0 lỗi, 4501 MB, 02:27). `python tools/check_repo.py`: `PASS (0 problems)`.
+- Ảnh trước/sau: [match trước](testing/sb90/before-match.jpg), [match sau](testing/sb90/after-match.jpg), [mặt đất trước](testing/sb90/before-ground.jpg), [mặt đất sau](testing/sb90/after-ground.jpg), [intro trước](testing/sb90/before-intro.jpg), [intro sau](testing/sb90/after-intro.jpg), [toàn cảnh trước](testing/sb90/before-wide.jpg), [toàn cảnh sau](testing/sb90/after-wide.jpg).

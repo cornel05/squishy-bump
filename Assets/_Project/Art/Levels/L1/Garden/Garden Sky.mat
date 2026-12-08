@@ -19,7 +19,7 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
-  m_LockedProperties:
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
@@ -34,8 +34,8 @@ Material:
     m_Ints: []
     m_Floats: []
     m_Colors:
-    - _HorizonColor: {r: 0.67, g: 0.81, b: 0.78, a: 1}
+    - _HorizonColor: {r: 0.7, g: 0.86, b: 0.96, a: 1}
     - _SunDirection: {r: 0.3213938, g: 0.76604444, b: -0.5566705, a: 0}
-    - _ZenithColor: {r: 0.26999995, g: 0.58, b: 0.88, a: 1}
+    - _ZenithColor: {r: 0.2, g: 0.56, b: 0.92, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

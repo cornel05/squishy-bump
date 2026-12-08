@@ -29,28 +29,34 @@ namespace SquishyBump.Tests.PlayMode
             var art = GameObject.Find("Creative L1 Art").transform;
             var garden = art.Find("Garden Backdrop");
             Assert.That(garden, Is.Not.Null);
-            Assert.That(garden.Find("Grass lawn"), Is.Not.Null);
-            Assert.That(garden.Find("Paved pool deck"), Is.Null);
-            var seating = garden.Find("Poolside seating");
-            Assert.That(seating.Find("Parasol canopy"), Is.Not.Null);
+            var water = art.Find("Water").GetComponent<Renderer>().bounds;
+            Assert.That(water.size.x, Is.EqualTo(43.61233f).Within(0.02f));
+            Assert.That(water.size.z, Is.EqualTo(54f).Within(0.02f));
             var lawn = garden.Find("Grass lawn");
-            var lawnRenderer = lawn.Find("East lawn").GetComponent<Renderer>();
+            var lawnRenderer = lawn.Find("Garden terrain").GetComponent<Renderer>();
             Assert.That(lawnRenderer.sharedMaterial.shader.name, Is.EqualTo("SquishyBump/Garden Grass"));
             Assert.That(lawnRenderer.sharedMaterial.shader.isSupported, Is.True);
             var grassTexture = lawnRenderer.sharedMaterial.GetTexture("_GrassMap") as Texture2D;
             Assert.That(grassTexture, Is.Not.Null);
-            Assert.That(grassTexture.width, Is.EqualTo(1024));
+            Assert.That(grassTexture.width, Is.GreaterThanOrEqualTo(1024));
             Assert.That(grassTexture.mipmapCount, Is.GreaterThan(1));
-            Assert.That(garden.Find("Planted border 0/Grass tuft 0").GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
-            var lawnTop = lawnRenderer.bounds.max.y;
-            Assert.That(seating.position.y, Is.EqualTo(lawnTop).Within(0.01f));
-            Assert.That(garden.Cast<Transform>().Count(t => t.name.StartsWith("Planted border ")), Is.EqualTo(4));
-            Assert.That(garden.Cast<Transform>().Count(t => t.name.StartsWith("Garden fence ")), Is.EqualTo(4));
-            Assert.That(garden.GetComponentsInChildren<Collider>(), Is.Empty);
+            Assert.That(lawnRenderer.sharedMaterial.GetTexture("_GrassNormal"), Is.Not.Null);
+            Assert.That(lawnRenderer.sharedMaterial.GetTexture("_SandMap"), Is.Not.Null);
+            Assert.That(lawnRenderer.sharedMaterial.GetTexture("_SandNormal"), Is.Not.Null);
+            Assert.That(lawnRenderer.bounds.size.y, Is.GreaterThan(2f), "Garden terrain should have 3D relief and coastal hills.");
 
-            var water = art.Find("Water").GetComponent<Renderer>().bounds;
-            Assert.That(water.size.x, Is.EqualTo(43.61233f).Within(0.02f));
-            Assert.That(water.size.z, Is.EqualTo(54f).Within(0.02f));
+            foreach (var r in garden.GetComponentsInChildren<Renderer>(false))
+            {
+                Assert.That(r.sharedMaterials, Is.Not.Empty, $"Missing materials on {r.name}");
+                foreach (var m in r.sharedMaterials)
+                {
+                    Assert.That(m, Is.Not.Null, $"Null material on {r.name}");
+                    Assert.That(m.shader, Is.Not.Null, $"Null shader on {r.name}");
+                    Assert.That(m.shader.isSupported, Is.True, $"Unsupported shader {m.shader.name} on {r.name}");
+                    Assert.That(m.shader.name, Is.Not.EqualTo("Hidden/InternalErrorShader"), $"Error shader on {r.name}");
+                }
+            }
+
             var rim = garden.Find("Low pool rim");
             foreach (Transform side in rim)
                 Assert.That(side.GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.y), Is.GreaterThan(RingDrop.SubmergedWaterY));
@@ -60,9 +66,80 @@ namespace SquishyBump.Tests.PlayMode
             {
                 var body = side.Find("Pool wall").GetComponent<Renderer>().bounds;
                 var lip = side.Find("Soft top lip").GetComponent<Renderer>().bounds;
-                Assert.That(lawnTop, Is.GreaterThanOrEqualTo(lip.min.y));
-                Assert.That(lawnTop, Is.EqualTo(body.max.y).Within(0.03f));
+                Assert.That(lawnRenderer.bounds.min.y, Is.LessThanOrEqualTo(body.max.y + 0.05f));
+                Assert.That(body.max.y, Is.GreaterThanOrEqualTo(lip.min.y - 0.03f));
             }
+            var lawnLevel = rim.Find("Pool side 0/Pool wall").GetComponent<Renderer>().bounds.max.y;
+
+            var tufts = garden.Find("Grass tufts");
+            Assert.That(tufts, Is.Not.Null);
+            var tuftRenderer = tufts.GetComponent<Renderer>();
+            var tuftMesh = tufts.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(tuftMesh, Is.Not.Null);
+            Assert.That(tuftMesh.vertexCount, Is.GreaterThanOrEqualTo(50000), "Garden grass field should render dense 3D grass clumps.");
+            Assert.That(tuftRenderer.sharedMaterial.shader.name, Is.EqualTo("SquishyBump/Garden Tuft Wind"));
+            Assert.That(tuftRenderer.sharedMaterial.shader.isSupported, Is.True);
+
+            Assert.That(garden.Find("Stepping paths")?.GetComponent<MeshFilter>()?.sharedMesh, Is.Not.Null);
+            var stonesRoot = garden.Find("Garden stones");
+            Assert.That(stonesRoot, Is.Not.Null);
+            Assert.That(stonesRoot.GetComponentsInChildren<MeshFilter>(false).Count(f => f.sharedMesh != null), Is.GreaterThanOrEqualTo(10));
+            var flora = garden.Find("Garden flora");
+            Assert.That(flora, Is.Not.Null);
+            Assert.That(flora.childCount, Is.GreaterThanOrEqualTo(20));
+            var trees = garden.Find("Garden trees");
+            Assert.That(trees, Is.Not.Null);
+            Assert.That(trees.childCount, Is.GreaterThanOrEqualTo(15));
+
+            var ocean = garden.Find("Ocean sea");
+            Assert.That(ocean, Is.Not.Null);
+            Assert.That(ocean.GetComponent<MeshFilter>()?.sharedMesh, Is.Not.Null);
+            Assert.That(ocean.GetComponent<Renderer>()?.sharedMaterial?.shader?.name, Is.EqualTo("SquishyBump/Beach Sea"));
+            Assert.That(ocean.GetComponent<Renderer>()?.sharedMaterial?.shader?.isSupported, Is.True);
+
+            var beachTown = garden.Find("Beach town");
+            Assert.That(beachTown, Is.Not.Null);
+            Assert.That(beachTown.GetComponentsInChildren<MeshFilter>(false).Count(f => f.sharedMesh != null), Is.GreaterThanOrEqualTo(2));
+
+            var beachProps = garden.Find("Beach props");
+            Assert.That(beachProps, Is.Not.Null);
+            Assert.That(beachProps.childCount, Is.GreaterThanOrEqualTo(6));
+
+            var patio = garden.Find("Poolside patio");
+            Assert.That(patio, Is.Not.Null);
+            var patioSets = patio.Cast<Transform>().Where(t => !t.name.EndsWith("Pad")).ToArray();
+            Assert.That(patioSets.Length, Is.GreaterThanOrEqualTo(2));
+            Assert.That(patio.GetComponentsInChildren<Collider>(true), Is.Empty);
+            foreach (var set in patioSets)
+            {
+                var setBounds = CombinedBounds(set);
+                var outsidePool = setBounds.max.x <= water.min.x || setBounds.min.x >= water.max.x ||
+                                  setBounds.max.z <= water.min.z || setBounds.min.z >= water.max.z;
+                Assert.That(outsidePool, Is.True, $"{set.name} must sit beside the pool, not inside it.");
+                Assert.That(setBounds.min.y, Is.EqualTo(lawnLevel).Within(0.25f), $"{set.name} should sit on the lawn.");
+                Assert.That(setBounds.size.y, Is.InRange(3.2f, 5.8f), $"{set.name} scale should match fighters and stay readable.");
+            }
+
+            var fences = Enumerable.Range(0, 4).Select(i => garden.Find($"Garden fence {i}")).ToArray();
+            Assert.That(fences, Has.All.Not.Null);
+            var fenceBounds = new Bounds[4];
+            for (var i = 0; i < 4; i++)
+            {
+                Assert.That(fences[i].childCount, Is.GreaterThanOrEqualTo(4), $"Garden fence {i} should have segment panels.");
+                fenceBounds[i] = CombinedBounds(fences[i]);
+                Assert.That(fenceBounds[i].min.y, Is.LessThanOrEqualTo(lawnLevel + 0.25f));
+                Assert.That(fenceBounds[i].max.y, Is.GreaterThan(lawnLevel + 1.5f));
+            }
+            for (var i = 0; i < 4; i++)
+            {
+                var a = fenceBounds[i];
+                var b = fenceBounds[(i + 1) % 4];
+                var gapX = Mathf.Max(0f, Mathf.Max(a.min.x - b.max.x, b.min.x - a.max.x));
+                var gapZ = Mathf.Max(0f, Mathf.Max(a.min.z - b.max.z, b.min.z - a.max.z));
+                Assert.That(Mathf.Sqrt(gapX * gapX + gapZ * gapZ), Is.LessThanOrEqualTo(0.5f),
+                    $"Garden fence {i} and {(i + 1) % 4} must meet cleanly at the corner.");
+            }
+            Assert.That(garden.GetComponentsInChildren<Collider>(), Is.Empty);
 
             var floats = art.Find("CreativeFloats");
             Assert.That(floats.childCount, Is.EqualTo(10));
@@ -409,6 +486,8 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(water, Is.Not.Null);
                     Assert.That(water.position.y, Is.EqualTo(RingDrop.InitialWaterY).Within(0.01f),
                         "L1 water should start close below the sand surface.");
+                    yield return null;
+                    CaptureSb90Shots();
                     // BalanceProfile ringDropSeconds[0] = 45 s → band 0 drops at playing tick 2700 (60 Hz).
                     ringDrop.StepOnHost(2700, 2700, 1f / 60f);
                     Assert.That(ringDrop.IsDropped(0), Is.True);
@@ -554,6 +633,96 @@ namespace SquishyBump.Tests.PlayMode
             var deadline = Time.realtimeSinceStartup + seconds;
             while (!condition() && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(condition(), Is.True, "Timed out waiting for level art setup.");
+        }
+
+        private static void CaptureSb90Shots()
+        {
+            var dir = Environment.GetEnvironmentVariable("SQUISHY_SB90_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(dir)) return;
+            var prefix = Environment.GetEnvironmentVariable("SQUISHY_SB90_CAPTURE_PREFIX");
+            if (string.IsNullOrEmpty(prefix)) prefix = "shot";
+
+            CaptureJpg(System.IO.Path.Combine(dir, $"{prefix}-match.jpg"),
+                new Vector3(0f, 7.6f, -2.5f), new Vector3(0f, 2.0f, 12.0f), 60f);
+            CaptureJpg(System.IO.Path.Combine(dir, $"{prefix}-ground.jpg"),
+                new Vector3(29.5f, 3.6f, -11.5f), new Vector3(26.2f, 1.35f, -3.0f), 55f);
+            CaptureJpg(System.IO.Path.Combine(dir, $"{prefix}-intro.jpg"),
+                new Vector3(0f, 24f, -38f), new Vector3(0f, 2.5f, 8f), 60f);
+            CaptureJpg(System.IO.Path.Combine(dir, $"{prefix}-wide.jpg"),
+                new Vector3(52f, 44f, -56f), new Vector3(0f, 3f, 8f), 60f);
+
+            var inspectDir = Environment.GetEnvironmentVariable("SQUISHY_SB90_INSPECT_DIR");
+            if (!string.IsNullOrEmpty(inspectDir))
+            {
+                var cam = Camera.main;
+                CaptureCurrentCameraJpg(System.IO.Path.Combine(inspectDir, $"{prefix}-match-default.jpg"), cam);
+                CaptureJpg(System.IO.Path.Combine(inspectDir, $"{prefix}-patio-east.jpg"),
+                    new Vector3(17f, 4.8f, -12f), new Vector3(26.6f, 2.5f, -3.5f), 55f);
+                var garden = GameObject.Find("Creative L1 Art/Garden Backdrop")?.transform;
+                if (garden != null)
+                {
+                    var f0 = CombinedBounds(garden.Find("Garden fence 0"));
+                    var f2 = CombinedBounds(garden.Find("Garden fence 2"));
+                    CaptureJpg(System.IO.Path.Combine(inspectDir, $"{prefix}-corner-nw.jpg"),
+                        new Vector3(f0.min.x + 12f, 9f, f0.max.z - 12f),
+                        new Vector3(f0.min.x, 2.2f, f0.max.z), 55f);
+                    CaptureJpg(System.IO.Path.Combine(inspectDir, $"{prefix}-corner-se.jpg"),
+                        new Vector3(f2.max.x - 12f, 9f, f2.min.z + 12f),
+                        new Vector3(f2.max.x, 2.2f, f2.min.z), 55f);
+                }
+            }
+        }
+
+        private static Bounds CombinedBounds(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>(false);
+            Assert.That(renderers, Is.Not.Empty, $"No enabled renderers under {root.name}");
+            var bounds = renderers[0].bounds;
+            for (var i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            return bounds;
+        }
+
+        private static void CaptureJpg(string outputPath, Vector3 position, Vector3 target, float fieldOfView)
+        {
+            var camera = Camera.main;
+            var oldPosition = camera.transform.position;
+            var oldRotation = camera.transform.rotation;
+            var oldFieldOfView = camera.fieldOfView;
+            try
+            {
+                camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position));
+                camera.fieldOfView = fieldOfView;
+                CaptureCurrentCameraJpg(outputPath, camera);
+            }
+            finally
+            {
+                camera.fieldOfView = oldFieldOfView;
+                camera.transform.SetPositionAndRotation(oldPosition, oldRotation);
+            }
+        }
+
+        private static void CaptureCurrentCameraJpg(string outputPath, Camera camera)
+        {
+            var oldTarget = camera.targetTexture;
+            var oldActive = RenderTexture.active;
+            var renderTarget = RenderTexture.GetTemporary(1600, 900, 24);
+            var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = renderTarget;
+                camera.Render();
+                RenderTexture.active = renderTarget;
+                image.ReadPixels(new Rect(0f, 0f, 1600f, 900f), 0, 0);
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(outputPath));
+                System.IO.File.WriteAllBytes(outputPath, image.EncodeToJPG(90));
+            }
+            finally
+            {
+                camera.targetTexture = oldTarget;
+                RenderTexture.active = oldActive;
+                RenderTexture.ReleaseTemporary(renderTarget);
+                Object.Destroy(image);
+            }
         }
     }
 }
