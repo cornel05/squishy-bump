@@ -199,3 +199,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D116 · 08/12/2026** · Thêm shader cỏ với chi tiết theo tọa độ thế giới, nền gợn nhẹ và cụm cỏ thấp gần bồn cây Map 1. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
 
 **D117 · 08/12/2026** · Map 1 có skybox riêng với texture mây và mặt trời, nền cỏ xa hòa dần vào chân trời. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D118 · 08/12/2026** · Màn hình điểm mỗi round là một trang toàn màn hình theo thiết kế (bỏ bảng góc phải của Single Player và dòng Biggest Bump của D52; không đi lại được sau khi có kết quả). Thêm nút Home trong trận; khi đang chơi giữ Left Alt để nhả chuột rồi bấm, Home mở menu pause. · Phạm vi: GDD 3.4, 11 · Issue: #160
