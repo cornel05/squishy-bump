@@ -27,6 +27,8 @@ namespace SquishyBump.App
         private readonly BalanceProfile balance;
         private readonly IBotHazardHints[] providers;
         private readonly int floorMask;
+        // Hierarchy lookups per floor collider, done once: Capture runs many times a second.
+        private readonly Dictionary<Collider, (bool Ice, ISurfaceMotion Motion)> floors = new();
         public BotNavigationWorld(Vector3 arenaCenter, BalanceProfile physics, IEnumerable<IHazard> hazards)
         {
             center = arenaCenter; balance = physics;
@@ -56,14 +58,19 @@ namespace SquishyBump.App
                         height * 2f, floorMask, QueryTriggerInteraction.Ignore))
                 {
                     grounded[i] = true;
-                    ice[i] = hit.collider.GetComponentInParent<IceTiles>() != null;
-                    var motion = hit.collider.GetComponentInParent<ISurfaceMotion>();
+                    if (!floors.TryGetValue(hit.collider, out var floor))
+                        floors[hit.collider] = floor = (hit.collider.GetComponentInParent<IceTiles>() != null,
+                            hit.collider.GetComponentInParent<ISurfaceMotion>());
+                    ice[i] = floor.Ice;
+                    var motion = floor.Motion;
                     var velocity = motion != null ? motion.VelocityAt(point) :
                         hit.rigidbody != null ? hit.rigidbody.GetPointVelocity(point) : Vector3.zero;
                     surfaceVelocity[i] = new Vector2(velocity.x, velocity.z);
                 }
                 if (!grounded[i]) gaps.Add(i);
             }
+            // The nearest gap to a floor cell always borders the floor, so the other gaps never set an edge distance.
+            gaps.RemoveAll(gap => !BordersFloor(gap, side, grounded));
             var cells = new BotTerrainCell[count];
             for (var i = 0; i < count; i++)
             {
@@ -84,6 +91,17 @@ namespace SquishyBump.App
             var warnings = new List<BotHazardWarning>();
             foreach (var provider in providers) provider.CollectBotWarnings(warnings, playingTicks, dt);
             return new Snapshot(side, origin, cells, warnings, playingTicks * dt);
+        }
+
+        private static bool BordersFloor(int cell, int side, bool[] grounded)
+        {
+            for (var dz = -1; dz <= 1; dz++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var x = cell % side + dx; var z = cell / side + dz;
+                    if (x >= 0 && x < side && z >= 0 && z < side && grounded[z * side + x]) return true;
+                }
+            return false;
         }
     }
 }

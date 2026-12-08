@@ -185,3 +185,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D109 · 07/12/2026** · Heavy dash tăng dần theo thời gian giữ Shift: quãng, tốc độ và xung lực húc nội suy tuyến tính từ mức thả nhanh (1 m) tới mức tụ đầy sau 1 giây (3,5 m, 175 N·s). Thay hai mức rời rạc của D98. · Phạm vi: GDD 6.1–6.3, PF03 · Nguồn: phản hồi playtest ngày 07/12/2026.
 
 **D110 · 07/12/2026** · Map 2 miễn đẩy sau GO và sau mỗi lần hồi sinh giảm từ 2,5 giây (D105) xuống 1,5 giây. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 07/12/2026.
+
+**D111 · 08/12/2026** · Bot bậc D3–D5 chỉ bắt đầu húc khi mục tiêu trong khoảng `min(3,5 m, quãng dash cố định + 2 × bán kính)` lấy từ ClassProfile: Normal 3,0 m, Light 3,1 m, Heavy giữ 3,5 m; D1–D2 giữ 3,5 m (A.2). Lý do: dash của SB-85 (D96, D98) đi quãng cố định (Normal 2 m, Light 2,2 m) nên cú húc từ 3,5 m không tới đích và AI-3/AI-4 fail. · Phạm vi: GDD Phụ lục A.2, A.7 · Issue: #155

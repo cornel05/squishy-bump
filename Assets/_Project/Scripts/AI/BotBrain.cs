@@ -28,6 +28,8 @@ namespace SquishyBump.AI
         // Hằng hành vi A.2/A.3; thông số bậc lấy từ BotProfile.
         public const float RetargetSeconds = 4f, StuckSeconds = 2f, MinimumProgress = 0.5f;
         private const float ChargeDistance = 3.5f, RecoverSeconds = 0.4f;
+        // Fractions of the time to the jump apex at which an obstacle box is tested.
+        private static readonly float[] JumpCheckPoints = { 0.4f, 0.6f, 0.8f, 1f };
         // Sai số tới waypoint bằng 1/10 ô 1 m, tách khỏi ngưỡng tiến bộ anti-stuck 0,5 m.
         private const float WaypointArrivalMeters = 0.1f;
         private const float MinimumSideSpeed = 0.1f; // m/s: bỏ nhiễu khi chọn hướng né, độc lập khoảng tới waypoint.
@@ -79,6 +81,9 @@ namespace SquishyBump.AI
         private readonly float speedScale;
         private readonly float dashScale;
         private float MaxSpeed => ownClass.MaxSpeed * speedScale;
+        // D111: D3+ do not start a dash that cannot reach; the A.2 range stays the upper bound.
+        private float ChargeRange => profile.Tier >= 3 && ownClass != null && ownClass.FixedDashDistance > 0 ?
+            Mathf.Min(ChargeDistance, ownClass.FixedDashDistance + 2 * ownClass.Radius) : ChargeDistance;
         private float MaxAcceleration(float friction) => balance.MaxAcceleration(ownClass, friction) * speedScale;
         public BotBrain(BotProfile profile, ushort id, uint seed, ClassProfile ownClass = null, BalanceProfile balance = null,
             float speedScale = 1f, float dashScale = 1f)
@@ -347,7 +352,7 @@ namespace SquishyBump.AI
             var aim = Facing(direction);
             var behind = Navigation == null || Vector3.Dot(own - targetPoint, inward) >= 0;
 
-            if (dashReady && !heavierHeadOn && behind && FlatDistance(targetPoint, own) <= ChargeDistance &&
+            if (dashReady && !heavierHeadOn && behind && FlatDistance(targetPoint, own) <= ChargeRange &&
                 Mathf.Abs(Mathf.DeltaAngle(sensed.Yaw, aim)) <= profile.ChargeAlignmentDegrees && SafeDash(aim))
             {
                 // Box–Muller: σ đúng A.5, RNG riêng theo seed trận và ID bot.
@@ -367,10 +372,9 @@ namespace SquishyBump.AI
             goal = Mathf.Abs(lateral) > MinimumSideSpeed ? (lateral > 0 ? left : right) :
                 FlatDistance(left, sensed.Center) <= FlatDistance(right, sensed.Center) ? left : right;
             var other = goal == left ? right : left;
+            // Walk only: the dash windup stops steering. SafeDash still picks the side that has floor room.
             if (dashReady && !SafeDash(Facing(goal - actPosition)) && SafeDash(Facing(other - actPosition))) goal = other;
             Steer(goal);
-            var dodgeYaw = Facing(goal - actPosition);
-            if (dashReady && SafeDash(dodgeYaw)) BeginDash(dodgeYaw);
         }
 
         private void BeginDash(float angle)
@@ -453,9 +457,13 @@ namespace SquishyBump.AI
                         }
                     if (!float.IsPositiveInfinity(nearest)) velocity = (warning.Center - prior) / (now.CapturedAtSeconds - before.CapturedAtSeconds);
                 }
-                var projected = new BotHazardWarning(warning.Awareness, warning.Shape,
-                    warning.Center + velocity * (warningAge + lead), warning.Size, warning.YawDegrees, 0);
-                if (DangerMap.ContainsExpanded(projected, actPosition + actVelocity * lead, ownClass.Radius)) return true;
+                foreach (var point in JumpCheckPoints)
+                {
+                    var ahead = lead * point;
+                    var projected = new BotHazardWarning(warning.Awareness, warning.Shape,
+                        warning.Center + velocity * (warningAge + ahead), warning.Size, warning.YawDegrees, 0);
+                    if (DangerMap.ContainsExpanded(projected, actPosition + actVelocity * ahead, ownClass.Radius)) return true;
+                }
             }
             return false;
         }
