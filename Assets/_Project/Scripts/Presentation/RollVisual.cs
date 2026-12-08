@@ -41,6 +41,8 @@ namespace SquishyBump.Presentation
         public Transform Body => body;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
         public event System.Action<RollVisual> TookOff;
+        public event System.Action<RollVisual> Landed;
+        public event System.Action<RollVisual> DashStarted;
 
         private void Awake() => EnsureInitialized();
 
@@ -90,6 +92,7 @@ namespace SquishyBump.Presentation
                 settleAfterDash = false;
                 recoveryElapsed = RecoverySeconds;
                 dashYaw = yaw;
+                DashStarted?.Invoke(this);
             }
             else if (!dashing && wasDashing)
                 settleAfterDash = recoverUpright;
@@ -119,7 +122,10 @@ namespace SquishyBump.Presentation
 
             // Landing: falling fast, then the fall stops within one frame.
             if (lastVerticalSpeed < -profile.LandingSpeed && velocity.y - lastVerticalSpeed > profile.LandingSpeed)
+            {
                 PlaySquash();
+                Landed?.Invoke(this);
+            }
             // Take-off: resting, then rising fast within one frame (a jump).
             else if (lastVerticalSpeed > -profile.LandingSpeed && velocity.y - lastVerticalSpeed > profile.LandingSpeed)
                 TookOff?.Invoke(this);

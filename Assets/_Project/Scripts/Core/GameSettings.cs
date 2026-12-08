@@ -17,6 +17,8 @@ namespace SquishyBump.Core
         /// <summary>Multiplier on the profile's camera distance.</summary>
         public float CameraDistance = 1f;
         public float MasterVolume = 1f;
+        public float MusicVolume = 1f;
+        public float SfxVolume = 1f;
         public bool ScreenShake = true;
         public MatchRule Rule = MatchRule.Survival;
 

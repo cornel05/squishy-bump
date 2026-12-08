@@ -122,7 +122,9 @@ namespace SquishyBump.UI
                 var rect = UiFactory.PxRect(mapPage, $"Map {level}", Sheet, 652, y, 1696, y + rowHeight);
                 var image = rect.gameObject.AddComponent<Image>();
                 UiFactory.Slice(image, "lobby_row", 1f);
-                rect.gameObject.AddComponent<Button>().onClick.AddListener(() => ConfigureRequested?.Invoke(null, level));
+                var button = rect.gameObject.AddComponent<Button>();
+                UiSound.Add(button);
+                button.onClick.AddListener(() => ConfigureRequested?.Invoke(null, level));
                 var label = UiFactory.SheetText(rect, "Label", new Vector2(1044, rowHeight), 36, 0, 1008, rowHeight,
                     $"MAP {level} - {mapNames[i].ToUpperInvariant()}", 40, TextAnchor.MiddleLeft);
                 label.raycastTarget = false;

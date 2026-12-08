@@ -203,3 +203,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D118 · 08/12/2026** · Màn hình kết quả cuối phiên (WINNER) theo thiết kế của nhóm: chỉ hiện top 3 (model 3D, tên, SCORE), nút NEXT đưa về lobby để chơi ván mới thay vì về main menu; ở LAN chỉ host có NEXT, client đi theo host. · Phạm vi: GDD 11.2 (Session result) · Nguồn: issue SB-91 #159
 
 **D119 · 08/12/2026** · Màn hình điểm mỗi round là một trang toàn màn hình theo thiết kế (bỏ bảng góc phải của Single Player và dòng Biggest Bump của D52; không đi lại được sau khi có kết quả). Thêm nút Home trong trận; khi đang chơi bấm Esc để mở menu pause (chuột đang khoá theo camera), Home cũng mở menu này. · Phạm vi: GDD 3.4, 11 · Issue: #160
+
+**D120 · 08/12/2026** · Âm thanh khác GDD 12.7: nhạc synth 3xBlast (BGM-2) thay phong cách hộp nhạc, vòng lặp ngắn theo bản gốc (9–23 s; WINNER 87 s), menu và lobby chung bài, 10 giây cuối là tiếng tick thay lớp trống, rơi khỏi sàn là tiếng nước, còi L2 là chuông, jingle thắng 8-bit khoảng 1,1 s. Chỉ trình diễn. · Phạm vi: GDD 12.7 · Issue: #164

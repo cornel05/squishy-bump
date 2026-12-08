@@ -23,7 +23,7 @@ Phân công hiện hành nằm trong `AGENTS.md`; tác giả và các lượt s�
 | Kết quả SB-24 | `UI/Menus/MatchOverlay.cs`, 21/11/2026 | Codex hỗ trợ code trình bày standings host bằng uGUI (từ SB-74 dùng sprite/font UI kit); không thêm ảnh, font tải ngoài hoặc model sinh ảnh. Yêu cầu: issue #22, GDD 10.4/11.3; không dùng seed. |
 
 | Lobby runtime SB-25 | `App/LobbyController.cs`, `UI/LobbyPanel.cs`, `Data/LobbyProfile.asset` · 21/11/2026 | Codex hỗ trợ C#/Unity primitive sphere/material URP cho avatar trung tính, uGUI/LegacyRuntime cho info/controls, nhãn khóa kệ và quầy host. Avatar đã chọn/display dùng lại sáu prefab/GLB nêu trên. Không có ảnh AI, model/font tải ngoài hoặc seed hình học; nguồn yêu cầu là issue #23, GDD 8.5/11.1. |
-| Nhạc | Không tìm thấy clip nhạc trong `Assets/` | Chưa nhập nhạc. Không gán tác giả/giấy phép cho nội dung chưa có. |
+| Nhạc và âm thanh SB-94 | Bốn gói CC0 ở bảng "Bổ sung SB-94" cuối tệp; `tools/audio/import_packs.py` cắt, cân âm lượng và nhập | CC0 1.0, không bắt buộc ghi công; nhóm vẫn ghi nguồn. |
 
 Danh sách từng tệp, hash SHA-256, nguồn, vị trí dùng và giới hạn thông tin nằm tại
 [`docs/asset-ledger.csv`](docs/asset-ledger.csv). Các tài sản do nhóm tạo không tự động được
@@ -184,3 +184,14 @@ Texture lớn hơn 1024 px (file rời và texture nhúng trong GLB) đã đư�
 | Asphalt 012 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/Asphalt012) | CC0 1.0 | `Assets/ThirdParty/AmbientCGAsphalt012/` · Nhựa đường đại lộ ven biển bên phải Map 1. |
 | Plaster 001 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/Plaster001) | CC0 1.0 | `Assets/ThirdParty/AmbientCGPlaster001/` · Tường vữa pastel dãy nhà phố biển bên phải Map 1 (`BeachBuildingWall.shader`). |
 | Roofing Tiles 010 (1K PBR) | Lennart Demes · [ambientCG](https://ambientcg.com/a/RoofingTiles010) | CC0 1.0 | `Assets/ThirdParty/AmbientCGRoofingTiles010/` · Ngói đất nung cho mái nhà phố biển thấp tầng Map 1. |
+
+## Bổ sung SB-94 — nhạc nền và âm thanh (#162), 08/12/2026
+
+| Asset | Tác giả & Nguồn | Giấy phép | Đường dẫn & Sử dụng |
+| --- | --- | --- | --- |
+| 3xBlast Free Music Pack (4 bài) | Harm-Jan "3xBlast" Wiechers · [OpenGameArt](https://opengameart.org/content/3xblast-free-music-pack-15-songs) | CC0 1.0 | `Assets/ThirdParty/Music3xBlast/` · Nhạc menu/lobby, trận L1–L2, trận L3–L5, WINNER. |
+| 100 CC0 SFX + 40 water/splash/slime SFX | rubberduck · [100 SFX](https://opengameart.org/content/100-cc0-sfx) · [slime](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 1.0 | `Assets/ThirdParty/RubberduckSFX/` · Âm nhân vật, đại bác, nứt băng, vòng L1, chuông L2. |
+| 512 Sound Effects (8-bit) | Juhani Junkala · [OpenGameArt](https://opengameart.org/content/512-sound-effects-8-bit-style) | CC0 1.0 | `Assets/ThirdParty/Junkala512/` · Overdrive, jingle thắng. |
+| Interface Sounds | Kenney · [kenney.nl](https://kenney.nl/assets/interface-sounds) | CC0 1.0 | `Assets/ThirdParty/KenneyInterface/` · Âm UI. |
+
+Còn dùng placeholder của nhóm: dash, tiếng gió vật cản L2, đoạn cảnh báo 1 s của đại bác và 3 s của vòng L1.

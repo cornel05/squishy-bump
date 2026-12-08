@@ -87,8 +87,9 @@ namespace SquishyBump.UI.Menus
             UiFactory.Label(credits, "Credits", 44);
             UiFactory.Label(credits,
                 "BKU Group 18\nDinh Duy - Minh Nhat\nUnity 6 - URP - Netcode - glTFast\n" +
-                "Font: Sleeping (Darrell Flood) - UI kit: team\n6 models: Blender / team scripts\n12 SFX: Python / team scripts\n" +
-                "Music: none\nAI code & asset assistance: Claude / Codex\nFull credits: CREDITS.md", 24)
+                "Font: Sleeping (Darrell Flood) - UI kit: team\n6 models: Blender / team scripts\n" +
+                "Music: 3xBlast - SFX: rubberduck, Kenney, J. Junkala (CC0)\n" +
+                "AI code & asset assistance: Claude / Codex\nFull credits: CREDITS.md", 24)
                 .GetComponent<LayoutElement>().minHeight = 400;
             UiFactory.Button(credits, "Back", () => Show(main));
 
@@ -161,8 +162,9 @@ namespace SquishyBump.UI.Menus
                 UiFactory.SheetText(rect, "Rule", row, 710, 0, 890, RowHeight, room.Rule.ToString().ToUpperInvariant(), 22).raycastTarget = false;
                 UiFactory.SheetText(rect, "Lock", row, 900, 0, 1020, RowHeight, room.HasPassword ? "PW" : "JOIN", 24).raycastTarget = false;
                 var address = room.Address;
-                rect.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-                { this.address.text = address; JoinRequested?.Invoke(address, roomPassword.text); });
+                var join = rect.gameObject.AddComponent<Button>();
+                UiSound.Add(join);
+                join.onClick.AddListener(() => { this.address.text = address; JoinRequested?.Invoke(address, roomPassword.text); });
             }
         }
 
@@ -177,9 +179,18 @@ namespace SquishyBump.UI.Menus
                 v => { settings.CameraDistance = v; settings.NotifyChanged(); });
             UiFactory.Slider(page, "Volume", 0f, 1f, settings.MasterVolume,
                 v => { settings.MasterVolume = v; settings.NotifyChanged(); });
+            UiFactory.Slider(page, "Music", 0f, 1f, settings.MusicVolume,
+                v => { settings.MusicVolume = v; settings.NotifyChanged(); });
+            UiFactory.Slider(page, "Effects", 0f, 1f, settings.SfxVolume,
+                v => { settings.SfxVolume = v; settings.NotifyChanged(); });
             UiFactory.Toggle(page, "Screen shake", settings.ScreenShake,
                 v => { settings.ScreenShake = v; settings.NotifyChanged(); });
-            UiFactory.Button(page, "Back", back);
+            var done = UiFactory.Button(page, "Back", back).GetComponent<LayoutElement>();
+            // Six rows have to fit the console's 430 px screen.
+            done.minHeight = done.preferredHeight = 68;
+            var layout = page.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 4;
+            layout.padding = new RectOffset(36, 36, 6, 6);
             return root;
         }
 
@@ -187,7 +198,9 @@ namespace SquishyBump.UI.Menus
         {
             if (rooms != null && multiplayer != null && multiplayer.gameObject.activeInHierarchy) RefreshRooms();
             if (status == null || session == null) return;
-            status.text = session.State == SessionState.Idle ? ErrorText(session.LastEndReason) : StatusText(session.State, session.Peers.Count);
+            var error = session.State == SessionState.Idle ? ErrorText(session.LastEndReason) : "";
+            if (error.Length > 0 && status.text != error) UiCues.Raise(UiCue.Error);
+            status.text = session.State == SessionState.Idle ? error : StatusText(session.State, session.Peers.Count);
         }
 
         public static string StatusText(SessionState state, int peers) => state switch

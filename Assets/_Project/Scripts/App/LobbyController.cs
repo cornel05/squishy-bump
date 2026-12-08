@@ -27,6 +27,10 @@ namespace SquishyBump.App
         private string address;
         private Action<LobbyState> launch;
         private Action leave;
+        private AudioDirector sounds;
+        private LobbyState heard;
+        private Vector3 lastStep;
+        private float walked;
         private LobbyCoordinator coordinator;
         private LocalPlayerInput input;
         private CameraRig rig;
@@ -44,8 +48,8 @@ namespace SquishyBump.App
         public LobbyCoordinator Coordinator => coordinator;
         public IReadOnlyDictionary<ulong, PlayerMotor> Motors => avatars.ToDictionary(p => p.Key, p => p.Value.Motor);
         public void Init(GameplayBootstrap owner, MatchSetup data, bool isSingle, string hostAddress,
-            Action<LobbyState> onLaunch, Action onLeave)
-        { app = owner; setup = data; single = isSingle; address = hostAddress; launch = onLaunch; leave = onLeave; }
+            Action<LobbyState> onLaunch, Action onLeave, AudioDirector audio = null)
+        { sounds = audio; app = owner; setup = data; single = isSingle; address = hostAddress; launch = onLaunch; leave = onLeave; }
         private void Start()
         {
             if (setup.Lobby == null || setup.Lobby.WalkingClass == null)
@@ -70,6 +74,7 @@ namespace SquishyBump.App
             panel.StartSingleRequested += StartSingle; panel.LookRequested += LockLook;
             app.Sync.InputReceived += OnInput; app.Sync.SnapshotReceived += OnSnapshot; app.Clock.Ticked += OnTick;
             buffer = new SnapshotBuffer(1f / setup.Balance.FixedStepHz, setup.Balance.InterpolationBufferSeconds);
+            heard = coordinator.State;
             if (coordinator.State != null) OnState(coordinator.State);
             Cursor.lockState = CursorLockMode.None;
         }
@@ -124,6 +129,14 @@ namespace SquishyBump.App
         private void OnState(LobbyState state)
         {
             app.SetLobbySelection(state);
+            if (sounds != null)
+            {
+                var cues = AudioCues.Lobby(heard, state, LocalId, Mathf.RoundToInt(setup.Balance.FixedStepHz), out var picked);
+                foreach (var cue in cues)
+                    sounds.PlayUi(cue);
+                if (picked) sounds.Play(Sfx.CharacterPick, rig.transform.position);
+            }
+            heard = state;
             var chosen = state.Players.Where(p => p.Id == LocalId).Select(p => p.Fruit).DefaultIfEmpty(-1).First();
             if (chosen >= 0 && chosen < setup.Roster.Length && app.Saved.LastFruit != setup.Roster[chosen].name)
             { app.Saved.LastFruit = setup.Roster[chosen].name; app.WriteSave(); }
@@ -221,9 +234,23 @@ namespace SquishyBump.App
                 }
             }
             Announce();
+            HearSteps();
             panel.Show(coordinator.State, LocalId, address, Mathf.RoundToInt(setup.Balance.FixedStepHz),
                 i => setup.Roster[i].name, AtDesk());
             panel.SetHighlightedStand(NearestStand());
+        }
+        // Own fighter only: one soft step per stride walked.
+        private void HearSteps()
+        {
+            if (sounds == null || !avatars.TryGetValue(LocalId, out var avatar) || avatar.Object == null) return;
+            var position = avatar.Object.transform.position;
+            var moved = position - lastStep; moved.y = 0f;
+            lastStep = position;
+            if (moved.sqrMagnitude > 1f) return; // spawn or respawn, not a walk
+            walked += moved.magnitude;
+            if (walked < setup.Presentation.StepStride) return;
+            walked = 0f;
+            sounds.Play(Sfx.Step, position);
         }
         private int NearestStand()
         {

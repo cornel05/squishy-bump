@@ -38,6 +38,7 @@ namespace SquishyBump.UI.Menus
             options.gameObject.SetActive(false);
             if (IsOpen == open) return;
             IsOpen = open;
+            UiCues.Raise(open ? UiCue.Open : UiCue.Close);
             OpenChanged?.Invoke(open);
         }
     }
