@@ -230,6 +230,13 @@ namespace SquishyBump.UI.Menus
             resultButton.gameObject.SetActive(false);
         }
 
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
         private static int DefaultFruit(ulong id) => (int)(id % 6);
 
         private static string Avatar(int fruit) => "avatar_" + Mathf.Abs(fruit) % 6;
