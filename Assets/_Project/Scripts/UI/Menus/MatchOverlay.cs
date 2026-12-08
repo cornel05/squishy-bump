@@ -11,7 +11,7 @@ namespace SquishyBump.UI.Menus
     /// Arena card (B02–B06) before the countdown and the hazard banner under the match clock (GDD 11.2, B.3, B.6).
     /// At most one banner: a new one replaces the current one. Display only; App decides what to show and when.
     /// </summary>
-    public sealed class MatchOverlay : MonoBehaviour
+    public sealed partial class MatchOverlay : MonoBehaviour
     {
         private RectTransform card;
         private Text cardTitle, cardLine, banner, skipHint;
@@ -171,7 +171,7 @@ namespace SquishyBump.UI.Menus
             var headline = standings.Count(s => s.Rank == 1) == 1
                 ? $"CHAMPION - {label(standings[0].FighterId)}"
                 : "SESSION FINISHED";
-            BuildWinnerPage(headline, standings, label, fruit ?? DefaultFruit);
+            BuildWinnerPage(standings, label, fruit ?? DefaultFruit);
             ShowResultText(headline + "\n" + string.Join("\n", standings.Select(s => $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
         }
 
@@ -188,10 +188,9 @@ namespace SquishyBump.UI.Menus
             var rect = (RectTransform)resultButton.transform;
             if (winnerLayout)
             {
-                // The empty Next slot of the WINNER frame.
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(-12, -290);
-                rect.sizeDelta = art != null ? new Vector2(239, 205) : new Vector2(340, 96);
+                // The empty Next slot of the WINNER frame; a child of the stage so it follows the art at any aspect.
+                rect.SetParent(nextSlot, false);
+                Stretch(rect);
             }
             else
             {
@@ -203,17 +202,9 @@ namespace SquishyBump.UI.Menus
             resultButton.gameObject.SetActive(onClick != null && Time.unscaledTime >= resultReadyAt);
         }
 
-        public void ShowSinglePlayerSummary(int levelsCleared, int retries)
-        {
-            var summary = $"CLEARED {levelsCleared}/5 LEVELS - RETRIES: {retries}";
-            result.text += "\n" + summary;
-            var text = UiFactory.Outlined(UiFactory.Label(resultPage, summary, 30), 2);
-            text.name = "Single Run Summary";
-            var rect = text.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0);
-            rect.anchoredPosition = new Vector2(0, 24);
-            rect.sizeDelta = new Vector2(1200, 48);
-        }
+        /// <summary>SB-91: kept in the hidden summary only; the WINNER page shows no text under the podiums.</summary>
+        public void ShowSinglePlayerSummary(int levelsCleared, int retries) =>
+            result.text += $"\nCLEARED {levelsCleared}/5 LEVELS - RETRIES: {retries}";
 
         public void ShowSpectating(bool visible) => spectating.gameObject.SetActive(visible && !result.gameObject.activeSelf);
 
@@ -236,6 +227,7 @@ namespace SquishyBump.UI.Menus
 
         private RectTransform NewResultPage()
         {
+            resultButton.transform.SetParent(canvasRoot, false); // it may sit inside the old WINNER page
             if (resultPage != null) Destroy(resultPage.gameObject);
             resultPage = UiFactory.Layer(canvasRoot, "Results");
             resultButton.transform.SetAsLastSibling();
@@ -346,29 +338,6 @@ namespace SquishyBump.UI.Menus
                 scoreRect.anchorMax = Vector2.one;
                 scoreRect.offsetMin = new Vector2(60, 40);
                 scoreRect.offsetMax = new Vector2(-120, -60);
-            }
-        }
-
-        private void BuildWinnerPage(string headline, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit)
-        {
-            winnerLayout = true;
-            var page = NewResultPage();
-            UiFactory.FullScreen(page, "frame_winner");
-            var line = UiFactory.Outlined(UiFactory.Label(page, headline, 34), 2);
-            var lineRect = line.rectTransform;
-            lineRect.anchorMin = lineRect.anchorMax = lineRect.pivot = new Vector2(0.5f, 1f);
-            lineRect.anchoredPosition = new Vector2(0, -190);
-            lineRect.sizeDelta = new Vector2(1200, 60);
-            BuildPodiums(page, standings, label, fruit, compact: false);
-            var rest = standings.Where(s => s.Rank > 3).ToArray();
-            for (var i = 0; i < rest.Length; i++)
-            {
-                var row = rest[i];
-                var lower = UiFactory.Outlined(UiFactory.Label(page, $"{row.Rank}. {label(row.FighterId).ToUpperInvariant()}\n{row.Points} pts - {row.Lives} lives", 28), 2);
-                lower.name = $"Standing {row.FighterId}";
-                lower.rectTransform.anchorMin = lower.rectTransform.anchorMax = lower.rectTransform.pivot = new Vector2(0.5f, 0);
-                lower.rectTransform.anchoredPosition = new Vector2((i - (rest.Length - 1) * 0.5f) * 460, 85);
-                lower.rectTransform.sizeDelta = new Vector2(440, 80);
             }
         }
 

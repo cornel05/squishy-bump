@@ -199,3 +199,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D116 · 08/12/2026** · Thêm shader cỏ với chi tiết theo tọa độ thế giới, nền gợn nhẹ và cụm cỏ thấp gần bồn cây Map 1. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
 
 **D117 · 08/12/2026** · Map 1 có skybox riêng với texture mây và mặt trời, nền cỏ xa hòa dần vào chân trời. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D118 · 08/12/2026** · Màn hình kết quả cuối phiên (WINNER) theo thiết kế của nhóm: chỉ hiện top 3 (model 3D, tên, SCORE), nút NEXT đưa về lobby để chơi ván mới thay vì về main menu; ở LAN chỉ host có NEXT, client đi theo host. · Phạm vi: GDD 11.2 (Session result) · Nguồn: issue SB-91 #159

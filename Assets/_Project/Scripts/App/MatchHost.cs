@@ -815,7 +815,7 @@ namespace SquishyBump.App
             {
                 sessionFinished = true;
                 overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
-                overlay.OfferResultAction("Main Menu", leaveCompletedSession ?? leaveMatch);
+                overlay.OfferResultAction("Next", leaveCompletedSession);
             }
         }
 
