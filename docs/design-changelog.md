@@ -187,3 +187,15 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D110 · 07/12/2026** · Map 2 miễn đẩy sau GO và sau mỗi lần hồi sinh giảm từ 2,5 giây (D105) xuống 1,5 giây. · Phạm vi: GDD 3.6, 7.2 · Nguồn: phản hồi playtest ngày 07/12/2026.
 
 **D111 · 08/12/2026** · Bot bậc D3–D5 chỉ bắt đầu húc khi mục tiêu trong khoảng `min(3,5 m, quãng dash cố định + 2 × bán kính)` lấy từ ClassProfile: Normal 3,0 m, Light 3,1 m, Heavy giữ 3,5 m; D1–D2 giữ 3,5 m (A.2). Lý do: dash của SB-85 (D96, D98) đi quãng cố định (Normal 2 m, Light 2,2 m) nên cú húc từ 3,5 m không tới đích và AI-3/AI-4 fail. · Phạm vi: GDD Phụ lục A.2, A.7 · Issue: #155
+
+**D112 · 08/12/2026** · Map 1 chuyển sang sân vườn có cỏ và hàng rào, giữ hồ chữ nhật rộng 43,6 m và rút chiều dài xuống 54 m. Có 10 phao trang trí từ đầu trận. Cây dừa ngả theo hướng riêng và chìm trong khoảng 2,4 giây. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D113 · 08/12/2026** · Thêm sàn lát đá, bậc ra vườn, bồn cây và ghế nghỉ có dù quanh hồ Map 1 để tạo bối cảnh sân sau nhà. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D114 · 08/12/2026** · Bỏ sàn lát và bậc quanh hồ Map 1. Hồ nằm trực tiếp trong thảm cỏ cùng ghế nghỉ, dù và bồn cây ven hàng rào. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D115 · 08/12/2026** · Nâng bãi cỏ ngoài hồ Map 1 lên sát chân viền xám để che phần thành xanh. Giữ kích thước hồ, cao độ sân và mực nước. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D116 · 08/12/2026** · Thêm shader cỏ với chi tiết theo tọa độ thế giới, nền gợn nhẹ và cụm cỏ thấp gần bồn cây Map 1. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
+
+**D117 · 08/12/2026** · Map 1 có skybox riêng với texture mây và mặt trời, nền cỏ xa hòa dần vào chân trời. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.

@@ -34,7 +34,7 @@ namespace SquishyBump.Editor
         private const float L1WaterY = RingDrop.InitialWaterY;
         private const float L3WaterDepth = 1.5f;
         private const float L3WaterRadius = 24f;
-        private static readonly Vector3 WaterPlaneScale = new Vector3(4.361233f, 1f, 7.202643f);
+        private static readonly Vector3 WaterPlaneScale = new Vector3(4.361233f, 1f, 5.4f);
 
         private static readonly HashSet<string> L4StaticTileNames = CreateL4StaticTileNames();
 
@@ -108,7 +108,7 @@ namespace SquishyBump.Editor
             }
 
             var artRoot = new GameObject("Creative L1 Art");
-            L1ToyStoreBuilder.Instantiate(artRoot.transform, WaterPlaneScale * 10f);
+            L1GardenBuilder.Instantiate(artRoot.transform, WaterPlaneScale * 10f);
             var island = (GameObject)PrefabUtility.InstantiatePrefab(mapAsset, artRoot.transform);
             island.name = "Creative_Map1";
             island.transform.localPosition = new Vector3(0f, L1IslandY, 0f);
@@ -166,24 +166,36 @@ namespace SquishyBump.Editor
             var floatY = L1WaterY;
             var floatPlacements = new[]
             {
-                ("PhaoTron1.glb", "PhaoTron1", new Vector3(-17.180616f, floatY, -23.788546f), Quaternion.identity, 0f),
-                ("PhaoUnicorn1.glb", "PhaoUnicorn1", new Vector3(17.180616f, floatY, -26.431717f), new Quaternion(0f, 0.47715876f, 0f, 0.87881714f), 1.3f),
-                ("PhaoTron2.glb", "PhaoTron2", new Vector3(-17.84141f, floatY, 2.6431718f), new Quaternion(0f, 0.83867055f, 0f, 0.54463905f), 2.6f),
-                ("PhaoUnicorn2.glb", "PhaoUnicorn2", new Vector3(17.84141f, floatY, 7.9295154f), new Quaternion(0f, 0.99691737f, 0f, 0.07845909f), 3.9f),
-                ("PhaoTron3.glb", "PhaoTron3", new Vector3(-14.537445f, floatY, 27.753304f), new Quaternion(0f, 0.9135455f, 0f, -0.40673658f), 5.2f),
-                ("PhaoLgbt.glb", "PhaoLgbt", new Vector3(13.215858f, floatY, 29.07489f), new Quaternion(0f, 0.6087614f, 0f, -0.7933533f), 6.5f),
+                ("PhaoTron1", -18.2f, -17f, 0f),
+                ("PhaoUnicorn1", 18.2f, -17f, 65f),
+                ("PhaoTron2", -18.2f, 0f, 115f),
+                ("PhaoUnicorn2", 18.2f, 0f, 175f),
+                ("PhaoTron3", -18.2f, 17f, 225f),
+                ("PhaoLgbt", 18.2f, 17f, 270f),
+                ("PhaoTron2", -8f, -23.4f, 40f),
+                ("PhaoTron3", 8f, -23.4f, 135f),
+                ("PhaoUnicorn2", -8f, 23.4f, 200f),
+                ("PhaoTron1", 8f, 23.4f, 305f),
             };
-            foreach (var (file, name, pos, rot, phase) in floatPlacements)
+            for (var i = 0; i < floatPlacements.Length; i++)
             {
-                var asset = LoadAsset<GameObject>($"{ArtRoot}/L1/{file}");
+                var (model, bearingX, bearingZ, yaw) = floatPlacements[i];
+                const float floatDistanceFromIsland = 4f;
+                var center = new Vector2(bearingX, bearingZ).normalized *
+                    (bandOuterRadii[0] + floatDistanceFromIsland);
+                var asset = LoadAsset<GameObject>($"{ArtRoot}/L1/{model}.glb");
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, floatsRoot.transform);
-                go.name = name;
-                go.transform.SetLocalPositionAndRotation(pos, rot);
+                go.name = i < 6 ? model : $"{model} Extra {i - 5}";
+                go.transform.SetLocalPositionAndRotation(new Vector3(center.x, floatY, center.y), Quaternion.Euler(0f, yaw, 0f));
                 StripNonVisuals(go);
-                var bounds = BoundsOf(go.GetComponentsInChildren<Renderer>());
+                var renderers = go.GetComponentsInChildren<Renderer>();
+                var bounds = BoundsOf(renderers);
+                const float maxDiameter = 4.2f;
+                go.transform.localScale *= Mathf.Min(1f, maxDiameter / Mathf.Max(bounds.size.x, bounds.size.z));
+                bounds = BoundsOf(renderers);
                 var draft = Mathf.Min(0.16f, bounds.size.y * 0.25f);
-                go.transform.position += Vector3.up * (floatY - bounds.min.y - draft);
-                go.AddComponent<FloatBob>().Configure(Mathf.Min(0.12f, draft * 0.8f), 1.2f, 8f, phase);
+                go.transform.position += new Vector3(center.x - bounds.center.x, floatY - bounds.min.y - draft, center.y - bounds.center.z);
+                go.AddComponent<FloatBob>().Configure(Mathf.Min(0.12f, draft * 0.8f), 1.2f, 8f, i * 1.3f);
             }
 
             var water = CreateWaterPlane(L1WaterY, artRoot.transform);
@@ -208,6 +220,8 @@ namespace SquishyBump.Editor
         public static void BuildL2()
         {
             LevelSceneBuilder.BuildL2();
+            // Start halfway between two adjacent fighter spawn directions.
+            Object.FindFirstObjectByType<MovingGround>().ConfigureObstaclePlacement(30f);
             var scene = EditorSceneManager.GetActiveScene();
             var level = LoadLevel(2);
             var hazards = LoadHazards();
@@ -235,21 +249,49 @@ namespace SquishyBump.Editor
             UnityEngine.Physics.SyncTransforms();
             AlignTop(center, turntableBounds, 0.002f);
 
+            var turntableWood = LoadOrCreateWoodMaterial($"{ArtRoot}/L2/Turntable Wood.mat",
+                $"{ArtRoot}/L1/WoodPlank.png");
+            turntableWood.SetTextureScale("_BaseMap", Vector2.one * 4f);
+            center.sharedMaterial = turntableWood;
+
+            var backgroundFloor = renderers.Single(r => r.name == "Cube.002");
+            var backgroundSource = backgroundFloor.sharedMaterial;
+            var backgroundPath = $"{ArtRoot}/L2/Background Walnut.mat";
+            var backgroundWood = AssetDatabase.LoadAssetAtPath<Material>(backgroundPath);
+            if (backgroundWood == null)
+            {
+                backgroundWood = new Material(backgroundSource) { name = "Background Walnut" };
+                AssetDatabase.CreateAsset(backgroundWood, backgroundPath);
+            }
+            else
+            {
+                backgroundWood.CopyPropertiesFromMaterial(backgroundSource);
+            }
+            backgroundWood.color = new Color(0.61f, 0.39f, 0.23f);
+            EditorUtility.SetDirty(backgroundWood);
+            backgroundFloor.sharedMaterial = backgroundWood;
+
             var obstacleFiles = new[] { "chuotlatdat.glb", "meolatdat.glb", "chuotlatdat.glb" };
             var obstaclesRoot = new GameObject("Obstacles").transform;
             obstaclesRoot.SetParent(root.transform, false);
-            var obstacleArts = new Transform[obstacleFiles.Length];
-            for (var i = 0; i < obstacleFiles.Length; i++)
+            Transform CreateTumbler(string file, string name)
             {
-                var obstacleAsset = LoadAsset<GameObject>($"{ArtRoot}/L2/{obstacleFiles[i]}");
-                var obstacle = (GameObject)PrefabUtility.InstantiatePrefab(obstacleAsset, obstaclesRoot);
-                obstacle.name = $"ObstacleArt_{i}";
-                StripNonVisuals(obstacle);
-                obstacleArts[i] = obstacle.transform;
+                var asset = LoadAsset<GameObject>($"{ArtRoot}/L2/{file}");
+                var tumbler = (GameObject)PrefabUtility.InstantiatePrefab(asset, obstaclesRoot);
+                tumbler.name = name;
+                StripNonVisuals(tumbler);
+                return tumbler.transform;
             }
 
+            var obstacleArts = obstacleFiles.Select((file, i) => CreateTumbler(file, $"ObstacleArt_{i}")).ToArray();
+            var pusherArts = new[]
+            {
+                CreateTumbler("meolatdat.glb", "Pusher Tumbler A"),
+                CreateTumbler("chuotlatdat.glb", "Pusher Tumbler B")
+            };
             var binder = root.AddComponent<LevelArtBinder>();
-            binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts);
+            binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts, obstacleScale: 2.015f);
+            binder.ConfigurePusherArt(pusherArts, scaleMultiplier: 1.625f);
             EditorUtility.SetDirty(binder);
 
             AssetDatabase.SaveAssets();
@@ -662,7 +704,7 @@ namespace SquishyBump.Editor
             {
                 var shader = Shader.Find("Universal Render Pipeline/Lit")
                     ?? throw new InvalidOperationException("Missing Universal Render Pipeline/Lit shader.");
-                mat = new Material(shader) { name = "WoodPlank" };
+                mat = new Material(shader) { name = Path.GetFileNameWithoutExtension(matPath) };
                 AssetDatabase.CreateAsset(mat, matPath);
             }
             mat.SetTexture("_BaseMap", woodTex);

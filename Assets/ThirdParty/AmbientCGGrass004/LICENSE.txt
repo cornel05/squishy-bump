@@ -1,0 +1,6 @@
+CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+
+Asset: Grass 004 (1K PBR)
+Author: ambientCG (Lennart Demes)
+Source: https://ambientcg.com/a/Grass004
+License URL: https://creativecommons.org/publicdomain/zero/1.0/

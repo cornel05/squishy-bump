@@ -20,7 +20,7 @@ namespace SquishyBump.Hazards
         private const float FloodDuration = 1.2f;
         private const float FloodSurfaceY = 0.045f;
         private const float PropSinkDuration = 0.45f;
-        private const float PalmSinkDuration = 0.65f;
+        private const float PalmSinkDuration = 2.4f;
         private const float PalmFallAngle = 80f;
         private const float FoamLeadSeconds = 0.25f;
         private const int Segments = 120; // Matches the angular samples of the TrainingRingFloor collider meshes.
@@ -50,9 +50,16 @@ namespace SquishyBump.Hazards
                 {
                     var foot = trunk.center - Vector3.up * (trunk.height * 0.5f - trunk.radius);
                     FallPivot = trunk.transform.TransformPoint(foot);
-                    var inward = Vector3.ProjectOnPlane(origin - FallPivot, Vector3.up);
-                    if (inward.sqrMagnitude < 0.0001f) inward = Vector3.forward;
-                    FallAxis = Vector3.Cross(Vector3.up, inward.normalized);
+                    // Both meshes use the trunk name, so each peer gets the same direction.
+                    var hash = 2166136261u;
+                    var trunkName = trunk.transform.parent.name;
+                    foreach (var character in trunkName)
+                        hash = unchecked((hash ^ character) * 16777619u);
+                    var dot = trunkName.LastIndexOf('.');
+                    var palmIndex = dot >= 0 && int.TryParse(trunkName.AsSpan(dot + 1), out var suffix) ? suffix / 2 : 0;
+                    var jitter = (hash & 0xffffu) * (50f / 65536f) - 25f;
+                    var angle = (palmIndex * 90f + jitter) * Mathf.Deg2Rad;
+                    FallAxis = Vector3.Cross(Vector3.up, new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)));
                 }
                 var nearest = bounds.ClosestPoint(new Vector3(origin.x, bounds.center.y, origin.z)) - origin;
                 var distance = new Vector2(nearest.x, nearest.z).magnitude;
