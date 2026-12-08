@@ -20,6 +20,7 @@ namespace SquishyBump.App
         private const float WallInset = 0.7f;
         private const float WallThickness = 1f;
         private const int CameraWallLayer = 2; // Ignore Raycast: physics queries elsewhere skip these walls
+        private const float StandHighlightReach = 3f;
         private GameplayBootstrap app;
         private MatchSetup setup;
         private bool single;
@@ -31,6 +32,7 @@ namespace SquishyBump.App
         private CameraRig rig;
         private LobbyPanel panel;
         private Transform layout, desk;
+        private Transform[] standTransforms = Array.Empty<Transform>();
         private BoxCollider[] picks;
         private Bounds floor;
         private SnapshotBuffer buffer;
@@ -51,11 +53,12 @@ namespace SquishyBump.App
             layout = gameObject.scene.GetRootGameObjects().Single(g => g.name == "Store aisle").transform;
             floor = layout.Find("Floor").GetComponent<Collider>().bounds; desk = layout.Find("Host desk");
             var stands = layout.Find("Fruit stands");
-            picks = Enumerable.Range(0, stands.childCount).Select(i => stands.GetChild(i).Find("Pick volume").GetComponent<BoxCollider>()).ToArray();
+            standTransforms = Enumerable.Range(0, stands.childCount).Select(i => stands.GetChild(i)).ToArray();
+            picks = standTransforms.Select(stand => stand.Find("Pick volume").GetComponent<BoxCollider>()).ToArray();
             rig = MakeCamera(); input = new LocalPlayerInput(rig, app.Saved.Bindings);
             neutralMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             neutralMaterial.SetColor("_BaseColor", Color.gray);
-            panel = gameObject.AddComponent<LobbyPanel>(); panel.Init(layout.Find("Info board"), layout.Find("Controls board"), single,
+            panel = gameObject.AddComponent<LobbyPanel>(); panel.Init(single,
                 setup.Levels.Select(level => level.ArenaName).ToArray());
             MakeDisplays(stands);
             coordinator = new LobbyCoordinator(app.Session, app.Clock, app.LobbySync, Mathf.RoundToInt(setup.Balance.FixedStepHz),
@@ -220,6 +223,29 @@ namespace SquishyBump.App
             Announce();
             panel.Show(coordinator.State, LocalId, address, Mathf.RoundToInt(setup.Balance.FixedStepHz),
                 i => setup.Roster[i].name, AtDesk());
+            panel.SetHighlightedStand(NearestStand());
+        }
+        private int NearestStand()
+        {
+            if (!avatars.TryGetValue(LocalId, out var avatar) || avatar.Object == null) return -1;
+            var position = app.Session.CanSimulateGameplay ? avatar.Body.position : avatar.Object.transform.position;
+            return FindNearestStand(position, standTransforms, StandHighlightReach);
+        }
+        internal static int FindNearestStand(Vector3 position, IReadOnlyList<Transform> stands, float reach)
+        {
+            var bestIndex = -1;
+            var bestDistSq = reach * reach;
+            for (var i = 0; i < stands.Count; i++)
+            {
+                var delta = stands[i].position - position;
+                var distSq = delta.x * delta.x + delta.z * delta.z;
+                if (distSq <= bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    bestIndex = i;
+                }
+            }
+            return bestIndex;
         }
         private bool AtDesk() => app.Session.CanSimulateGameplay && avatars.TryGetValue(0, out var avatar) &&
             Vector3.Distance(avatar.Body.position, desk.position) <= setup.Lobby.DeskReach;
