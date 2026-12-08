@@ -234,7 +234,7 @@ namespace SquishyBump.App
                 var characters = Match.Fighters.ToDictionary(f => (ulong)f.Id, f => (int)f.Fruit);
                 Overlay.ShowSessionResult(rows, id => setup.Roster[characters[id]].name, id => characters[id]);
                 Overlay.ShowSinglePlayerSummary(singleRun.LevelsCleared, singleRun.Retries);
-                Overlay.OfferResultAction("Main Menu", LeaveToMenu);
+                Overlay.OfferResultAction("Next", ReturnToLobby);
                 var leaders = rows.Where(row => row.Rank == 1).ToArray();
                 int? winner = leaders.Length == 1 && characters.TryGetValue(leaders[0].FighterId, out var slot) ? slot : null;
                 CupCutscene.Ending(Overlay.transform, winner.HasValue ? setup.Roster[winner.Value].name : null,
@@ -341,6 +341,21 @@ namespace SquishyBump.App
         {
             if (loadingThrough != null) loadingThrough.OnLoadEventCompleted -= OnLevelReady;
             loadingThrough = null; pendingScene = null;
+        }
+
+        /// <summary>SB-91: NEXT on the WINNER page. Host only: the session stays up and clients follow the scene.</summary>
+        public void ReturnToLobby()
+        {
+            if (loadingThrough != null || !bootstrap.Session.CanSimulateGameplay) return;
+            survivalRun = null;
+            survivalDecision = null;
+            survivalLaunchPending = survivalLoadPending = survivalFinished = false;
+            evaluatedPeers = -1;
+            Overlay.OfferResultAction("Next", null); // one click only
+            if (singlePlayer) BeginSinglePlayer();
+            else { enteredLevels.Clear(); ResetRankSession(); }
+            Time.timeScale = 1f;
+            LoadLobby();
         }
 
         public void LeaveToMenu()
@@ -533,7 +548,8 @@ namespace SquishyBump.App
             {
                 var contestants = survivalRun == null ? null : bootstrap.LobbySelection.Players
                     .Where(player => survivalRun.Active.Contains(player.Id)).OrderBy(player => player.Id).ToArray();
-                Match.ConfigureLanSurvival(contestants, LeaveToMenu);
+                // A client gets no NEXT: it follows the host back to the lobby.
+                Match.ConfigureLanSurvival(contestants, bootstrap.Session.CanSimulateGameplay ? ReturnToLobby : null);
             }
             Match.ConfigureRank(scores, ++matchSequence);
             Match.ConfigureBots(setup.DefaultBotProfile);
@@ -553,6 +569,7 @@ namespace SquishyBump.App
             Match.ConfigureFeedback(setup.Presentation.HitStopSeconds, setup.Presentation.WhooshDistance);
             Overlay = hostObject.AddComponent<MatchOverlay>();
             Overlay.Init();
+            Overlay.FighterPrefabs = setup.Roster;
             Match.AttachOverlay(Overlay, setup.CardSeconds, setup.BannerSeconds, setup.FinalWarningSeconds);
             Match.ConfigureIntro(level.ArenaName, setup.CardLine(level.LevelNumber), level.OverviewRadius,
                 level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber), level.OverviewStartDistance);

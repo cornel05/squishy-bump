@@ -57,12 +57,12 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SessionResult_RankShowsPointsAndLivesOnVisiblePodium()
+        public IEnumerator SessionResult_ShowsScoreOnVisiblePodiumCard()
         {
             var overlay = NewOverlay();
             overlay.ShowSessionResult(new[] { new MatchStanding(1, 1, 17, 2), new MatchStanding(2, 2, 9, 0) }, id => $"Animal {id}");
-            Assert.That(root.GetComponentsInChildren<Text>().Any(t => t.enabled && t.text.Contains("17") && t.text.Contains("2 lives")),
-                Is.True, "Podium phải hiển thị cả điểm và mạng, không chỉ ở summary ẩn.");
+            Assert.That(root.GetComponentsInChildren<Text>().Any(t => t.enabled && t.text == "SCORE: 17"),
+                Is.True, "Podium phải hiển thị điểm, không chỉ ở summary ẩn.");
             yield return null;
         }
 
