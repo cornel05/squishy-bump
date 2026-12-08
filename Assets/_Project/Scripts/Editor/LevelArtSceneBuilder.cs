@@ -220,6 +220,8 @@ namespace SquishyBump.Editor
         public static void BuildL2()
         {
             LevelSceneBuilder.BuildL2();
+            // Start halfway between two adjacent fighter spawn directions.
+            Object.FindFirstObjectByType<MovingGround>().ConfigureObstaclePlacement(30f);
             var scene = EditorSceneManager.GetActiveScene();
             var level = LoadLevel(2);
             var hazards = LoadHazards();
@@ -247,21 +249,49 @@ namespace SquishyBump.Editor
             UnityEngine.Physics.SyncTransforms();
             AlignTop(center, turntableBounds, 0.002f);
 
+            var turntableWood = LoadOrCreateWoodMaterial($"{ArtRoot}/L2/Turntable Wood.mat",
+                $"{ArtRoot}/L1/WoodPlank.png");
+            turntableWood.SetTextureScale("_BaseMap", Vector2.one * 4f);
+            center.sharedMaterial = turntableWood;
+
+            var backgroundFloor = renderers.Single(r => r.name == "Cube.002");
+            var backgroundSource = backgroundFloor.sharedMaterial;
+            var backgroundPath = $"{ArtRoot}/L2/Background Walnut.mat";
+            var backgroundWood = AssetDatabase.LoadAssetAtPath<Material>(backgroundPath);
+            if (backgroundWood == null)
+            {
+                backgroundWood = new Material(backgroundSource) { name = "Background Walnut" };
+                AssetDatabase.CreateAsset(backgroundWood, backgroundPath);
+            }
+            else
+            {
+                backgroundWood.CopyPropertiesFromMaterial(backgroundSource);
+            }
+            backgroundWood.color = new Color(0.61f, 0.39f, 0.23f);
+            EditorUtility.SetDirty(backgroundWood);
+            backgroundFloor.sharedMaterial = backgroundWood;
+
             var obstacleFiles = new[] { "chuotlatdat.glb", "meolatdat.glb", "chuotlatdat.glb" };
             var obstaclesRoot = new GameObject("Obstacles").transform;
             obstaclesRoot.SetParent(root.transform, false);
-            var obstacleArts = new Transform[obstacleFiles.Length];
-            for (var i = 0; i < obstacleFiles.Length; i++)
+            Transform CreateTumbler(string file, string name)
             {
-                var obstacleAsset = LoadAsset<GameObject>($"{ArtRoot}/L2/{obstacleFiles[i]}");
-                var obstacle = (GameObject)PrefabUtility.InstantiatePrefab(obstacleAsset, obstaclesRoot);
-                obstacle.name = $"ObstacleArt_{i}";
-                StripNonVisuals(obstacle);
-                obstacleArts[i] = obstacle.transform;
+                var asset = LoadAsset<GameObject>($"{ArtRoot}/L2/{file}");
+                var tumbler = (GameObject)PrefabUtility.InstantiatePrefab(asset, obstaclesRoot);
+                tumbler.name = name;
+                StripNonVisuals(tumbler);
+                return tumbler.transform;
             }
 
+            var obstacleArts = obstacleFiles.Select((file, i) => CreateTumbler(file, $"ObstacleArt_{i}")).ToArray();
+            var pusherArts = new[]
+            {
+                CreateTumbler("meolatdat.glb", "Pusher Tumbler A"),
+                CreateTumbler("chuotlatdat.glb", "Pusher Tumbler B")
+            };
             var binder = root.AddComponent<LevelArtBinder>();
-            binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts);
+            binder.ConfigureMovingGround(center.transform, copper.transform, 0.002f, obstacleArts, obstacleScale: 2.015f);
+            binder.ConfigurePusherArt(pusherArts, scaleMultiplier: 1.625f);
             EditorUtility.SetDirty(binder);
 
             AssetDatabase.SaveAssets();
@@ -674,7 +704,7 @@ namespace SquishyBump.Editor
             {
                 var shader = Shader.Find("Universal Render Pipeline/Lit")
                     ?? throw new InvalidOperationException("Missing Universal Render Pipeline/Lit shader.");
-                mat = new Material(shader) { name = "WoodPlank" };
+                mat = new Material(shader) { name = Path.GetFileNameWithoutExtension(matPath) };
                 AssetDatabase.CreateAsset(mat, matPath);
             }
             mat.SetTexture("_BaseMap", woodTex);

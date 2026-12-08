@@ -22,7 +22,6 @@ namespace SquishyBump.Hazards
         [Tooltip("The H07 ring whose boxes a departure must not meet.")]
         [SerializeField] private MovingGround ground;
         [SerializeField] private Material blockMaterial;
-        [SerializeField] private Color lightIdle = new(0.3f, 0.3f, 0.3f);
         [SerializeField] private bool showLaneStripes;
 
         private sealed class Block
@@ -39,7 +38,6 @@ namespace SquishyBump.Hazards
         private readonly List<Block> blocks = new();
         private readonly List<Renderer> laneStripes = new();
         private Material stripeMaterial;
-        private Material dockIdleMaterial;
         private Material dockAmberMaterial;
         private readonly Dictionary<(int, ulong), int> lastHit = new();
         private readonly Collider[] overlaps = new Collider[16];
@@ -48,13 +46,13 @@ namespace SquishyBump.Hazards
 
         public int Count => blocks.Count;
         public Vector3 BlockPosition(int i) => blocks[i].Body.position;
+        public BoxCollider GetBlockCollider(int i) => blocks[i].Collider;
         public bool IsMoving(int i) => blocks[i].Moving;
         public int DepartTick(int i) => blocks[i].DepartTick;
 
         private void Awake()
         {
             stripeMaterial = new Material(Shader.Find("Sprites/Default")) { color = new Color(1f, 0.72f, 0.05f, 0.50f) };
-            dockIdleMaterial = CreateLitOrUnlitMaterial(blockMaterial, lightIdle);
             dockAmberMaterial = CreateLitOrUnlitMaterial(blockMaterial, TelegraphColors.Amber);
 
             for (var i = 0; i < 2; i++)
@@ -116,7 +114,6 @@ namespace SquishyBump.Hazards
         private void OnDestroy()
         {
             if (stripeMaterial != null) Destroy(stripeMaterial);
-            if (dockIdleMaterial != null) Destroy(dockIdleMaterial);
             if (dockAmberMaterial != null) Destroy(dockAmberMaterial);
         }
 
@@ -128,7 +125,10 @@ namespace SquishyBump.Hazards
             light.transform.SetParent(transform, false);
             light.transform.localPosition = new Vector3(side * (hazards.PusherDockX + hazards.PusherSize.x), hazards.PusherSize.y, z);
             light.transform.localScale = new Vector3(0.4f, 0.1f, 0.4f);
-            return light.GetComponent<Renderer>();
+            var renderer = light.GetComponent<Renderer>();
+            renderer.sharedMaterial = dockAmberMaterial;
+            renderer.enabled = false;
+            return renderer;
         }
 
         private void Place(Block b, float x, float z) =>
@@ -226,7 +226,7 @@ namespace SquishyBump.Hazards
             Place(b, x, z);
             var warning = b.DepartTick >= 0 && t < b.DepartTick * dt;
             for (var s = 0; s < 2; s++)
-                b.Lights[s].sharedMaterial = warning && (s == 0 ? -1 : 1) == b.Side ? dockAmberMaterial : dockIdleMaterial;
+                b.Lights[s].enabled = warning && (s == 0 ? -1 : 1) == b.Side;
         }
 
         private bool PassIsClear(int block, float departSeconds)
@@ -245,8 +245,8 @@ namespace SquishyBump.Hazards
                 var ring = MovingGround.RingAngle(departSeconds + tau, hazards, od);
                 for (var k = 0; k < hazards.ObstacleBoxCount; k++)
                 {
-                    var a = (ring + k * 360f / hazards.ObstacleBoxCount) * Mathf.Deg2Rad;
-                    var q = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * hazards.ObstacleBoxRadius;
+                    var a = (ring + ground.ObstacleAngle(k)) * Mathf.Deg2Rad;
+                    var q = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * ground.ObstacleRadius;
                     if ((p - q).magnitude < reach) return false;
                 }
             }

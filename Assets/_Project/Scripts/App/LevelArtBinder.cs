@@ -38,6 +38,8 @@ namespace SquishyBump.App
         [SerializeField] private float turntableLift = 0.002f;
         [SerializeField] private Transform[] obstacleArts;
         [SerializeField] private float obstacleScaleMultiplier = 1.55f;
+        [SerializeField] private Transform[] pusherArts;
+        [SerializeField] private float pusherScaleMultiplier = 1f;
 
         [Header("Ice Tiles (L4 / L5)")]
         [SerializeField] private Mesh bakedTileMesh;
@@ -64,6 +66,12 @@ namespace SquishyBump.App
             turntableLift = lift;
             obstacleArts = obstacles;
             obstacleScaleMultiplier = obstacleScale;
+        }
+
+        public void ConfigurePusherArt(Transform[] visuals, float scaleMultiplier)
+        {
+            pusherArts = visuals;
+            pusherScaleMultiplier = scaleMultiplier;
         }
 
         public void ConfigureIceMeshTiles(Mesh tileMesh, IcePaletteEntry[] tilePalette)
@@ -163,6 +171,20 @@ namespace SquishyBump.App
                     FitBoxColliderToArt(art, boxCollider);
                     boundObstacles.Add((art, boxCollider, originalCenter, originalSize));
                     BoundObstacleCount++;
+                }
+            }
+
+            var pushers = FindInScene<PusherBlocks>();
+            if (pushers != null && pusherArts != null)
+            {
+                for (var i = 0; i < Mathf.Min(pushers.Count, pusherArts.Length); i++)
+                {
+                    var art = pusherArts[i];
+                    if (art == null) continue;
+                    var box = pushers.GetBlockCollider(i);
+                    FitObstacleToBox(art, box, pusherScaleMultiplier);
+                    box.GetComponent<Renderer>().enabled = false;
+                    art.SetParent(box.transform, true);
                 }
             }
 

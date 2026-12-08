@@ -42,6 +42,21 @@ namespace SquishyBump.Hazards
         public IReadOnlyList<BoxCollider> Boxes => boxes;
         public float Seconds { get; private set; }
 
+        [SerializeField] private bool centerObstaclesOnRing;
+        [SerializeField] private float obstacleStartAngle;
+
+        public void ConfigureObstaclePlacement(float startAngle)
+        {
+            centerObstaclesOnRing = true;
+            obstacleStartAngle = startAngle;
+        }
+
+        public float ObstacleRadius => centerObstaclesOnRing
+            ? (hazards.TurntableRadius + hazards.ObstacleRingOuterRadius) * 0.5f
+            : hazards.ObstacleBoxRadius;
+
+        public float ObstacleAngle(int index) => obstacleStartAngle + index * 360f / hazards.ObstacleBoxCount;
+
         private void Awake()
         {
             turntable = BuildDisc("Turntable", 0f, hazards.TurntableRadius, turntableMaterial);
@@ -55,9 +70,9 @@ namespace SquishyBump.Hazards
                 var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 box.name = $"Box {i}";
                 box.transform.SetParent(ring.transform, false);
-                var angle = i * 360f / hazards.ObstacleBoxCount;
+                var angle = ObstacleAngle(i);
                 var dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                box.transform.localPosition = dir * hazards.ObstacleBoxRadius + Vector3.up * (size.y * 0.5f);
+                box.transform.localPosition = dir * ObstacleRadius + Vector3.up * (size.y * 0.5f);
                 box.transform.localRotation = Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 90f, 0f);
                 box.transform.localScale = new Vector3(size.x, size.y, size.z);
                 if (boxMaterial != null) box.GetComponent<Renderer>().sharedMaterial = boxMaterial;
