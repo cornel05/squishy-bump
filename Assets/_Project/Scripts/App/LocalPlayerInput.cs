@@ -55,6 +55,9 @@ namespace SquishyBump.App
 
         public bool ClickPressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 
+        /// <summary>Left Alt held: frees the mouse during live play to reach the Home button.</summary>
+        public bool CursorHeld => Keyboard.current != null && Keyboard.current.leftAltKey.isPressed;
+
         public bool ScoreboardHeld => !Suspended && controls.Gameplay.Scoreboard.IsPressed();
 
         public int SpectatorCycle => Suspended || Keyboard.current == null ? 0 :

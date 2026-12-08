@@ -87,7 +87,7 @@ namespace SquishyBump.Tests.PlayMode
             var overlay = root.AddComponent<MatchOverlay>(); overlay.Init();
             overlay.ShowResult(Rows, id => "Animal " + id, round: 2);
             yield return null;
-            AssertPodium("17 pts - 2 lives");
+            Assert.That(root.GetComponentsInChildren<Text>().Count(t => t.text.StartsWith("SCORE: ")), Is.GreaterThanOrEqualTo(Rows.Length));
             overlay.ShowSessionResult(Rows, id => "Animal " + id);
             yield return null;
             AssertPodium("SCORE: 17");
@@ -271,9 +271,9 @@ namespace SquishyBump.Tests.PlayMode
                     if (state == 0)
                     {
                         var ribbon = root.GetComponentsInChildren<Image>().Single(i => i.sprite != null && i.sprite.name == "ribbon_score");
-                        foreach (var plate in root.GetComponentsInChildren<Image>().Where(i => i.sprite != null && i.sprite.name == "plate"))
-                            Assert.That(ScreenRect(ribbon.rectTransform).Overlaps(ScreenRect(plate.rectTransform)), Is.False,
-                                "Dải điểm không được che bảng tên podium.");
+                        foreach (var row in root.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("Row ")))
+                            Assert.That(ScreenRect(ribbon.rectTransform).Overlaps(ScreenRect(row.rectTransform)), Is.False,
+                                "Dải điểm không được che bảng xếp hạng.");
                     }
                     foreach (var text in root.GetComponentsInChildren<Text>().Where(t => t.enabled))
                     {

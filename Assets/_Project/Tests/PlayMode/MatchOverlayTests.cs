@@ -50,10 +50,28 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(images.Any(i => i.sprite != null && i.sprite.name == "banner_round_3"), Is.True);
             var rows = images.Where(i => i.name.StartsWith("Row ")).ToList();
             Assert.That(rows.Select(r => r.name), Is.EqualTo(new[] { "Row 1", "Row 2 (you)", "Row 3" }));
-            Assert.That(rows[1].color, Is.EqualTo(Color.white));
-            Assert.That(rows[0].color, Is.Not.EqualTo(Color.white));
+            Assert.That(rows[1].material, Is.SameAs(Graphic.defaultGraphicMaterial));
+            foreach (var other in new[] { rows[0], rows[2] })
+                Assert.That(other.GetComponentsInChildren<Image>().Select(i => i.material.shader.name),
+                    Is.All.EqualTo("SquishyBump/UI Grayscale"), "frame, medal and avatar are greyed");
             Assert.That(overlay.ResultText, Does.StartWith("RESULTS"));
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Home_StaysOnEveryPageAndOnlyReportsTheClick()
+        {
+            var overlay = NewOverlay();
+            var clicks = 0;
+            overlay.AttachHome(() => clicks++);
+            var standings = new[] { new MatchStanding(1, 1, 3) };
+            overlay.ShowResult(standings, id => $"Fruit {id}", round: 1);
+            overlay.ShowSessionResult(standings, id => $"Fruit {id}");
+            yield return null;
+            var home = root.GetComponentsInChildren<Button>().Single(b => b.name == "Home");
+            Assert.That(home.transform.GetSiblingIndex(), Is.EqualTo(home.transform.parent.childCount - 1));
+            home.onClick.Invoke();
+            Assert.That(clicks, Is.EqualTo(1));
         }
 
         [UnityTest]

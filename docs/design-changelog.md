@@ -201,3 +201,5 @@ hoàn thành feature từ trạng thái issue/PR đơn thuần. Hồ sơ này c�
 **D117 · 08/12/2026** · Map 1 có skybox riêng với texture mây và mặt trời, nền cỏ xa hòa dần vào chân trời. · Phạm vi: GDD 9.2.1 · Nguồn: yêu cầu trực tiếp ngày 08/12/2026.
 
 **D118 · 08/12/2026** · Màn hình kết quả cuối phiên (WINNER) theo thiết kế của nhóm: chỉ hiện top 3 (model 3D, tên, SCORE), nút NEXT đưa về lobby để chơi ván mới thay vì về main menu; ở LAN chỉ host có NEXT, client đi theo host. · Phạm vi: GDD 11.2 (Session result) · Nguồn: issue SB-91 #159
+
+**D119 · 08/12/2026** · Màn hình điểm mỗi round là một trang toàn màn hình theo thiết kế (bỏ bảng góc phải của Single Player và dòng Biggest Bump của D52; không đi lại được sau khi có kết quả). Thêm nút Home trong trận; khi đang chơi giữ Left Alt để nhả chuột rồi bấm, Home mở menu pause. · Phạm vi: GDD 3.4, 11 · Issue: #160

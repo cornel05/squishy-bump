@@ -80,7 +80,7 @@ namespace SquishyBump.App
         private readonly HashSet<ulong> pendingDisconnects = new();
         private readonly HashSet<ulong> disconnected = new();
         private bool lanSurvival;
-        private bool survivalResult;
+        private bool survivalResult, cursorHeld;
         private bool sessionFinished;
         private IReadOnlyList<LobbyPlayer> survivalRoster;
         private ushort? cameraFighter;
@@ -169,6 +169,8 @@ namespace SquishyBump.App
         public void AttachOverlay(MatchOverlay matchOverlay, float cardSeconds, float banner, float finalWarning)
         {
             overlay = matchOverlay;
+            // Home never quits by itself: it opens the pause menu, whose Home / Exit Game leave to the main menu.
+            if (pause != null) overlay.AttachHome(() => pause.SetOpen(true));
             this.cardSeconds = cardSeconds;
             bannerSeconds = banner;
             finalWarningSeconds = finalWarning;
@@ -257,8 +259,9 @@ namespace SquishyBump.App
         private void UpdateInputMode()
         {
             var paused = pause != null && pause.IsOpen;
-            var cursorFree = paused || survivalResult || earlyRetryOffered;
-            localInput.Suspended = paused || survivalResult && singleRoster == null;
+            var cursorFree = paused || survivalResult || earlyRetryOffered || cursorHeld;
+            // Held Alt also stops input, so the click on Home is not a dash.
+            localInput.Suspended = paused || survivalResult || cursorHeld;
             localInput.LookEnabled = !cursorFree && !overviewPlaying;
             Cursor.lockState = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = cursorFree;
@@ -422,6 +425,11 @@ namespace SquishyBump.App
             var skippableIntro = overviewSeconds > 0f && Director?.Phase == MatchPhase.Intro;
             if (!skippableIntro && pause != null && localInput != null && localInput.MenuPressed) pause.Toggle();
             UpdateArenaCard();
+            if (localInput != null && localInput.CursorHeld != cursorHeld)
+            {
+                cursorHeld = localInput.CursorHeld;
+                UpdateInputMode();
+            }
             localInput?.UpdateLook();
             UpdateSounds();
             clientView?.Update(Time.time);
@@ -797,15 +805,16 @@ namespace SquishyBump.App
             }
             if (e.Kind == MatchEventKind.MatchResult)
             {
-                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, networkManager.LocalClientId,
-                    docked: singleRoster != null);
-                if (singleRoster != null)
-                {
-                    survivalResult = true;
-                    earlyRetryOffered = false;
-                    UpdateInputMode();
-                }
-                else if (!lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
+                var own = networkManager.LocalClientId;
+                var fruit = FighterFruit(own);
+                var model = e.Standings.Any(s => s.FighterId == own) && fruit >= 0 && fruit < fighterPrefabs.Length
+                    ? fighterPrefabs[fruit].transform.Find("Visual/Body/Model") : null;
+                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null);
+                // The result page covers the arena on every peer: free the cursor for NEXT and Home.
+                survivalResult = true;
+                earlyRetryOffered = false;
+                UpdateInputMode();
+                if (singleRoster == null && !lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
             }
             if (e.Kind != MatchEventKind.SessionResult && (!lanSurvival || e.Kind != MatchEventKind.MatchResult)) return;
 
