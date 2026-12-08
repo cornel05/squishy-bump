@@ -146,8 +146,8 @@ namespace SquishyBump.UI.Menus
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 onClick();
             });
-            // The mouse is locked to the camera during live play, so say how to free it.
-            var hint = UiFactory.Outlined(UiFactory.Label(home.transform, "Hold Alt", 24));
+            // The mouse is locked to the camera during live play: Esc opens the pause menu, same as this button.
+            var hint = UiFactory.Outlined(UiFactory.Label(home.transform, "Esc", 24));
             hint.name = "Home Hint";
             var rect = hint.rectTransform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
@@ -222,7 +222,7 @@ namespace SquishyBump.UI.Menus
             result.text = content;
             spectating.gameObject.SetActive(false);
             if (hud != null) hud.gameObject.SetActive(false);
-            // Result pages free the cursor, so the Alt hint is only for live play.
+            // Result pages free the cursor, so the Esc hint is only for live play.
             if (home != null) home.transform.Find("Home Hint").gameObject.SetActive(false);
             result.gameObject.SetActive(true);
             resultReadyAt = Time.unscaledTime + ResultReadSeconds;

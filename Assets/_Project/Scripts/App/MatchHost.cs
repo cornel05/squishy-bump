@@ -80,7 +80,7 @@ namespace SquishyBump.App
         private readonly HashSet<ulong> pendingDisconnects = new();
         private readonly HashSet<ulong> disconnected = new();
         private bool lanSurvival;
-        private bool survivalResult, cursorHeld;
+        private bool survivalResult;
         private bool sessionFinished;
         private IReadOnlyList<LobbyPlayer> survivalRoster;
         private ushort? cameraFighter;
@@ -259,9 +259,8 @@ namespace SquishyBump.App
         private void UpdateInputMode()
         {
             var paused = pause != null && pause.IsOpen;
-            var cursorFree = paused || survivalResult || earlyRetryOffered || cursorHeld;
-            // Held Alt also stops input, so the click on Home is not a dash.
-            localInput.Suspended = paused || survivalResult || cursorHeld;
+            var cursorFree = paused || survivalResult || earlyRetryOffered;
+            localInput.Suspended = paused || survivalResult;
             localInput.LookEnabled = !cursorFree && !overviewPlaying;
             Cursor.lockState = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = cursorFree;
@@ -425,11 +424,6 @@ namespace SquishyBump.App
             var skippableIntro = overviewSeconds > 0f && Director?.Phase == MatchPhase.Intro;
             if (!skippableIntro && pause != null && localInput != null && localInput.MenuPressed) pause.Toggle();
             UpdateArenaCard();
-            if (localInput != null && localInput.CursorHeld != cursorHeld)
-            {
-                cursorHeld = localInput.CursorHeld;
-                UpdateInputMode();
-            }
             localInput?.UpdateLook();
             UpdateSounds();
             clientView?.Update(Time.time);
