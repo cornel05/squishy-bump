@@ -17,6 +17,142 @@ namespace SquishyBump.Tests.PlayMode
         private GameplayBootstrap app;
 
         [UnityTest]
+        public IEnumerator L1_GardenPool_KeepsWaterFloatsAndPalmAnimationInBounds()
+        {
+            yield return SceneManager.LoadSceneAsync("L1", LoadSceneMode.Single);
+            yield return null;
+            var sky = RenderSettings.skybox;
+            Assert.That(sky.shader.name, Is.EqualTo("SquishyBump/Garden Sky"));
+            Assert.That(sky.shader.isSupported, Is.True);
+            Assert.That(sky.GetTexture("_CloudMap"), Is.Not.Null);
+            Assert.That(sky.GetTexture("_SunMap"), Is.Not.Null);
+            var art = GameObject.Find("Creative L1 Art").transform;
+            var garden = art.Find("Garden Backdrop");
+            Assert.That(garden, Is.Not.Null);
+            Assert.That(garden.Find("Grass lawn"), Is.Not.Null);
+            Assert.That(garden.Find("Paved pool deck"), Is.Null);
+            var seating = garden.Find("Poolside seating");
+            Assert.That(seating.Find("Parasol canopy"), Is.Not.Null);
+            var lawn = garden.Find("Grass lawn");
+            var lawnRenderer = lawn.Find("East lawn").GetComponent<Renderer>();
+            Assert.That(lawnRenderer.sharedMaterial.shader.name, Is.EqualTo("SquishyBump/Garden Grass"));
+            Assert.That(lawnRenderer.sharedMaterial.shader.isSupported, Is.True);
+            var grassTexture = lawnRenderer.sharedMaterial.GetTexture("_GrassMap") as Texture2D;
+            Assert.That(grassTexture, Is.Not.Null);
+            Assert.That(grassTexture.width, Is.EqualTo(1024));
+            Assert.That(grassTexture.mipmapCount, Is.GreaterThan(1));
+            Assert.That(garden.Find("Planted border 0/Grass tuft 0").GetComponent<MeshFilter>().sharedMesh, Is.Not.Null);
+            var lawnTop = lawnRenderer.bounds.max.y;
+            Assert.That(seating.position.y, Is.EqualTo(lawnTop).Within(0.01f));
+            Assert.That(garden.Cast<Transform>().Count(t => t.name.StartsWith("Planted border ")), Is.EqualTo(4));
+            Assert.That(garden.Cast<Transform>().Count(t => t.name.StartsWith("Garden fence ")), Is.EqualTo(4));
+            Assert.That(garden.GetComponentsInChildren<Collider>(), Is.Empty);
+
+            var water = art.Find("Water").GetComponent<Renderer>().bounds;
+            Assert.That(water.size.x, Is.EqualTo(43.61233f).Within(0.02f));
+            Assert.That(water.size.z, Is.EqualTo(54f).Within(0.02f));
+            var rim = garden.Find("Low pool rim");
+            foreach (Transform side in rim)
+                Assert.That(side.GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.y), Is.GreaterThan(RingDrop.SubmergedWaterY));
+            var rimTop = rim.Find("Pool side 0/Soft top lip").GetComponent<Renderer>().bounds.max.y;
+            Assert.That(rimTop, Is.GreaterThan(RingDrop.SubmergedWaterY));
+            foreach (var side in rim.Cast<Transform>().Where(t => t.name.StartsWith("Pool side ")))
+            {
+                var body = side.Find("Pool wall").GetComponent<Renderer>().bounds;
+                var lip = side.Find("Soft top lip").GetComponent<Renderer>().bounds;
+                Assert.That(lawnTop, Is.GreaterThanOrEqualTo(lip.min.y));
+                Assert.That(lawnTop, Is.EqualTo(body.max.y).Within(0.03f));
+            }
+
+            var floats = art.Find("CreativeFloats");
+            Assert.That(floats.childCount, Is.EqualTo(10));
+            Assert.That(floats.GetComponentsInChildren<Collider>(), Is.Empty);
+            var floatBounds = new System.Collections.Generic.List<Bounds>();
+            foreach (Transform item in floats)
+            {
+                var renderers = item.GetComponentsInChildren<Renderer>();
+                var bounds = renderers[0].bounds;
+                foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
+                Assert.That(new Vector2(bounds.center.x, bounds.center.z).magnitude, Is.EqualTo(16f).Within(0.5f));
+                bounds.Expand(new Vector3(0.5f, 0f, 0.5f));
+                Assert.That(bounds.min.x, Is.GreaterThan(water.min.x));
+                Assert.That(bounds.max.x, Is.LessThan(water.max.x));
+                Assert.That(bounds.min.z, Is.GreaterThan(water.min.z));
+                Assert.That(bounds.max.z, Is.LessThan(water.max.z));
+                Assert.That(bounds.ClosestPoint(new Vector3(0f, bounds.center.y, 0f)).magnitude, Is.GreaterThan(12f));
+                Assert.That(floatBounds.Any(other => other.Intersects(bounds)), Is.False);
+                floatBounds.Add(bounds);
+            }
+
+            CaptureGarden("map1-garden-overview.png", new Vector3(51f, 49f, -54f), Vector3.zero);
+            CaptureGarden("map1-garden-sky.png", new Vector3(26f, 7.5f, -25f), new Vector3(-12f, 8.5f, 17f));
+            var sunDirection = (Vector3)sky.GetVector("_SunDirection");
+            var sunHeading = Vector3.ProjectOnPlane(sunDirection, Vector3.up).normalized;
+            var sunCamera = -sunHeading * 44f + Vector3.up * 8f;
+            CaptureGarden("map1-garden-sun.png", sunCamera, sunCamera + sunHeading * 60f + Vector3.up * 25f, 76f);
+            CaptureGarden("map1-garden-grass-close.png", new Vector3(27f, 5.8f, -17f), new Vector3(22f, 1.3f, -7f));
+            var ring = Object.FindFirstObjectByType<RingDrop>();
+            var band = ring.transform.Find("Band 0");
+            var trunk = band.Find("Low Poly Palm Tree");
+            var canopy = band.Find("Low Poly Palm Tree.001");
+            var startTrunk = trunk.rotation;
+            var startCanopy = canopy.rotation;
+            ring.StepOnHost(2700, 2700, 1f / 60f);
+            Assert.That(trunk.GetComponentInChildren<Collider>().enabled, Is.False);
+            yield return WaitFor(() => Quaternion.Angle(startTrunk, trunk.rotation) >= 32f, 4f);
+            Assert.That(trunk.GetComponent<Renderer>().enabled, Is.True);
+            Assert.That(Quaternion.Angle(trunk.rotation * Quaternion.Inverse(startTrunk),
+                canopy.rotation * Quaternion.Inverse(startCanopy)), Is.LessThan(0.1f));
+            var firstFall = Vector3.ProjectOnPlane(trunk.rotation * Quaternion.Inverse(startTrunk) * Vector3.up, Vector3.up);
+            var focus = trunk.GetComponent<Renderer>().bounds.center;
+            CaptureGarden("map1-garden-palm-fall.png", focus + new Vector3(9f, 6f, -10f), focus + Vector3.up * 0.8f);
+            yield return WaitFor(() => !trunk.GetComponent<Renderer>().enabled, 4f);
+            Assert.That(canopy.GetComponent<Renderer>().enabled, Is.False);
+
+            var secondTrunk = ring.transform.Find("Band 1/Low Poly Palm Tree.002");
+            var secondStart = secondTrunk.rotation;
+            ring.StepOnHost(4500, 4500, 1f / 60f);
+            yield return WaitFor(() => Quaternion.Angle(secondStart, secondTrunk.rotation) >= 32f, 4f);
+            var secondFall = Vector3.ProjectOnPlane(secondTrunk.rotation * Quaternion.Inverse(secondStart) * Vector3.up, Vector3.up);
+            Assert.That(Vector3.Angle(firstFall, secondFall), Is.GreaterThan(30f));
+        }
+
+        private static void CaptureGarden(string fileName, Vector3 position, Vector3 target, float? fieldOfView = null)
+        {
+            var folder = Environment.GetEnvironmentVariable("SQUISHY_MAP1_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(folder)) return;
+
+            var camera = Camera.main;
+            var oldPosition = camera.transform.position;
+            var oldRotation = camera.transform.rotation;
+            var oldTarget = camera.targetTexture;
+            var oldFieldOfView = camera.fieldOfView;
+            var oldActive = RenderTexture.active;
+            var renderTarget = RenderTexture.GetTemporary(1600, 900, 24);
+            var image = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+            try
+            {
+                camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position));
+                camera.targetTexture = renderTarget;
+                camera.fieldOfView = fieldOfView ?? oldFieldOfView;
+                camera.Render();
+                RenderTexture.active = renderTarget;
+                image.ReadPixels(new Rect(0f, 0f, 1600f, 900f), 0, 0);
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, fileName), image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = oldTarget;
+                camera.fieldOfView = oldFieldOfView;
+                camera.transform.SetPositionAndRotation(oldPosition, oldRotation);
+                RenderTexture.active = oldActive;
+                RenderTexture.ReleaseTemporary(renderTarget);
+                Object.Destroy(image);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator L5_ArtGapsDisableCollidersAndStayDeterministicAcrossLoads()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);

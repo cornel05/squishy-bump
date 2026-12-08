@@ -157,3 +157,5 @@ Không có ảnh hoặc âm thanh mới. Mục CUT-STORY-001 trong danh mục as
 
 Bản sửa material L1 tái dùng từ PR #133. MapDefault.mat là bản lưu material mặc
 định glTFast 6.20.0 (Apache-2.0) qua Editor API, dùng cho 19 prop Roundcube.
+
+- Map 1 lawn colour texture: [Grass 005 by ambientCG](https://ambientcg.com/view?id=Grass005), CC0 1.0. Uses the 1K colour map.

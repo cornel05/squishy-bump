@@ -1021,3 +1021,7 @@ EditMode đạt 475/475, PlayMode tutorial và va chạm đạt 16/16. Kiểm tr
 - `tools/verify.ps1 -PlayMode` trên nhánh (nguồn 487185c): EditMode 481/481, PlayMode 119 đạt, 5 lỗi, 2 skip. 5 lỗi (AI3, AI4, AI5, AI6, `L3_FireTargetOnlyVisibleAfterLaunch…`) cũng xảy ra trên `main` de8ed40 với cùng thông báo; riêng số đo CPU của AI5 dao động theo tải máy. `check_repo` PASS.
 - L4 trong Windows build, 1600×900, 30 giây, RTX 4050 laptop: trước 291,6 FPS trung vị / p95 8,12 ms; sau 473,8 FPS / p95 3,25 ms. Máy chạy song song job khác nên chỉ kết luận không tụt hiệu năng.
 - cornel05 chốt bản build ngày 08/12/2026. Ảnh trước/sau: [toàn cảnh trước](testing/sb87/before-04.jpg), [sau](testing/sb87/after-04.jpg), [gameplay trước](testing/sb87/before-01.jpg), [sau](testing/sb87/after-01.jpg), [crack đỏ](testing/sb87/after-09.jpg).
+
+### D112 · Map 1 hồ sân vườn · 08/12/2026
+
+Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Training Ring và mạng đạt 13/13. Kiểm tra hồ 43,6 × 54 m, đủ 10 phao không chồng nhau, bờ cao hơn mực nước cuối trận, collider tắt khi ngập và hai cây dừa ngả theo hướng khác nhau.
