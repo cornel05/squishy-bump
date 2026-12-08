@@ -20,7 +20,6 @@ namespace SquishyBump.UI
             public Canvas CardCanvas;
             public Image CardHighlight;
             public Text[] CardValues;
-            public Outline[] CardValueOutlines;
         }
 
         private RectTransform actions, roomInfoPanel;
@@ -145,7 +144,6 @@ namespace SquishyBump.UI
         private const float CardHeight = 3.55f, CardScale = 0.0015f, CardHighlightScale = 0.00168f;
         private const int CardFontSize = 50, CardHighlightFontSize = 54;
         private static readonly Color CardHighlightTint = new(1f, 0.95f, 0.45f, 0.55f);
-        private static readonly Vector2 CardHighlightOutline = new(1.4f, -1.4f);
 
         private void BuildCard(Transform surface, string className, ClassStats stats, StandView stand)
         {
@@ -168,23 +166,13 @@ namespace SquishyBump.UI
             highlight.gameObject.SetActive(false);
             var values = new[] { $"{stats.Weight:0.#} KG", $"{stats.MaxSpeed:0.0} M/S", $"{stats.Dash:0.0} M/S", $"{stats.Grip:0.0}" };
             var labels = new Text[values.Length];
-            var outlines = new Outline[values.Length];
             for (var i = 0; i < values.Length; i++)
-            {
-                var label = UiFactory.SheetText(artRect, $"Value {i + 1}", CardSheet, CardValueLeft, CardRows[i] - CardRowHeight / 2,
+                labels[i] = UiFactory.SheetText(artRect, $"Value {i + 1}", CardSheet, CardValueLeft, CardRows[i] - CardRowHeight / 2,
                     CardValueRight, CardRows[i] + CardRowHeight / 2, values[i], CardFontSize, TextAnchor.MiddleLeft);
-                var outline = label.gameObject.AddComponent<Outline>();
-                outline.effectColor = UiFactory.Ink;
-                outline.effectDistance = CardHighlightOutline;
-                outline.enabled = false;
-                labels[i] = label;
-                outlines[i] = outline;
-            }
             stand.CardRoot = go.transform;
             stand.CardCanvas = cardCanvas;
             stand.CardHighlight = highlight;
             stand.CardValues = labels;
-            stand.CardValueOutlines = outlines;
         }
 
         public void RegisterStand(int index, Transform surface, string fruitName, string className, ClassStats stats = default)
@@ -201,7 +189,7 @@ namespace SquishyBump.UI
             stands.Add(index, stand);
         }
 
-        /// <summary>Highlights only the nearest fighter stand's stat board and label locally; -1 clears.</summary>
+        /// <summary>Highlights only the nearest fighter stand's stat board locally; -1 clears.</summary>
         public void SetHighlightedStand(int index)
         {
             var next = stands.ContainsKey(index) ? index : -1;
@@ -215,17 +203,12 @@ namespace SquishyBump.UI
 
         private static void ApplyStandHighlight(StandView stand, bool highlighted)
         {
-            stand.Label.fontStyle = highlighted ? FontStyle.Bold : FontStyle.Normal;
             if (stand.CardRoot == null) return;
             stand.CardRoot.localScale = Vector3.one * (highlighted ? CardHighlightScale : CardScale);
             stand.CardCanvas.sortingOrder = highlighted ? 1 : 0;
             stand.CardHighlight.gameObject.SetActive(highlighted);
             for (var i = 0; i < stand.CardValues.Length; i++)
-            {
-                stand.CardValues[i].fontStyle = highlighted ? FontStyle.Bold : FontStyle.Normal;
                 stand.CardValues[i].fontSize = highlighted ? CardHighlightFontSize : CardFontSize;
-                stand.CardValueOutlines[i].enabled = highlighted;
-            }
         }
 
         private Text WorldText(Transform surface, string text, Vector3 offset, Vector2 size)
