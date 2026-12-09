@@ -88,7 +88,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator SingleSurvival_IntroKeySkipsAndResultKeepsOnlyLocalInput()
+        public IEnumerator SingleSurvival_IntroKeySkipsAndResultSuspendsInput()
         {
             yield return Boot();
             app.Saved.TutorialCompleted = true;
@@ -141,8 +141,9 @@ namespace SquishyBump.Tests.PlayMode
             InputState.Change(keyboard, new KeyboardState(Key.W), InputUpdateType.Dynamic);
             Assert.That(keyboard.wKey.isPressed, Is.True);
             for (var i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
+            // SB-91: the result page covers the arena on every peer, so it suspends the local input too.
             Assert.That(Vector3.ProjectOnPlane(local.Motor.transform.position - localBefore, Vector3.up).magnitude,
-                Is.GreaterThan(0.2f));
+                Is.LessThan(0.05f));
             Assert.That(Vector3.ProjectOnPlane(bot.Motor.transform.position - botBefore, Vector3.up).magnitude,
                 Is.LessThan(0.05f));
             local.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
@@ -168,7 +169,7 @@ namespace SquishyBump.Tests.PlayMode
             var menu = app.Launcher.Menu;
             menu.ShowPage("Single Player");
             menu.GetComponentsInChildren<Button>()
-                .Single(b => b.GetComponentInChildren<Text>().text == "Enter Lobby").onClick.Invoke();
+                .Single(b => b.GetComponentInChildren<Text>()?.text == "Enter Lobby").onClick.Invoke();
             var opening = menu.GetComponentInChildren<CupCutscene>();
             Assert.That(opening, Is.Not.Null);
             Assert.That(opening.gameObject.name, Is.EqualTo("B01 Opening"));
@@ -179,7 +180,7 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => app.Launcher.Lobby != null && app.Launcher.Lobby.Coordinator != null);
             var lobby = app.Launcher.Lobby;
             Assert.That(lobby.Coordinator.ClaimFromHostPosition(0, 4), Is.True);
-            lobby.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == "Start").onClick.Invoke();
+            lobby.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>()?.text == "Start").onClick.Invoke();
             yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
             var match = app.Launcher.Match;
             Assert.That(match.Director.Level, Is.EqualTo(1));
@@ -304,7 +305,7 @@ namespace SquishyBump.Tests.PlayMode
         private static void SkipCutscene(CupCutscene cutscene)
         {
             var skip = cutscene.GetComponentsInChildren<Button>()
-                .Single(b => b.GetComponentInChildren<Text>().text == "Skip cutscene");
+                .Single(b => b.GetComponentInChildren<Text>()?.text == "Skip cutscene");
             skip.onClick.Invoke();
             skip.onClick.Invoke();
         }
@@ -333,7 +334,7 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() =>
             {
                 button = app.Launcher.Overlay.GetComponentsInChildren<Button>()
-                    .FirstOrDefault(b => b.GetComponentInChildren<Text>().text == caption);
+                    .FirstOrDefault(b => b.GetComponentInChildren<Text>()?.text == caption);
                 return button != null;
             }, 6);
             button.onClick.Invoke();
@@ -375,7 +376,7 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => match.Director.Phase == MatchPhase.Result);
             yield return new WaitForSecondsRealtime(3.1f);
             Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Button>()
-                .Select(b => b.GetComponentInChildren<Text>().text), Does.Contain("Retry"));
+                .Select(b => b.GetComponentInChildren<Text>()?.text), Does.Contain("Retry"));
         }
 
         [UnityTearDown]
