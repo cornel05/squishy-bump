@@ -110,6 +110,7 @@ namespace SquishyBump.App
             ApplyVolumes(bootstrap.Settings);
             bootstrap.Settings.Changed += ApplyVolumes;
             UiCues.Raised += Audio.PlayUi;
+            UiCues.RaisedWithGain += Audio.PlayUi;
         }
 
         private void ApplyVolumes(GameSettings settings)
@@ -120,7 +121,11 @@ namespace SquishyBump.App
 
         private void OnDestroy()
         {
-            if ((object)Audio != null) UiCues.Raised -= Audio.PlayUi; // Unity's == would skip a destroyed child
+            if ((object)Audio != null)
+            {
+                UiCues.Raised -= Audio.PlayUi; // Unity's == would skip a destroyed child
+                UiCues.RaisedWithGain -= Audio.PlayUi;
+            }
             DisposeTutorial();
             StopWaitingForScene();
             SceneManager.sceneLoaded -= OnSceneLoaded;

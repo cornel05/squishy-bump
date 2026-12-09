@@ -30,7 +30,7 @@ namespace SquishyBump.UI.Menus
                     });
                     break;
                 case Toggle toggle: toggle.onValueChanged.AddListener(_ => UiCues.Raise(UiCue.Switch)); break;
-                case Slider slider: slider.onValueChanged.AddListener(_ => UiCues.Raise(UiCue.Scroll)); break;
+                case Slider slider: go.AddComponent<DeferredSliderSound>().Init(slider, 0.3f); break;
             }
         }
 
@@ -43,6 +43,54 @@ namespace SquishyBump.UI.Menus
             if (Has("start", "next", "continue", "retry", "rematch", "enter_lobby", "join", "room", "create_server", "single_player"))
                 return UiCue.Confirm;
             return UiCue.Click;
+        }
+    }
+
+    /// <summary>Silences continuous drag chatter on sliders and plays one hover cue on release or settle.</summary>
+    internal sealed class DeferredSliderSound : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        private Slider slider;
+        private float debounceSeconds = 0.3f;
+        private bool pointerDown;
+        private float pendingAt = -1f;
+
+        public void Init(Slider target, float settleSeconds)
+        {
+            slider = target;
+            debounceSeconds = settleSeconds;
+            slider.onValueChanged.AddListener(_ =>
+            {
+                if (!pointerDown && (slider == null || slider.IsInteractable()))
+                    pendingAt = Time.unscaledTime + debounceSeconds;
+            });
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (slider != null && !slider.IsInteractable()) return;
+            pointerDown = true;
+            pendingAt = -1f;
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (!pointerDown) return;
+            pointerDown = false;
+            pendingAt = -1f;
+            if (slider == null || slider.IsInteractable()) UiCues.Raise(UiCue.Hover);
+        }
+
+        private void Update()
+        {
+            if (pointerDown || pendingAt < 0f || Time.unscaledTime < pendingAt) return;
+            pendingAt = -1f;
+            UiCues.Raise(UiCue.Hover);
+        }
+
+        private void OnDisable()
+        {
+            pointerDown = false;
+            pendingAt = -1f;
         }
     }
 }

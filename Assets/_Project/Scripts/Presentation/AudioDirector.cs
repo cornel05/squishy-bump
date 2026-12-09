@@ -101,7 +101,10 @@ namespace SquishyBump.Presentation
         }
 
         /// <summary>One source per kind of cue, restarted: mashing a button never stacks.</summary>
-        public void PlayUi(UiCue cue)
+        public void PlayUi(UiCue cue) => PlayUi(cue, 1f);
+
+        /// <summary>Plays a UI cue scaled by <paramref name="gain"/> relative to the effects level.</summary>
+        public void PlayUi(UiCue cue, float gain)
         {
             if (Time.unscaledTime - lastCueAt[(int)cue] < RepeatSeconds) return;
             lastCueAt[(int)cue] = Time.unscaledTime;
@@ -110,7 +113,7 @@ namespace SquishyBump.Presentation
             if (clip == null) return;
             var source = cue == UiCue.Hover || cue == UiCue.Scroll ? uiSoft : uiMain;
             source.clip = clip;
-            source.volume = sfxVolume;
+            source.volume = Mathf.Clamp01(sfxVolume * gain);
             source.Play();
         }
 
