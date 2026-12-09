@@ -230,6 +230,10 @@ namespace SquishyBump.App
                 targetCenter.z - current.center.z);
         }
 
+        // The tumblers are round: a box over their bounding box is wider than the body at the corners. The footprint
+        // is shrunk by this factor to sit between the flat sides and the rounded corners.
+        private const float RoundedFootprintInset = 0.9f;
+
         private static void FitBoxColliderToArt(Transform art, BoxCollider box)
         {
             var renderers = art.GetComponentsInChildren<Renderer>(true);
@@ -237,24 +241,36 @@ namespace SquishyBump.App
 
             var min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            void Include(Vector3 world)
+            {
+                var local = box.transform.InverseTransformPoint(world);
+                min = Vector3.Min(min, local);
+                max = Vector3.Max(max, local);
+            }
+
             foreach (var r in renderers)
             {
+                // Real vertices give the true silhouette; renderer bounds are padded and ballooned by rotation.
+                if (r.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null && filter.sharedMesh.isReadable)
+                {
+                    foreach (var v in filter.sharedMesh.vertices) Include(r.transform.TransformPoint(v));
+                    continue;
+                }
                 var lb = r.localBounds;
                 var c = lb.center;
                 var e = lb.extents;
                 for (var sx = -1; sx <= 1; sx += 2)
                 for (var sy = -1; sy <= 1; sy += 2)
                 for (var sz = -1; sz <= 1; sz += 2)
-                {
-                    var world = r.transform.TransformPoint(c + new Vector3(sx * e.x, sy * e.y, sz * e.z));
-                    var local = box.transform.InverseTransformPoint(world);
-                    min = Vector3.Min(min, local);
-                    max = Vector3.Max(max, local);
-                }
+                    Include(r.transform.TransformPoint(c + new Vector3(sx * e.x, sy * e.y, sz * e.z)));
             }
 
-            box.center = (min + max) * 0.5f;
-            box.size = max - min;
+            var center = (min + max) * 0.5f;
+            var size = max - min;
+            size.x *= RoundedFootprintInset;
+            size.z *= RoundedFootprintInset;
+            box.center = center;
+            box.size = size;
         }
 
         private static Bounds EncapsulateBounds(Renderer[] renderers)

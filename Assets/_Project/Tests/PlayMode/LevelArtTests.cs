@@ -527,15 +527,22 @@ namespace SquishyBump.Tests.PlayMode
                         var art = box.Find($"ObstacleArt_{i}");
                         Assert.That(art, Is.Not.Null);
                         var boxCollider = box.GetComponent<BoxCollider>();
-                        var artRenderers = art.GetComponentsInChildren<Renderer>(true);
-                        var artBounds = artRenderers[0].bounds;
-                        for (var r = 1; r < artRenderers.Length; r++) artBounds.Encapsulate(artRenderers[r].bounds);
-                        Assert.That(boxCollider.bounds.min.x, Is.LessThanOrEqualTo(artBounds.min.x + 0.05f));
-                        Assert.That(boxCollider.bounds.min.y, Is.LessThanOrEqualTo(artBounds.min.y + 0.05f));
-                        Assert.That(boxCollider.bounds.min.z, Is.LessThanOrEqualTo(artBounds.min.z + 0.05f));
-                        Assert.That(boxCollider.bounds.max.x, Is.GreaterThanOrEqualTo(artBounds.max.x - 0.05f));
-                        Assert.That(boxCollider.bounds.max.y, Is.GreaterThanOrEqualTo(artBounds.max.y - 0.05f));
-                        Assert.That(boxCollider.bounds.max.z, Is.GreaterThanOrEqualTo(artBounds.max.z - 0.05f));
+                        // The collider follows the round tumbler: in the box's own frame never wider than the real
+                        // vertices, at least 80% of them horizontally (rounded corners trimmed), and the full height.
+                        var min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+                        var max = -min;
+                        foreach (var filter in art.GetComponentsInChildren<MeshFilter>(true))
+                            foreach (var v in filter.sharedMesh.vertices)
+                            {
+                                var local = box.InverseTransformPoint(filter.transform.TransformPoint(v));
+                                min = Vector3.Min(min, local);
+                                max = Vector3.Max(max, local);
+                            }
+                        var shape = max - min;
+                        Assert.That(boxCollider.size.x, Is.InRange(shape.x * 0.8f, shape.x + 0.01f));
+                        Assert.That(boxCollider.size.z, Is.InRange(shape.z * 0.8f, shape.z + 0.01f));
+                        Assert.That(boxCollider.size.y, Is.EqualTo(shape.y).Within(0.01f));
+                        Assert.That(Vector3.Distance(boxCollider.center, (min + max) * 0.5f), Is.LessThan(0.05f));
                     }
                     break;
                 case 3:
