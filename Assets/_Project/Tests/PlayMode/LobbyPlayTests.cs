@@ -248,7 +248,7 @@ namespace SquishyBump.Tests.PlayMode
             stands.GetChild(fruit).Find("Pick volume").GetComponent<BoxCollider>().bounds.center;
 
         private Button ResultButton(string label) => host.Launcher.Overlay.GetComponentsInChildren<Button>()
-            .SingleOrDefault(button => button.GetComponentInChildren<Text>().text == label);
+            .SingleOrDefault(button => button.GetComponentInChildren<Text>()?.text == label);
     }
 }
 #endif

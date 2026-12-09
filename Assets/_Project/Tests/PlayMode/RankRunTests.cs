@@ -54,6 +54,12 @@ namespace SquishyBump.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync(level.ScenePath, LoadSceneMode.Additive);
             var bounds = Object.FindObjectsByType<TrainingRingBounds>(FindObjectsSortMode.None)
                 .Single(candidate => candidate.gameObject.scene.path == level.ScenePath);
+            // Idle fruits must survive until the scripted falls. The L2 ring carries them into its obstacle boxes
+            // (SB-90 moved the boxes onto the spawn radius) and the boxes knock them off first, so switch the boxes off:
+            // this test is about the respawn window, not about H07.
+            foreach (var root in SceneManager.GetSceneByPath(level.ScenePath).GetRootGameObjects())
+                foreach (var box in root.GetComponentsInChildren<BoxCollider>(true))
+                    if (box.name.StartsWith("Box ")) box.enabled = false;
             closeHostObject = new GameObject("Rank respawn window test host");
             closeHostObject.SetActive(false);
             var host = closeHostObject.AddComponent<MatchHost>();
