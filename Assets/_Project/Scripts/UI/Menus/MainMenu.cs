@@ -181,8 +181,9 @@ namespace SquishyBump.UI.Menus
                 v => { settings.MasterVolume = v; settings.NotifyChanged(); });
             UiFactory.Slider(page, "Music", 0f, 1f, settings.MusicVolume,
                 v => { settings.MusicVolume = v; settings.NotifyChanged(); });
-            UiFactory.Slider(page, "Effects", 0f, 1f, settings.SfxVolume,
-                v => { settings.SfxVolume = v; settings.NotifyChanged(); });
+            var effects = UiFactory.Slider(page, "Effects", 0f, 1f, settings.SfxVolume,
+                v => { settings.SfxVolume = v; settings.NotifyChanged(); }, playOnValueChange: false);
+            UiSound.AddDeferredSlider(effects, 1.5f, 0.3f);
             UiFactory.Toggle(page, "Screen shake", settings.ScreenShake,
                 v => { settings.ScreenShake = v; settings.NotifyChanged(); });
             var done = UiFactory.Button(page, "Back", back).GetComponent<LayoutElement>();

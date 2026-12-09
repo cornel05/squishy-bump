@@ -9,7 +9,9 @@ namespace SquishyBump.Core
     public static class UiCues
     {
         public static event Action<UiCue> Raised;
+        public static event Action<UiCue, float> RaisedWithGain;
 
         public static void Raise(UiCue cue) => Raised?.Invoke(cue);
+        public static void Raise(UiCue cue, float gain) => RaisedWithGain?.Invoke(cue, gain);
     }
 }
