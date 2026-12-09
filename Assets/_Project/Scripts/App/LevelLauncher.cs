@@ -589,6 +589,7 @@ namespace SquishyBump.App
             Pause.Init(bootstrap.Settings, singlePlayer);
             Match.AttachPause(Pause, singlePlayer, LeaveToMenu, singlePlayer ? RetrySinglePlayerNow : null);
             Match.AttachAudio(Audio, setup.Presentation);
+            Match.AttachEffects(setup.Presentation);
             Match.ConfigureFeedback(setup.Presentation.HitStopSeconds, setup.Presentation.WhooshDistance);
             Overlay = hostObject.AddComponent<MatchOverlay>();
             Overlay.Init();

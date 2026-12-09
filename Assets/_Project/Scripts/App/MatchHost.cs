@@ -71,6 +71,7 @@ namespace SquishyBump.App
         /// <summary>False while a menu or the intro flyover owns the camera.</summary>
         public bool LookEnabled => localInput != null && localInput.LookEnabled;
         private AudioDirector sfxPlayer;
+        private EffectsDirector effects;
         private PresentationProfile audioProfile;
         private WorldSnapshot heardSnapshot;
         private int lastTickSecond;
@@ -233,6 +234,22 @@ namespace SquishyBump.App
             audioProfile = profile;
         }
 
+        /// <summary>Visual effects for this peer (SB-97). Optional.</summary>
+        public void AttachEffects(PresentationProfile profile)
+        {
+            effects = gameObject.AddComponent<EffectsDirector>();
+            effects.Configure(profile);
+            effects.FlashEnabled = bootstrap.Settings.ScreenShake;
+        }
+
+        private Vector3 FighterPosition(ulong id)
+        {
+            var f = fighters.FirstOrDefault(x => x.Id == id);
+            if (f != null) return f.Motor.transform.position;
+            return clientView != null && clientView.Views.TryGetValue((ushort)id, out var v) && v != null
+                ? v.transform.position : LocalFighterPosition();
+        }
+
         private void Sound(Sfx id, Vector3 at) { if (sfxPlayer != null) sfxPlayer.Play(id, at); }
 
         // GDD 3.4: 40 ms hit-stop on a host-confirmed hit. Only when the local fruit is involved, so the host's
@@ -277,6 +294,7 @@ namespace SquishyBump.App
             cameraRig.SensitivityScale = settings.MouseSensitivity;
             cameraRig.SetDistanceScale(settings.CameraDistance);
             cameraRig.ShakeEnabled = settings.ScreenShake;
+            if (effects != null) effects.FlashEnabled = settings.ScreenShake;
         }
 
         public sealed class Fighter
@@ -325,6 +343,7 @@ namespace SquishyBump.App
                 clientView.ViewSpawned += (_, view) =>
                 {
                     if (sfxPlayer != null) sfxPlayer.Listen(view.GetComponentInChildren<RollVisual>());
+                    if (effects != null) effects.Listen(view.GetComponentInChildren<RollVisual>());
                 };
                 clientView.ViewSpawned += (id, view) =>
                 {
@@ -393,6 +412,7 @@ namespace SquishyBump.App
             foreach (var f in fighters)
             {
                 if (sfxPlayer != null) sfxPlayer.Listen(f.Visual);
+                if (effects != null) effects.Listen(f.Visual);
             }
             Director.ResultConfirmed += _ =>
             {
@@ -779,6 +799,8 @@ namespace SquishyBump.App
                         other.Position, reach, audioProfile.ClientBumpMinImpulse);
                     if (impulse <= 0f) continue;
                     sfxPlayer.PlayHit(impulse, f.Position);
+                    if (effects != null)
+                        effects.Hit(impulse, (f.Position + other.Position) * 0.5f, f.Id == (ushort)networkManager.LocalClientId || other.Id == (ushort)networkManager.LocalClientId);
                     break;
                 }
             }
@@ -792,12 +814,16 @@ namespace SquishyBump.App
             if (hit.ReceiverId == 0 && cameraRig != null) cameraRig.Shake(hit.Impulse);
             var receiver = fighters.FirstOrDefault(f => f.Id == hit.ReceiverId);
             if (sfxPlayer != null && receiver != null) sfxPlayer.PlayHit(hit.Impulse, receiver.Motor.transform.position);
+            if (effects != null && receiver != null)
+                effects.Hit(hit.Impulse, (receiver.Motor.transform.position + FighterPosition(hit.OtherId)) * 0.5f, hit.ReceiverId == 0 || hit.OtherId == 0);
             if ((hit.ReceiverId == 0 || hit.OtherId == 0) && hit.Impulse >= balance.HitThreshold) StartCoroutine(HitStop());
         }
 
         private void OnMatchEvent(MatchEvent e)
         {
             if (e.Kind == MatchEventKind.Respawn) Sound(Sfx.Respawn, LocalFighterPosition());
+            if (effects != null && e.Kind == MatchEventKind.Respawn) effects.Respawn(FighterPosition(e.FighterId));
+            if (effects != null && e.Kind == MatchEventKind.MatchResult) effects.Win(LocalFighterPosition());
             if (e.Kind == MatchEventKind.RingOut) SplashFighter((ushort)e.FighterId);
             if (sfxPlayer != null)
             {
