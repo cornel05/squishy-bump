@@ -32,20 +32,27 @@ namespace SquishyBump.Tests.EditMode
         static void AssertWithinPercent(float actual, float expected) =>
             Assert.That(actual, Is.EqualTo(expected).Within(Mathf.Abs(expected) * Tolerance));
 
-        [Test]
-        public void HeavyChargedDash_TransfersMoreImpulseAtTheSameClosingSpeed()
+        [TestCase(6f, 1f, 175f)]
+        [TestCase(20f, 1f, 175f)]
+        [TestCase(6f, 1.15f, 175f)]
+        [TestCase(6f, 0.8f, 140f)]
+        public void HeavyChargedDash_InterpolatesFromQuickImpactUpToFullCharge(float closingSpeed, float forceScale, float fullImpact)
         {
-            var heavy = UnityEditor.AssetDatabase.LoadAssetAtPath<ClassProfile>("Assets/_Project/Data/Classes/Heavy.asset");
-            var a = new FighterBody { Mass = heavy.Mass, Radius = heavy.Radius,
-                Velocity = Vector3.right * 6f, Class = heavy, Dashing = true };
-            var b = new FighterBody { Mass = 10f, Radius = 0.5f, Position = Vector3.right };
-            var full = a;
-            full.DashCharge = 1f;
-            var target = b;
-            CollisionResolver.Resolve(ref a, ref b, Balance, out _, out var quick);
-            CollisionResolver.Resolve(ref full, ref target, Balance, out _, out var charged);
-            Assert.That(charged, Is.EqualTo(175f).Within(0.001f));
-            Assert.That(charged, Is.GreaterThan(quick));
+            var heavy = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Heavy.asset");
+            var attacker = Body("Heavy", 0f, closingSpeed, true);
+            attacker.Class = heavy;
+            var receiver = Body("Normal", 1f, 0f);
+            receiver.Position = attacker.Position + Vector3.right;
+            var collisionImpulse = (1f + Balance.Restitution) * closingSpeed / (1f / attacker.Mass + 1f / receiver.Mass);
+            var quickImpact = Mathf.Min(collisionImpulse * heavy.DashImpactScale * Balance.DashBonus * forceScale, fullImpact);
+            foreach (var charge in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
+            {
+                var dash = attacker;
+                var target = receiver;
+                dash.DashCharge = charge;
+                CollisionResolver.Resolve(ref dash, ref target, Balance, out _, out var impact, forceScale);
+                Assert.That(impact, Is.EqualTo(Mathf.Lerp(quickImpact, fullImpact, charge)).Within(0.001f));
+            }
         }
 
         [TestCase(2ul, 120f)]
