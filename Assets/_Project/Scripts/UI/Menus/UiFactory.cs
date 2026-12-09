@@ -218,10 +218,10 @@ namespace SquishyBump.UI.Menus
             return button;
         }
 
-        public static Slider Slider(Transform parent, string text, float min, float max, float value, Action<float> onChange, bool playOnValueChange = true)
+        public static Slider Slider(Transform parent, string text, float min, float max, float value, Action<float> onChange)
         {
             var row = Row(parent, text);
-            var slider = BareSlider(row, text + " Slider", 44, min, max, value, onChange, playOnValueChange);
+            var slider = BareSlider(row, text + " Slider", 44, min, max, value, onChange);
             slider.gameObject.AddComponent<LayoutElement>();
             var size = slider.GetComponent<LayoutElement>();
             size.minHeight = 44;
@@ -230,7 +230,7 @@ namespace SquishyBump.UI.Menus
         }
 
         /// <summary>Kit slider with no caption or layout: the caller sizes and places it. Knob and track scale with <paramref name="height"/>.</summary>
-        public static Slider BareSlider(Transform parent, string name, float height, float min, float max, float value, Action<float> onChange, bool playOnValueChange = true)
+        public static Slider BareSlider(Transform parent, string name, float height, float min, float max, float value, Action<float> onChange)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Slider));
             go.transform.SetParent(parent, false);
@@ -258,7 +258,7 @@ namespace SquishyBump.UI.Menus
             slider.minValue = min;
             slider.maxValue = max;
             slider.value = value;
-            UiSound.Add(slider, playOnValueChange);
+            UiSound.Add(slider);
             slider.onValueChanged.AddListener(v => onChange(v));
             return slider;
         }
