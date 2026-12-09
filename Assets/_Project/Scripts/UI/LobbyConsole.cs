@@ -18,16 +18,20 @@ namespace SquishyBump.UI
         private const float Width = 1500f;
         private const int Slots = 6;
         private static readonly Color Dim = new(0.65f, 0.55f, 0.93f, 0.7f), Lit = new(0.2f, 0.9f, 0.9f, 0.4f);
+        private static readonly Color Off = new(0.16f, 0.07f, 0.45f, 0.62f), Mark = new(1f, 1f, 1f, 0.95f);
         private static readonly Color Selected = new(1f, 0.62f, 0.86f, 1f), Plain = Color.white, Disabled = new(0.8f, 0.8f, 0.8f, 0.6f);
 
         private readonly bool single;
         private readonly Text ruleText, capacityText;
-        private readonly Image setupDim, mapDim, mapLit, privateLit, publicLit;
+        private readonly GameObject blocker;
+        private readonly RectTransform capacityList;
+        private readonly List<Button> capacityOptions = new();
+        private int playerCount;
+        private readonly Image setupDim, mapDim, mapLit, privateDim, publicDim, privateMark, publicMark;
         private readonly RectTransform setupPage, mapPage;
         private readonly List<(Image Row, Image Avatar, Text Name, Text Ready)> slots = new();
         private readonly List<Image> maps = new();
-        private readonly Slider capacity;
-        private readonly InputField password;
+                private readonly InputField password;
         private MatchRule rule = MatchRule.Survival;
         private int finalLevel = 1;
         private bool mapTab;
@@ -50,12 +54,24 @@ namespace SquishyBump.UI
             var art = Root.GetComponent<Image>();
             art.sprite = UiFactory.Kit(single ? "console_lobby_single" : "console_lobby");
             art.raycastTarget = true; // the console swallows clicks: nothing behind it reacts
+            // Full-screen transparent blocker right behind the console: a click outside the popup closes it.
+            blocker = new GameObject("Outside click", typeof(RectTransform), typeof(Image), typeof(Button));
+            blocker.transform.SetParent(canvas, false);
+            var blockerRect = (RectTransform)blocker.transform;
+            blockerRect.anchorMin = Vector2.zero; blockerRect.anchorMax = Vector2.one; blockerRect.offsetMin = blockerRect.offsetMax = Vector2.zero;
+            blocker.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+            blocker.GetComponent<Button>().transition = Selectable.Transition.None;
+            blocker.GetComponent<Button>().onClick.AddListener(() => CloseRequested?.Invoke());
+            blocker.transform.SetSiblingIndex(Root.GetSiblingIndex());
 
             setupDim = UiFactory.Tint(Root, "Setup dim", Sheet, 486, 60, 836, 160, Dim); setupDim.gameObject.SetActive(false);
             mapDim = UiFactory.Tint(Root, "Map dim", Sheet, 1532, 60, 1844, 160, Dim);
             mapLit = UiFactory.Tint(Root, "Map lit", Sheet, 1532, 60, 1844, 160, Lit); mapLit.gameObject.SetActive(false);
             mapDim.gameObject.SetActive(false);
-            ruleText = UiFactory.SheetText(Root, "Rule", Sheet, 944, 54, 1408, 166, "", 40);
+            ruleText = UiFactory.SheetText(Root, "Rule", Sheet, 960, 70, 1392, 150, "", 40);
+            ruleText.resizeTextForBestFit = true; // "SURVIVAL - L1->L5" must stay inside the baked title box
+            ruleText.resizeTextMinSize = 16; ruleText.resizeTextMaxSize = 40;
+            ruleText.horizontalOverflow = HorizontalWrapMode.Wrap;
 
             setupPage = UiFactory.PxRect(Root, "Setup page", Sheet, 0, 0, Sheet.x, Sheet.y); // pages cover the sheet so pixel boxes stay valid
             mapPage = UiFactory.PxRect(Root, "Map page", Sheet, 0, 0, Sheet.x, Sheet.y);
@@ -64,18 +80,13 @@ namespace SquishyBump.UI
 
             if (!single)
             {
-                // Bottom bar: capacity slider, private/public, password (multiplayer only).
-                var track = UiFactory.PxRect(Root, "Capacity", Sheet, 800, 884, 940, 924);
-                capacity = UiFactory.BareSlider(track, "Capacity slider", 26, LobbyState.MinCapacity, LobbyState.MaxCapacity, LobbyState.MaxCapacity,
-                    v => RoomRequested?.Invoke(Mathf.RoundToInt(v), null));
-                var capacityRect = (RectTransform)capacity.transform; // fill the box placed over the baked track
-                capacityRect.anchorMin = Vector2.zero; capacityRect.anchorMax = Vector2.one;
-                capacityRect.offsetMin = capacityRect.offsetMax = Vector2.zero;
-                capacity.wholeNumbers = true;
-                capacityText = UiFactory.SheetText(Root, "Capacity value", Sheet, 946, 876, 1000, 932, "6", 36);
-                publicLit = UiFactory.Tint(Root, "Public lit", Sheet, 1171, 868, 1280, 920, new Color(1f, 1f, 1f, 0.38f));
-                privateLit = UiFactory.Tint(Root, "Private lit", Sheet, 1055, 868, 1171, 920, new Color(1f, 1f, 1f, 0.38f));
-                UiFactory.Hotspot(Root, "Mode private", Sheet, 1055, 868, 1171, 920, () => RoomRequested?.Invoke(null, false));
+                // Bottom bar: capacity dropdown, private/public, password (multiplayer only).
+                BuildCapacity(out capacityText, out capacityList);
+                privateDim = UiFactory.Tint(Root, "Private dim", Sheet, 1055, 868, 1167, 920, Off);
+                publicDim = UiFactory.Tint(Root, "Public dim", Sheet, 1171, 868, 1280, 920, Off);
+                privateMark = UiFactory.Tint(Root, "Private lit", Sheet, 1063, 914, 1159, 920, Mark);
+                publicMark = UiFactory.Tint(Root, "Public lit", Sheet, 1179, 914, 1272, 920, Mark);
+                UiFactory.Hotspot(Root, "Mode private", Sheet, 1055, 868, 1167, 920, () => RoomRequested?.Invoke(null, false));
                 UiFactory.Hotspot(Root, "Mode public", Sheet, 1171, 868, 1280, 920, () => RoomRequested?.Invoke(null, true));
                 password = BuildPassword();
             }
@@ -88,6 +99,8 @@ namespace SquishyBump.UI
             UiFactory.Hotspot(Root, "Start", Sheet, 152, 412, 440, 700, () => StartRequested?.Invoke());
             UiFactory.Hotspot(Root, "Start arrow", Sheet, 1938, 658, 2050, 770, () => StartRequested?.Invoke());
             UiFactory.Hotspot(Root, "Close", Sheet, 1938, 360, 2050, 472, () => CloseRequested?.Invoke());
+            Cross("Close popup", Root, 1926, 36, 2064, 174, () => CloseRequested?.Invoke()); // centred on the purple outer rim at the top right, apart from the MAP tab
+            Cross("Back to setup", mapPage, 1632, 222, 1704, 282, () => ShowTab(false));
             ShowTab(false);
         }
 
@@ -115,7 +128,7 @@ namespace SquishyBump.UI
 
         private void BuildMaps(IReadOnlyList<string> mapNames)
         {
-            const float y0 = 272, rowHeight = 94, gap = 10;
+            const float y0 = 292, rowHeight = 92, gap = 8; // top leaves room for the back X
             for (var i = 0; i < mapNames.Count; i++)
             {
                 var level = i + 1;
@@ -132,6 +145,67 @@ namespace SquishyBump.UI
                 maps.Add(image);
             }
         }
+
+        /// <summary>The round X of the MODE pad, copied from the console art (<c>console_x</c>).</summary>
+        private static void Cross(string name, Transform parent, float x0, float y0, float x1, float y1, Action onClick)
+        {
+            var rect = UiFactory.PxRect(parent, name, Sheet, x0, y0, x1, y1);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = UiFactory.Kit("console_x");
+            image.preserveAspect = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.colors = new ColorBlock { normalColor = Color.white, highlightedColor = new Color(1f, 0.95f, 0.8f), pressedColor = new Color(0.8f, 0.8f, 0.8f),
+                selectedColor = Color.white, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
+            UiSound.Add(button);
+            button.onClick.AddListener(() => onClick());
+        }
+
+        /// <summary>Capacity dropdown over the baked CAPACITY box: a field showing the value and a list (opens upward) of 2..6.</summary>
+        private void BuildCapacity(out Text value, out RectTransform list)
+        {
+            var field = UiFactory.PxRect(Root, "Capacity dropdown", Sheet, 804, 882, 968, 930);
+            var fieldImage = field.gameObject.AddComponent<Image>();
+            UiFactory.Slice(fieldImage, "lobby_row", 1f);
+            var open = field.gameObject.AddComponent<Button>();
+            UiSound.Add(open);
+            value = UiFactory.SheetText(field, "Value", new Vector2(164, 48), 0, 0, 164, 48, "6", 34, TextAnchor.MiddleCenter);
+            value.color = UiFactory.Ink;
+            const float item = 50f;
+            var count = LobbyState.MaxCapacity - LobbyState.MinCapacity + 1;
+            var popup = list = UiFactory.PxRect(Root, "Capacity list", Sheet, 804, 882 - count * item - 8, 968, 876);
+            var listImage = list.gameObject.AddComponent<Image>();
+            UiFactory.Slice(listImage, "lobby_row", 1f);
+            for (var n = LobbyState.MinCapacity; n <= LobbyState.MaxCapacity; n++)
+            {
+                var number = n;
+                var y = 4 + (LobbyState.MaxCapacity - n) * item; // 6 on top, 2 next to the field
+                var row = UiFactory.PxRect(list, $"Capacity {n}", new Vector2(164, count * item + 8), 4, y, 160, y + item - 2);
+                var image = row.gameObject.AddComponent<Image>();
+                image.color = new Color(1f, 1f, 1f, 0.01f);
+                var button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                button.colors = new ColorBlock { normalColor = new Color(1f, 1f, 1f, 0.01f), highlightedColor = new Color(Selected.r, Selected.g, Selected.b, 0.8f),
+                    pressedColor = Selected, selectedColor = new Color(1f, 1f, 1f, 0.01f), disabledColor = Color.clear, colorMultiplier = 1f, fadeDuration = 0.05f };
+                UiSound.Add(button);
+                button.onClick.AddListener(() => { popup.gameObject.SetActive(false); RoomRequested?.Invoke(number, null); });
+                var label = UiFactory.SheetText(row, "Label", new Vector2(156, item - 2), 0, 0, 156, item - 2, n.ToString(), 32);
+                label.color = UiFactory.Ink;
+                capacityOptions.Add(button);
+            }
+            popup.gameObject.SetActive(false);
+            open.onClick.AddListener(() => popup.gameObject.SetActive(!popup.gameObject.activeSelf));
+        }
+
+        /// <summary>Console and the click-outside blocker open and close together; the capacity list always starts closed.</summary>
+        public void SetOpen(bool open)
+        {
+            blocker.SetActive(open);
+            Root.gameObject.SetActive(open);
+            if (capacityList != null && !open) capacityList.gameObject.SetActive(false);
+        }
+
+        public bool IsOpen => Root.gameObject.activeSelf;
 
         private InputField BuildPassword()
         {
@@ -182,10 +256,18 @@ namespace SquishyBump.UI
             for (var i = 0; i < maps.Count; i++) maps[i].color = i + 1 == finalLevel ? Selected : Plain;
             if (!single)
             {
-                capacity.SetValueWithoutNotify(state.Capacity);
+                playerCount = state.Players.Count;
                 capacityText.text = state.Capacity.ToString();
-                publicLit.gameObject.SetActive(state.Public);
-                privateLit.gameObject.SetActive(!state.Public);
+                for (var i = 0; i < capacityOptions.Count; i++) // never below the players already in the room
+                {
+                    var n = LobbyState.MinCapacity + i;
+                    capacityOptions[i].interactable = n >= playerCount;
+                    capacityOptions[i].GetComponentInChildren<Text>().color = n >= playerCount ? UiFactory.Ink : new Color(UiFactory.Ink.r, UiFactory.Ink.g, UiFactory.Ink.b, 0.3f);
+                }
+                publicDim.gameObject.SetActive(!state.Public);
+                privateDim.gameObject.SetActive(state.Public);
+                publicMark.gameObject.SetActive(state.Public);
+                privateMark.gameObject.SetActive(!state.Public);
             }
         }
 

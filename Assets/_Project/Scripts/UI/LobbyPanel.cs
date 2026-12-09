@@ -39,6 +39,10 @@ namespace SquishyBump.UI
         public event Action<int?, bool?> RoomRequested;
         public event Action<string> PasswordRequested;
         public LobbyConsole Console => console;
+        /// <summary>True while the host desk popup is up (the mouse must be free then).</summary>
+        public bool ConsoleOpen => console != null && console.IsOpen;
+        /// <summary>Hides the popup until the player leaves the desk and comes back.</summary>
+        public void CloseConsole() { consoleClosed = true; console.SetOpen(false); }
         public event Action LeaveRequested, StartSingleRequested, LookRequested;
         public void Init(bool isSingle, IReadOnlyList<string> mapNames)
         {
@@ -90,8 +94,8 @@ namespace SquishyBump.UI
             console.PasswordChanged += text => PasswordRequested?.Invoke(text);
             console.StartRequested += () =>
             { if (single) StartSingleRequested?.Invoke(); else if (ready.interactable) ReadyRequested?.Invoke(!localReady); };
-            console.CloseRequested += () => { consoleClosed = true; console.Root.gameObject.SetActive(false); };
-            console.Root.gameObject.SetActive(false);
+            console.CloseRequested += CloseConsole;
+            console.SetOpen(false);
         }
         public void Show(LobbyState value, ulong localId, string hostAddress, int tickRate, Func<int, string> fruitName, bool atDesk)
         {
@@ -122,7 +126,7 @@ namespace SquishyBump.UI
             if (animalNames.Length == 0) animalNames = Enumerable.Range(0, 6).Select(fruitName).ToArray();
             console.Show(value, localId, animalNames);
             var open = atDesk && !value.Started && !consoleClosed;
-            console.Root.gameObject.SetActive(open);
+            console.SetOpen(open);
             actions.gameObject.SetActive(!open); // the console has its own START MATCH and would sit under this panel
             roomInfoPanel.gameObject.SetActive(!single && !open);
         }

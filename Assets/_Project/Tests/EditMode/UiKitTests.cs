@@ -21,7 +21,7 @@ namespace SquishyBump.Tests.EditMode
          TestCase("ribbon_score"), TestCase("frame_winner"), TestCase("winner_bg"), TestCase("banner_round_1"), TestCase("banner_round_5"),
          TestCase("hud_heart"), TestCase("hud_heart_lost"), TestCase("hud_timer"), TestCase("hud_board"), TestCase("hud_weight"),
          TestCase("medal_1"), TestCase("medal_3"), TestCase("avatar_0"), TestCase("avatar_5"),
-         TestCase("console_lobby"), TestCase("console_lobby_single"), TestCase("console_rooms"), TestCase("lobby_row"), TestCase("card_heavy"), TestCase("card_normal"),
+         TestCase("console_lobby"), TestCase("console_lobby_single"), TestCase("console_x"), TestCase("console_rooms"), TestCase("lobby_row"), TestCase("card_heavy"), TestCase("card_normal"),
          TestCase("card_light")]
         public void Kit_SpriteExists(string name) => Assert.That(UiFactory.Kit(name), Is.Not.Null, name);
 
