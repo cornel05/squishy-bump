@@ -21,7 +21,7 @@ namespace SquishyBump.Tests.EditMode
          TestCase("ribbon_score"), TestCase("frame_winner"), TestCase("winner_bg"), TestCase("banner_round_1"), TestCase("banner_round_5"),
          TestCase("hud_heart"), TestCase("hud_heart_lost"), TestCase("hud_timer"), TestCase("hud_board"), TestCase("hud_weight"),
          TestCase("medal_1"), TestCase("medal_3"), TestCase("avatar_0"), TestCase("avatar_5"),
-         TestCase("console_lobby"), TestCase("console_rooms"), TestCase("lobby_row"), TestCase("card_heavy"), TestCase("card_normal"),
+         TestCase("console_lobby"), TestCase("console_lobby_single"), TestCase("console_rooms"), TestCase("lobby_row"), TestCase("card_heavy"), TestCase("card_normal"),
          TestCase("card_light")]
         public void Kit_SpriteExists(string name) => Assert.That(UiFactory.Kit(name), Is.Not.Null, name);
 
@@ -44,6 +44,7 @@ namespace SquishyBump.Tests.EditMode
         {
             // LobbyConsole and MainMenu.BuildFindServer place controls by pixel box on these 2316 x 1131 sheets.
             Assert.That(UiFactory.Kit("console_lobby").rect.size, Is.EqualTo(new Vector2(2316, 1131)));
+            Assert.That(UiFactory.Kit("console_lobby_single").rect.size, Is.EqualTo(new Vector2(2316, 1131)));
             Assert.That(UiFactory.Kit("console_rooms").rect.size, Is.EqualTo(new Vector2(2316, 1131)));
         }
 

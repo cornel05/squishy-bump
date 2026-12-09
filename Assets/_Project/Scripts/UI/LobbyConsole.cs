@@ -10,7 +10,7 @@ namespace SquishyBump.UI
     /// <summary>
     /// The lobby's host desk as the team's handheld console (kit "7 - giao diện lobby"). Tabs MATCH SETUP (six player slots)
     /// and MAP (final level), D-pad rule, CAPACITY, LOBBY MODE and PASSWORD controls sit on top of the baked art
-    /// (<c>console_lobby</c>). It only raises requests; the host's LobbyRoom decides. Layout is in sprite pixels (2316 × 1131).
+    /// (<c>console_lobby</c>, or <c>console_lobby_single</c> in single player without the room-options row). It only raises requests; the host's LobbyRoom decides. Layout is in sprite pixels (2316 × 1131).
     /// </summary>
     public sealed class LobbyConsole
     {
@@ -48,7 +48,7 @@ namespace SquishyBump.UI
             Root.anchorMin = Root.anchorMax = Root.pivot = new Vector2(0.5f, 0.5f);
             Root.sizeDelta = new Vector2(Width, Width * Sheet.y / Sheet.x);
             var art = Root.GetComponent<Image>();
-            art.sprite = UiFactory.Kit("console_lobby");
+            art.sprite = UiFactory.Kit(single ? "console_lobby_single" : "console_lobby");
             art.raycastTarget = true; // the console swallows clicks: nothing behind it reacts
 
             setupDim = UiFactory.Tint(Root, "Setup dim", Sheet, 486, 60, 836, 160, Dim); setupDim.gameObject.SetActive(false);
@@ -62,22 +62,23 @@ namespace SquishyBump.UI
             BuildSlots();
             BuildMaps(mapNames);
 
-            // Bottom bar: capacity slider, private/public, password.
-            var track = UiFactory.PxRect(Root, "Capacity", Sheet, 800, 884, 940, 924);
-            capacity = UiFactory.BareSlider(track, "Capacity slider", 26, LobbyState.MinCapacity, LobbyState.MaxCapacity, LobbyState.MaxCapacity,
-                v => RoomRequested?.Invoke(Mathf.RoundToInt(v), null));
-            var capacityRect = (RectTransform)capacity.transform; // fill the box placed over the baked track
-            capacityRect.anchorMin = Vector2.zero; capacityRect.anchorMax = Vector2.one;
-            capacityRect.offsetMin = capacityRect.offsetMax = Vector2.zero;
-            capacity.wholeNumbers = true;
-            capacityText = UiFactory.SheetText(Root, "Capacity value", Sheet, 946, 876, 1000, 932, "6", 36);
-            publicLit = UiFactory.Tint(Root, "Public lit", Sheet, 1171, 868, 1280, 920, new Color(1f, 1f, 1f, 0.38f));
-            privateLit = UiFactory.Tint(Root, "Private lit", Sheet, 1055, 868, 1171, 920, new Color(1f, 1f, 1f, 0.38f));
-            UiFactory.Hotspot(Root, "Mode private", Sheet, 1055, 868, 1171, 920, () => RoomRequested?.Invoke(null, false));
-            UiFactory.Hotspot(Root, "Mode public", Sheet, 1171, 868, 1280, 920, () => RoomRequested?.Invoke(null, true));
-            password = BuildPassword();
-
-            if (single) UiFactory.Tint(Root, "Single: room options off", Sheet, 766, 858, 1546, 1004, Dim).raycastTarget = true;
+            if (!single)
+            {
+                // Bottom bar: capacity slider, private/public, password (multiplayer only).
+                var track = UiFactory.PxRect(Root, "Capacity", Sheet, 800, 884, 940, 924);
+                capacity = UiFactory.BareSlider(track, "Capacity slider", 26, LobbyState.MinCapacity, LobbyState.MaxCapacity, LobbyState.MaxCapacity,
+                    v => RoomRequested?.Invoke(Mathf.RoundToInt(v), null));
+                var capacityRect = (RectTransform)capacity.transform; // fill the box placed over the baked track
+                capacityRect.anchorMin = Vector2.zero; capacityRect.anchorMax = Vector2.one;
+                capacityRect.offsetMin = capacityRect.offsetMax = Vector2.zero;
+                capacity.wholeNumbers = true;
+                capacityText = UiFactory.SheetText(Root, "Capacity value", Sheet, 946, 876, 1000, 932, "6", 36);
+                publicLit = UiFactory.Tint(Root, "Public lit", Sheet, 1171, 868, 1280, 920, new Color(1f, 1f, 1f, 0.38f));
+                privateLit = UiFactory.Tint(Root, "Private lit", Sheet, 1055, 868, 1171, 920, new Color(1f, 1f, 1f, 0.38f));
+                UiFactory.Hotspot(Root, "Mode private", Sheet, 1055, 868, 1171, 920, () => RoomRequested?.Invoke(null, false));
+                UiFactory.Hotspot(Root, "Mode public", Sheet, 1171, 868, 1280, 920, () => RoomRequested?.Invoke(null, true));
+                password = BuildPassword();
+            }
 
             // Baked controls: tabs, MODE D-pad, START MATCH.
             UiFactory.Hotspot(Root, "Tab setup", Sheet, 486, 60, 836, 160, () => ShowTab(false));
@@ -105,8 +106,8 @@ namespace SquishyBump.UI
                 image.raycastTarget = false;
                 var avatar = UiFactory.PxRect(setupPage, $"Slot {i + 1} avatar", Sheet, x + 22, y + 20, x + 132, y + 130).gameObject.AddComponent<Image>();
                 avatar.preserveAspect = true; avatar.raycastTarget = false; avatar.enabled = false;
-                var name = UiFactory.SheetText(setupPage, $"Slot {i + 1} name", Sheet, x + 148, y + 18, x + 484, y + 80, "", 34, TextAnchor.MiddleLeft);
-                var ready = UiFactory.SheetText(setupPage, $"Slot {i + 1} ready", Sheet, x + 148, y + 84, x + 484, y + 132, "", 28, TextAnchor.MiddleLeft);
+                var name = UiFactory.SheetText(setupPage, $"Slot {i + 1} name", Sheet, x + 148, y + 16, x + 480, y + 130, "", 24, TextAnchor.MiddleLeft);
+                var ready = UiFactory.SheetText(setupPage, $"Slot {i + 1} ready", Sheet, x + 300, y + 26, x + 480, y + 76, "", 20, TextAnchor.MiddleRight);
                 ready.color = UiFactory.Pink;
                 slots.Add((image, avatar, name, ready));
             }
@@ -164,7 +165,7 @@ namespace SquishyBump.UI
                 {
                     var player = state.Players[i];
                     var animal = player.Fruit >= 0 && player.Fruit < animals.Count ? animals[player.Fruit] : "-";
-                    slot.Name.text = $"{(player.Id == localId ? "YOU" : $"P{player.Id + 1}")} - {animal}";
+                    slot.Name.text = $"{(player.Id == localId ? "YOU" : $"P{player.Id + 1}")}\n{animal}";
                     slot.Ready.text = player.Ready ? "READY" : "";
                     slot.Avatar.enabled = player.Fruit >= 0;
                     if (player.Fruit >= 0) slot.Avatar.sprite = UiFactory.Kit("avatar_" + player.Fruit);
@@ -177,13 +178,16 @@ namespace SquishyBump.UI
                 }
             }
             for (var i = 0; i < maps.Count; i++) maps[i].color = i + 1 == finalLevel ? Selected : Plain;
-            capacity.SetValueWithoutNotify(state.Capacity);
-            capacityText.text = state.Capacity.ToString();
-            publicLit.gameObject.SetActive(state.Public);
-            privateLit.gameObject.SetActive(!state.Public);
+            if (!single)
+            {
+                capacity.SetValueWithoutNotify(state.Capacity);
+                capacityText.text = state.Capacity.ToString();
+                publicLit.gameObject.SetActive(state.Public);
+                privateLit.gameObject.SetActive(!state.Public);
+            }
         }
 
         public bool MapTabOpen => mapTab;
-        public string Password => password.text;
+        public string Password => password != null ? password.text : "";
     }
 }
