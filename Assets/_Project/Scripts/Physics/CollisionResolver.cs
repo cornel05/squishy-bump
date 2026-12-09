@@ -222,10 +222,13 @@ namespace SquishyBump.Physics
                 return targetId == attacker.RepaySource ? repay * attacker.Class.DashRepaySameTargetScale : repay;
             }
             var quick = impulse * balance.DashBonus * (attacker.Class != null ? attacker.Class.DashImpactScale : 1f) * dashHitScale;
-            var dash = attacker.Class != null && attacker.Class.ChargedDashImpactImpulse > 0f
-                ? Mathf.Lerp(quick, attacker.Class.ChargedDashImpactImpulse, attacker.DashCharge)
-                : quick * Mathf.Max(1f, attacker.RepeatDashImpactScale);
-            return dash * forceScale;
+            if (attacker.Class != null && attacker.Class.ChargedDashImpactImpulse > 0f)
+            {
+                var maximum = attacker.Class.ChargedDashImpactImpulse;
+                var fullCharge = maximum * Mathf.Min(forceScale, 1f);
+                return Mathf.Lerp(Mathf.Min(quick * forceScale, fullCharge), fullCharge, attacker.DashCharge);
+            }
+            return quick * Mathf.Max(1f, attacker.RepeatDashImpactScale) * forceScale;
         }
 
         private static float KnockbackMass(FighterBody attacker, FighterBody receiver, BalanceProfile balance) =>
