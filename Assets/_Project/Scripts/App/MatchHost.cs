@@ -71,7 +71,9 @@ namespace SquishyBump.App
         /// <summary>False while a menu or the intro flyover owns the camera.</summary>
         public bool LookEnabled => localInput != null && localInput.LookEnabled;
         private AudioDirector sfxPlayer;
-        private readonly HashSet<ulong> dashing = new();
+        private PresentationProfile audioProfile;
+        private WorldSnapshot heardSnapshot;
+        private int lastTickSecond;
         private readonly HashSet<Collider> nearBoxes = new();
         private GameObject goldenRingObject;
         private Material goldenRingMaterial;
@@ -225,11 +227,13 @@ namespace SquishyBump.App
         }
 
         /// <summary>SFX for this peer's events (GDD 12.7). Optional.</summary>
-        public void AttachAudio(AudioDirector director) => sfxPlayer = director;
+        public void AttachAudio(AudioDirector director, PresentationProfile profile = null)
+        {
+            sfxPlayer = director;
+            audioProfile = profile;
+        }
 
         private void Sound(Sfx id, Vector3 at) { if (sfxPlayer != null) sfxPlayer.Play(id, at); }
-
-        private void OnTookOff(RollVisual visual) => Sound(Sfx.Jump, visual.transform.position);
 
         // GDD 3.4: 40 ms hit-stop on a host-confirmed hit. Only when the local fruit is involved, so the host's
         // simulation is not slowed for every distant bump; never while paused.
@@ -320,8 +324,7 @@ namespace SquishyBump.App
             {
                 clientView.ViewSpawned += (_, view) =>
                 {
-                    var visual = view.GetComponentInChildren<RollVisual>();
-                    if (visual != null) visual.TookOff += OnTookOff;
+                    if (sfxPlayer != null) sfxPlayer.Listen(view.GetComponentInChildren<RollVisual>());
                 };
                 clientView.ViewSpawned += (id, view) =>
                 {
@@ -389,11 +392,10 @@ namespace SquishyBump.App
             resolver.Contact += OnContact;
             foreach (var f in fighters)
             {
-                if (f.Visual != null) f.Visual.TookOff += OnTookOff;
+                if (sfxPlayer != null) sfxPlayer.Listen(f.Visual);
             }
             Director.ResultConfirmed += _ =>
             {
-                Sound(Sfx.Win, cameraRig != null ? cameraRig.transform.position : Vector3.zero);
                 // Best Single Player Survival run: the player won this level outright.
                 if (pausesGame && Director.Rule == MatchRule.Survival && Director.GetSinglePlayerOutcome(0) != SurvivalOutcome.Retry)
                     bootstrap.RecordSurvival(level);
@@ -444,6 +446,13 @@ namespace SquishyBump.App
             {
                 finalWarningShown = true;
                 overlay.ShowBanner($"{finalWarningSeconds:0} seconds left!", bannerSeconds);
+            }
+            // A tick per second through the last seconds (every level).
+            var left = Mathf.CeilToInt(balance.TimeLimitSeconds - seconds);
+            if (!survivalResult && sfxPlayer != null && seconds > 0f && left > 0 && left <= finalWarningSeconds && left != lastTickSecond)
+            {
+                lastTickSecond = left;
+                sfxPlayer.PlayUi(UiCue.Tick);
             }
             // HUD for the host's local fighter (id 0); display only.
             if (overlay != null && Started && Director != null)
@@ -615,7 +624,6 @@ namespace SquishyBump.App
                 if (bots.TryGetValue(f.Id, out var eliminatedBot))
                     eliminatedBot.Step(true, playing, false, false, false, f.Motor.transform.position, 0,
                         bounds.transform.position, radius, sensedFighters, dt);
-                Sound(Sfx.FallOff, f.Motor.transform.position);
                 resolver.Unregister(f.Id);
                 fighterPhysics.Remove(f.Id);
                 f.Motor.gameObject.SetActive(false);
@@ -730,6 +738,7 @@ namespace SquishyBump.App
         private void RefreshClientHud(WorldSnapshot snapshot)
         {
             if (bootstrap.Session.State != SessionState.Joined) return;
+            HearClientBumps(snapshot);
             hudSnapshot = snapshot;
             Hud.SetClock(snapshot.GoTick == 0 ? 0 : (snapshot.HostTick - snapshot.GoTick) / balance.FixedStepHz);
             Hud.SetRemaining(snapshot.Fighters.Count(f => (f.Flags & FighterFlags.Out) == 0), snapshot.Fighters.Count);
@@ -749,6 +758,32 @@ namespace SquishyBump.App
             // Điểm/hạng cập nhật từ reliable event; ViewSpawned cập nhật tên/màu khi có avatar.
         }
 
+        // A client gets no hit event, so bumps are read from the snapshots it already receives.
+        private void HearClientBumps(WorldSnapshot snapshot)
+        {
+            var before = heardSnapshot;
+            heardSnapshot = snapshot;
+            if (sfxPlayer == null || audioProfile == null || before == null) return;
+            const FighterFlags gone = FighterFlags.Out | FighterFlags.Respawning;
+            foreach (var f in snapshot.Fighters)
+            {
+                var old = before.Fighters.FirstOrDefault(o => o.Id == f.Id);
+                if (f.Fruit >= fighterPrefabs.Length || old.Id != f.Id || ((f.Flags | old.Flags) & gone) != 0) continue;
+                var own = fighterPrefabs[f.Fruit].GetComponent<PlayerMotor>().Class;
+                foreach (var other in snapshot.Fighters)
+                {
+                    if (other.Id == f.Id || other.Fruit >= fighterPrefabs.Length || (other.Flags & gone) != 0) continue;
+                    var reach = (own.Radius + fighterPrefabs[other.Fruit].GetComponent<PlayerMotor>().Class.Radius) *
+                        fighterVisualScale + audioProfile.ClientBumpReach;
+                    var impulse = AudioCues.BumpImpulse(f.Position, old.Velocity, f.Velocity, own.Mass,
+                        other.Position, reach, audioProfile.ClientBumpMinImpulse);
+                    if (impulse <= 0f) continue;
+                    sfxPlayer.PlayHit(impulse, f.Position);
+                    break;
+                }
+            }
+        }
+
         private void OnHit(FighterHit hit)
         {
             Director.RecordBump(hit.OtherId, hit.Impulse);
@@ -764,6 +799,16 @@ namespace SquishyBump.App
         {
             if (e.Kind == MatchEventKind.Respawn) Sound(Sfx.Respawn, LocalFighterPosition());
             if (e.Kind == MatchEventKind.RingOut) SplashFighter((ushort)e.FighterId);
+            if (sfxPlayer != null)
+            {
+                if (e.Kind == MatchEventKind.Countdown) sfxPlayer.PlayUi(e.Value == 0 ? UiCue.Go : UiCue.Tick);
+                if (e.Kind == MatchEventKind.MatchResult)
+                {
+                    sfxPlayer.DuckMusic();
+                    Sound(Sfx.Win, cameraRig != null ? cameraRig.transform.position : Vector3.zero);
+                }
+                if (e.Kind == MatchEventKind.SessionResult) sfxPlayer.PlayMusic(Music.Winner);
+            }
             if (e.Kind == MatchEventKind.Scoreboard || e.Kind == MatchEventKind.MatchResult || e.Kind == MatchEventKind.SessionResult)
             {
                 confirmedBoard = e.Standings;
@@ -834,7 +879,9 @@ namespace SquishyBump.App
                 velocity = clientView.Buffer.Newest?.Fighters.FirstOrDefault(f => f.Id == id).Velocity ?? Vector3.zero;
             }
             var visual = view.GetComponentInChildren<RollVisual>(true);
-            if (visual != null) WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer);
+            // Over water the splash sounds when the body reaches it; elsewhere, now.
+            if (visual == null || !WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer))
+                Sound(Sfx.FallOff, view.transform.position);
         }
 
         private void RefreshBoard()
@@ -902,16 +949,10 @@ namespace SquishyBump.App
             return fighters.Count > 0 ? fighters[0].Motor.transform.position : Vector3.zero;
         }
 
-        // Host: dash starts (motor flag rising edge). Every peer: whoosh when an H07 box comes within 2 m of the own fruit.
+        // Every peer: whoosh when an H07 box comes within 2 m of the own fruit.
         private void UpdateSounds()
         {
             if (sfxPlayer == null) return;
-            foreach (var f in fighters)
-            {
-                if (f.Out) continue;
-                if (f.Motor.IsDashing && dashing.Add(f.Id)) Sound(Sfx.Dash, f.Motor.transform.position);
-                else if (!f.Motor.IsDashing) dashing.Remove(f.Id);
-            }
             var me = LocalFighterPosition();
             foreach (var ground in hazardList.OfType<MovingGround>())
                 foreach (var box in ground.Boxes)

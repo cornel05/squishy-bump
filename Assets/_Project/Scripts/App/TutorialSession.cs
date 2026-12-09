@@ -33,6 +33,7 @@ namespace SquishyBump.App
         private float dashImpactPreview;
         private float demonstrationLead, lightComboSeconds;
         private bool lightFirstHitPending, incomingDashStarted, incomingDashHit, repayReady;
+        private SquishyBump.Presentation.AudioDirector sounds;
         private bool touchedToy, hitDashTarget, disposed, waitForDashRelease;
         public TutorialFlow Flow { get; }
         public bool PointerOverUi => panel.PointerOver;
@@ -43,7 +44,7 @@ namespace SquishyBump.App
             TrainingRingBounds bounds, GameObject normal, GameObject light, GameObject heavy, GameObject targetPrefab,
             CameraRig camera, Transform parent,
             Func<InputCommand> input, Action<bool> onFinished,
-            float levelForceScale = 1f, float levelSpeedScale = 1f, float levelDashHitScale = 1f)
+            float levelForceScale = 1f, float levelSpeedScale = 1f, float levelDashHitScale = 1f, SquishyBump.Presentation.AudioDirector audio = null)
         {
             forceScale = levelForceScale; speedScale = levelSpeedScale;
             app = owner; profile = data; arena = bounds; sample = input; finished = onFinished;
@@ -55,6 +56,7 @@ namespace SquishyBump.App
             dashTarget = UnityEngine.Object.Instantiate(targetPrefab, root.transform).GetComponent<PlayerMotor>();
             dashTarget.DashScale = forceScale; dashTarget.SpeedScale = speedScale;
             resolver.Register(DashTargetId, dashTarget);
+            sounds = audio;
             resolver.Hit += OnHit;
             dashTarget.gameObject.SetActive(false);
             var ball = new GameObject("Đồ chơi tập màu cam");
@@ -109,6 +111,7 @@ namespace SquishyBump.App
             if (dashTarget.gameObject.activeSelf) app.TrySimulate(dashTarget, TargetCommand(waitingForRepay));
             resolver.Step(Time.fixedDeltaTime);
             var fell = Outside(player.transform.position);
+            if (sounds != null && !beforeDash && player.IsDashing) sounds.Play(SquishyBump.Presentation.Sfx.Dash, player.transform.position);
             var dashEnded = beforeDash && !player.IsDashing;
             if (hitDashTarget || lightFirstHitPending || incomingDashHit) dashImpactPreview -= Time.fixedDeltaTime;
             if (lightComboSeconds > 0f) lightComboSeconds -= Time.fixedDeltaTime;
@@ -166,6 +169,7 @@ namespace SquishyBump.App
             player = UnityEngine.Object.Instantiate(prefab, root.transform).GetComponent<PlayerMotor>();
             playerRadius = player.GetComponent<SphereCollider>().radius;
             player.DashScale = forceScale; player.SpeedScale = speedScale;
+            if (sounds != null) sounds.Listen(player.GetComponentInChildren<SquishyBump.Presentation.RollVisual>());
             ResetPlayer();
             resolver.Register(PlayerId, player);
             if (camera != null) camera.Follow(player.transform);
@@ -214,6 +218,7 @@ namespace SquishyBump.App
         }
         private void OnHit(FighterHit hit)
         {
+            if (sounds != null && player != null) sounds.PlayHit(hit.Impulse, player.transform.position);
             if (Flow.Step == TutorialStep.NormalDash && !incomingDashHit &&
                 hit.ReceiverId == PlayerId && hit.OtherId == DashTargetId && dashTarget.IsDashing)
             {

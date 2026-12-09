@@ -13,7 +13,6 @@ namespace SquishyBump.Presentation
         private const float DropletSeconds = 0.7f;
         private const float DropletOutSpeed = 3.5f;
         private const float DropletUpSpeed = 6f;
-        private const float SplashPitch = 0.6f;
 
         private Transform water;
         private AudioDirector audioDirector;
@@ -24,10 +23,10 @@ namespace SquishyBump.Presentation
         private float splashAge = -1f;
 
         /// <summary>Does nothing in a level without water.</summary>
-        public static void Spawn(Transform body, Vector3 velocity, float gravity, AudioDirector audio)
+        public static bool Spawn(Transform body, Vector3 velocity, float gravity, AudioDirector audio)
         {
             var surface = GameObject.Find("Water");
-            if (surface == null || body == null) return;
+            if (surface == null || body == null) return false;
             var copy = Instantiate(body.gameObject, body.position, body.rotation);
             copy.transform.localScale = body.lossyScale;
             copy.SetActive(true);
@@ -38,6 +37,7 @@ namespace SquishyBump.Presentation
             splash.velocity = velocity;
             splash.gravity = gravity;
             splash.audioDirector = audio;
+            return true;
         }
 
         private void Update()
@@ -91,7 +91,7 @@ namespace SquishyBump.Presentation
                 var spread = i % 2 == 0 ? 1f : 0.5f;
                 dropVelocities[i] = around * (DropletOutSpeed * spread) + Vector3.up * (DropletUpSpeed * (1.5f - spread * 0.5f));
             }
-            if (audioDirector != null) audioDirector.Play(Sfx.SquishBump, at, 1f, SplashPitch);
+            if (audioDirector != null) audioDirector.Play(Sfx.FallOff, at);
         }
     }
 }

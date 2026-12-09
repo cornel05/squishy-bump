@@ -97,6 +97,7 @@ namespace SquishyBump.UI.Menus
             image.raycastTarget = true;
             image.gameObject.name = "Home";
             var button = image.gameObject.AddComponent<Button>();
+            UiSound.Add(button);
             button.onClick.AddListener(() => onClick());
             return button;
         }
@@ -212,6 +213,7 @@ namespace SquishyBump.UI.Menus
                 size.preferredWidth = Mathf.Max(300f, label.preferredWidth + 110f);
             }
             var button = go.GetComponent<Button>();
+            UiSound.Add(button);
             button.onClick.AddListener(() => onClick());
             return button;
         }
@@ -256,6 +258,7 @@ namespace SquishyBump.UI.Menus
             slider.minValue = min;
             slider.maxValue = max;
             slider.value = value;
+            UiSound.Add(slider);
             slider.onValueChanged.AddListener(v => onChange(v));
             return slider;
         }
@@ -281,6 +284,7 @@ namespace SquishyBump.UI.Menus
             }
             toggle.isOn = value;
             Look(value);
+            UiSound.Add(toggle);
             toggle.onValueChanged.AddListener(v => { Look(v); onChange(v); });
             return toggle;
         }
@@ -343,6 +347,7 @@ namespace SquishyBump.UI.Menus
             image.color = new Color(1f, 1f, 1f, 0f); // alpha 0 still takes clicks
             var button = rect.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
+            UiSound.Add(button);
             button.onClick.AddListener(() => onClick());
             return button;
         }

@@ -102,15 +102,33 @@ namespace SquishyBump.App
             perfSeconds = FrameStatsRecorder.ReadDuration(System.Environment.GetCommandLineArgs());
             SceneManager.sceneLoaded += OnSceneLoaded;
             bootstrap.Session.StateChanged += OnSessionStateChanged;
+            // One director for the whole run, so music carries across scenes.
+            var audioObject = new GameObject("Audio");
+            audioObject.transform.SetParent(transform, false);
+            Audio = audioObject.AddComponent<AudioDirector>();
+            Audio.Configure(setup.Presentation);
+            ApplyVolumes(bootstrap.Settings);
+            bootstrap.Settings.Changed += ApplyVolumes;
+            UiCues.Raised += Audio.PlayUi;
+        }
+
+        private void ApplyVolumes(GameSettings settings)
+        {
+            AudioListener.volume = settings.MasterVolume;
+            Audio.SetVolumes(settings.MusicVolume, settings.SfxVolume);
         }
 
         private void OnDestroy()
         {
+            if ((object)Audio != null) UiCues.Raised -= Audio.PlayUi; // Unity's == would skip a destroyed child
             DisposeTutorial();
             StopWaitingForScene();
             SceneManager.sceneLoaded -= OnSceneLoaded;
             if (bootstrap != null)
+            {
                 bootstrap.Session.StateChanged -= OnSessionStateChanged;
+                bootstrap.Settings.Changed -= ApplyVolumes;
+            }
         }
 
         /// <summary>Called after the opening cutscene, including when it is skipped.</summary>
@@ -233,6 +251,7 @@ namespace SquishyBump.App
                     : Match.Director.Placements.Select(p => new MatchStanding(p.FighterId, p.Rank, 0)).ToArray();
                 var characters = Match.Fighters.ToDictionary(f => (ulong)f.Id, f => (int)f.Fruit);
                 Overlay.ShowSessionResult(rows, id => setup.Roster[characters[id]].name, id => characters[id]);
+                Audio.PlayMusic(Music.Winner);
                 Overlay.ShowSinglePlayerSummary(singleRun.LevelsCleared, singleRun.Retries);
                 Overlay.OfferResultAction("Next", ReturnToLobby);
                 var leaders = rows.Where(row => row.Rank == 1).ToArray();
@@ -395,6 +414,12 @@ namespace SquishyBump.App
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            var arena = setup.Levels.FirstOrDefault(l => l.ScenePath == scene.path);
+            if (arena != null || scene.path == LobbyScenePath || scene.path == setup.MainMenuScene)
+            {
+                Audio.StopEffects();
+                Audio.PlayMusic(arena == null ? Music.Menu : arena.LevelNumber <= 2 ? Music.MatchEarly : Music.MatchLate);
+            }
             if (scene.path == LobbyScenePath && bootstrap.Session.CanSimulateGameplay) bootstrap.UnlockLanRoster();
             if (scene.path == setup.MainMenuScene) BuildMenu(scene);
             if (scene.path == LobbyScenePath)
@@ -403,7 +428,7 @@ namespace SquishyBump.App
                 { LoadMenu(); return; }
                 var go = new GameObject("Live 3D Lobby"); go.SetActive(false); SceneManager.MoveGameObjectToScene(go, scene);
                 Lobby = go.AddComponent<LobbyController>();
-                Lobby.Init(bootstrap, setup, singlePlayer, HostAddress(), LaunchLobby, LeaveToMenu);
+                Lobby.Init(bootstrap, setup, singlePlayer, HostAddress(), LaunchLobby, LeaveToMenu, Audio);
                 go.SetActive(true); return;
             }
             var level = setup.Levels.FirstOrDefault(l => l.ScenePath == scene.path);
@@ -435,7 +460,7 @@ namespace SquishyBump.App
             tutorialInput = new LocalPlayerInput(tutorialCamera, bootstrap.Saved.Bindings);
             Tutorial = new TutorialSession(bootstrap, setup.Tutorial, setup.Balance, bounds, normal, light, heavy, target,
                 tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial,
-                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
+                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale, Audio);
         }
 
         // Mouse stays in the window while practising; Esc frees it for the Skip button, a click elsewhere takes it back.
@@ -563,9 +588,7 @@ namespace SquishyBump.App
             Pause = hostObject.AddComponent<PauseMenu>();
             Pause.Init(bootstrap.Settings, singlePlayer);
             Match.AttachPause(Pause, singlePlayer, LeaveToMenu, singlePlayer ? RetrySinglePlayerNow : null);
-            Audio = hostObject.AddComponent<AudioDirector>();
-            Audio.Configure(setup.Presentation);
-            Match.AttachAudio(Audio);
+            Match.AttachAudio(Audio, setup.Presentation);
             Match.ConfigureFeedback(setup.Presentation.HitStopSeconds, setup.Presentation.WhooshDistance);
             Overlay = hostObject.AddComponent<MatchOverlay>();
             Overlay.Init();

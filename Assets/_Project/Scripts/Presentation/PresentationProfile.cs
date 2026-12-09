@@ -1,3 +1,4 @@
+using SquishyBump.Core;
 using UnityEngine;
 
 namespace SquishyBump.Presentation
@@ -57,6 +58,24 @@ namespace SquishyBump.Presentation
         [Header("SFX (GDD 12.7), in Sfx enum order")]
         [SerializeField] private AudioClip[] sfx;
 
+        [Header("Interface cues, in UiCue enum order")]
+        [SerializeField] private AudioClip[] ui;
+
+        [Header("Music, in Music enum order")]
+        [SerializeField] private AudioClip[] music;
+        [Tooltip("Music loudness under the effects.")]
+        [SerializeField] private float musicLevel = 0.6f;
+        [Tooltip("Share of the music loudness kept under the win jingle and the round results.")]
+        [SerializeField] private float musicDuck = 0.35f;
+
+        [Header("Derived sounds")]
+        [Tooltip("Lobby: metres walked per step sound.")]
+        [SerializeField] private float stepStride = 1.4f;
+        [Tooltip("Client bumps: slack added to the two radii, metres.")]
+        [SerializeField] private float clientBumpReach = 0.4f;
+        [Tooltip("Client bumps: smallest impulse (N·s) that makes a sound.")]
+        [SerializeField] private float clientBumpMinImpulse = 20f;
+
         [Header("Frame performance targets (GDD 10.6)")]
         [SerializeField] private float perfMedianFps;
         [SerializeField] private float perfP95Milliseconds;
@@ -69,6 +88,13 @@ namespace SquishyBump.Presentation
         public float SquishTopImpulse => squishTopImpulse;
         public float WhooshDistance => whooshDistance;
         public AudioClip Clip(Sfx id) => sfx != null && (int)id < sfx.Length ? sfx[(int)id] : null;
+        public AudioClip Clip(UiCue id) => ui != null && (int)id < ui.Length ? ui[(int)id] : null;
+        public AudioClip Clip(Music id) => music != null && (int)id < music.Length ? music[(int)id] : null;
+        public float MusicLevel => musicLevel;
+        public float MusicDuck => musicDuck;
+        public float StepStride => stepStride;
+        public float ClientBumpReach => clientBumpReach;
+        public float ClientBumpMinImpulse => clientBumpMinImpulse;
         public Vector2 SquashScale => squashScale;
         public float SquashSeconds => squashSeconds;
         public float LandingSpeed => landingSpeed;
