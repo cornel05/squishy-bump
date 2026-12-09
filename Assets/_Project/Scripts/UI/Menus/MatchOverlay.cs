@@ -344,6 +344,7 @@ namespace SquishyBump.UI.Menus
             copy.transform.localScale = model.transform.lossyScale;
             var renderers = copy.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0) return;
+            copy.AddComponent<PortraitAnimator>();
             var bounds = renderers[0].bounds;
             foreach (var r in renderers) bounds.Encapsulate(r.bounds);
 
