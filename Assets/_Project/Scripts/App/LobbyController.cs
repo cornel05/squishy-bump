@@ -44,7 +44,7 @@ namespace SquishyBump.App
         private readonly Dictionary<ulong, Avatar> avatars = new();
         private readonly Dictionary<ulong, InputInbox> inboxes = new();
         private Material neutralMaterial;
-        private bool launching;
+        private bool launching, popupWasOpen;
         public LobbyCoordinator Coordinator => coordinator;
         public IReadOnlyDictionary<ulong, PlayerMotor> Motors => avatars.ToDictionary(p => p.Key, p => p.Value.Motor);
         public void Init(GameplayBootstrap owner, MatchSetup data, bool isSingle, string hostAddress,
@@ -221,7 +221,11 @@ namespace SquishyBump.App
         private void Update()
         {
             if (input == null || app == null) return;
-            if (input.MenuPressed) Cursor.lockState = CursorLockMode.None;
+            if (input.MenuPressed)
+            {
+                if (panel.ConsoleOpen) panel.CloseConsole(); // Esc closes the popup first
+                else Cursor.lockState = CursorLockMode.None;
+            }
             if (Cursor.lockState == CursorLockMode.Locked) input.UpdateLook();
             if (!app.Session.CanSimulateGameplay && buffer.Newest != null)
             {
@@ -237,6 +241,11 @@ namespace SquishyBump.App
             HearSteps();
             panel.Show(coordinator.State, LocalId, address, Mathf.RoundToInt(setup.Balance.FixedStepHz),
                 i => setup.Roster[i].name, AtDesk());
+            // The desk popup needs the mouse: free it as it opens, lock the camera look again as it closes.
+            var popup = panel.ConsoleOpen;
+            if (popup) Cursor.lockState = CursorLockMode.None;
+            else if (popupWasOpen) Cursor.lockState = CursorLockMode.Locked;
+            popupWasOpen = popup;
             panel.SetHighlightedStand(NearestStand());
         }
         // Own fighter only: one soft step per stride walked.
