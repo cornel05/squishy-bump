@@ -99,7 +99,7 @@ namespace SquishyBump.UI
             UiFactory.Hotspot(Root, "Start", Sheet, 152, 412, 440, 700, () => StartRequested?.Invoke());
             UiFactory.Hotspot(Root, "Start arrow", Sheet, 1938, 658, 2050, 770, () => StartRequested?.Invoke());
             UiFactory.Hotspot(Root, "Close", Sheet, 1938, 360, 2050, 472, () => CloseRequested?.Invoke());
-            Cross("Close popup", Root, 1892, 130, 1968, 206, () => CloseRequested?.Invoke()); // top right, apart from the MAP tab
+            Cross("Close popup", Root, 1926, 36, 2064, 174, () => CloseRequested?.Invoke()); // centred on the purple outer rim at the top right, apart from the MAP tab
             Cross("Back to setup", mapPage, 1632, 222, 1704, 282, () => ShowTab(false));
             ShowTab(false);
         }
@@ -169,10 +169,8 @@ namespace SquishyBump.UI
             UiFactory.Slice(fieldImage, "lobby_row", 1f);
             var open = field.gameObject.AddComponent<Button>();
             UiSound.Add(open);
-            value = UiFactory.SheetText(field, "Value", new Vector2(164, 48), 8, 0, 124, 48, "6", 34, TextAnchor.MiddleCenter);
+            value = UiFactory.SheetText(field, "Value", new Vector2(164, 48), 0, 0, 164, 48, "6", 34, TextAnchor.MiddleCenter);
             value.color = UiFactory.Ink;
-            var arrow = UiFactory.SheetText(field, "Arrow", new Vector2(164, 48), 124, 0, 160, 48, ">", 30);
-            arrow.color = UiFactory.Ink; arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             const float item = 50f;
             var count = LobbyState.MaxCapacity - LobbyState.MinCapacity + 1;
             var popup = list = UiFactory.PxRect(Root, "Capacity list", Sheet, 804, 882 - count * item - 8, 968, 876);
