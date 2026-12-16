@@ -153,6 +153,30 @@ cho HUD và test; giữ bản stash WIP trước khi cập nhật main.
 Các ca này chưa chứng minh LAN nhiều máy, toàn bộ Rank, hoặc bố cục trên mọi tỉ lệ
 màn hình; không nâng trạng thái T07/T15 từ bằng chứng HUD.
 
+## T07 · Trận idle L1–L5, cả hai luật (16/12/2026)
+
+Commit test `f4b112b`, nhánh `feat/SB-16-t07-evidence`. Đường chạy: `LevelLauncher.StartSinglePlayer` nạp scene
+thật, test bỏ toàn bộ bot trước khi trận bắt đầu, không gửi input, `timeScale` 8. Mỗi ca kiểm: có đúng một
+`MatchResult` không muộn hơn 150 s; mỗi quả có đúng một hạng; survivor xếp theo số mạng rồi khoảng cách XZ tới tâm
+(dung sai 0,05 m); quả bị loại sau xếp trên, cùng tick đồng hạng. L1 kiểm thêm vành ngoài của H01 đã rụng và có
+quả rơi.
+
+| Level | Survival: kết thúc / survivor / lần rơi | Rank: kết thúc / survivor / lần rơi |
+|---|---|---|
+| L1 | 106,25 s / 0 / 6 | 106,25 s / 0 / 6 |
+| L2 | 37,15 s / 1 / 5 | 150,00 s / 5 / 11 |
+| L3 | 150,00 s / 4 / 2 | 150,00 s / 5 / 3 |
+| L4 | 17,93 s / 1 / 5 | 92,83 s / 1 / 17 |
+| L5 | 76,80 s / 1 / 5 | 127,78 s / 1 / 17 |
+
+Số liệu là một lượt, seed ngẫu nhiên (`TestResults/T07-L*-*.log`, không commit). Trên L1 cả 6 quả rơi trong lượt
+này nên L1 không kiểm được thứ tự survivor theo khoảng cách; L2 Rank và L3 kiểm phần đó.
+
+`tools/verify.ps1 -PlayMode`: EditMode 500/500; PlayMode 136 đạt, **2 lỗi**, 2 skip; 0 cảnh báo compile →
+**VERIFY: FAIL**. Hai lỗi là `BotAcceptanceTests.AI6_D4MovingGround…` (né 9/37) và `AI6_D5MovingGround…`
+(né 19/30), ngưỡng 70%. Chạy lọc riêng AI6 (không chạy `IdleMatchTests`) vẫn lỗi: D4 9/37, D5 23/42. Lỗi thuộc
+module AI, chưa sửa. Chưa có lượt chơi tay, LAN nhiều máy hoặc Windows player cho T07.
+
 ## Commands
 
 | What | Command | Output |
@@ -262,11 +286,11 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T04 | Một phần (luồng tự động) | 24/11/2026 | SB-26, nền `1dd3328` | Codex | `SinglePlayerRunTests`: scene thật L1–L5, bot chạy, retry thua/hòa giữ ID/nhân vật/tier/seed, summary5/5 và retry2; Windows Player4/4. Fixture điều khiển outcome qua kill plane, chưa phải lượt chơi Survival hoàn chỉnh do người thật điều khiển chống bot. [Báo cáo và bằng chứng](testing/sb26-single-run.md). |
 | T05 | pass (PlayMode tự động) | 22/11/2026 | PR #101, gameplay `c1824dd` | Codex | `RankRunTests` 8/8. Chạy riêng từng level, số lần rơi/hồi sinh/điểm: L1 18/12/7, L2 15/10/6, L3 17/12/13, L4 17/12/3, L5 17/11/4. Cả năm đạt mục 1–4, 6a (hạng trận), 6b (hạng phiên) và 7, kết thúc trước mốc đóng hồi sinh. Ca 2 quả kiểm mục 5: L1 rơi tick 6301 sau mốc 6300, L2 rơi tick 9000 cùng tick hết giờ. Cả hai ca xác nhận hồi sinh trước mốc, loại cả quả còn mạng sau khi cửa đóng và đồng hạng trận khi rơi cùng tick. Một host đi L1→L5 qua `LevelLauncher.LoadLevel`, đạt 6a mỗi màn và 6b sau L5, tổng 84/56/35 trong lượt verify. Fixture gọi loader giữa các trận. Đồng hạng phiên và xếp hạng nhiều quả sống khi hết giờ được kiểm bằng EditMode. L3/L5 chưa có lượt rơi do chạm đã hết hạn. Bằng chứng `TestResults/T05.xml`, `T05-L*.log`, `T05-Session*.log`, `T05-Close-L*.log`. Verify 223 EditMode, 54 PlayMode, 0 cảnh báo C#. Check repo PASS. |
 | T06 | not run | | | | |
-| T07 | Một phần | 15/11/2026 | Nhánh SB-16 | Minh Nhật | EditMode kiểm chứng chính sách Survival L2–L5 tại 150 giây. L1 dùng mẫu rơi được cấp trong PlayMode. Chờ chạy đủ năm scene với cả hai luật và H01. |
+| T07 | pass (PlayMode tự động) | 16/12/2026 | `f4b112b` (nền `2d23708`) | Duy / Claude | `IdleMatchTests` 10/10: scene thật L1–L5 × Survival và Rank, 6 quả không input, không bot, H01 thật trên L1. Survivor xếp theo khoảng cách XZ tới tâm (D52 thay Wobble). [Chi tiết](#t07--trận-idle-l1l5-cả-hai-luật-16122026). |
 | T08 | Đạt trong PlayMode | 15/11/2026 | Nhánh SB-16 | Minh Nhật | `SurvivalArenaTests.T08_LastTwoFallOnSameTick_DrawAndRetrySameSeed` đưa hai quả qua kill plane L1 cùng tick. Cả hai hạng 1, chơi lại cùng roster và seed. |
 | T09 | not run | | | | |
 | T10 | pass (Native PlayMode, 120 s mô phỏng) | 21/11/2026 | SB-44 / base `c293fe1` | Codex | 61 collider thật; kiểm tra từng tick ≥37 và BFS; xem bằng chứng bên dưới. |
-| T11 | Một phần — Survival loopback + Rank EditMode đạt | 24/11/2026 | SB-30 trên `main` | Codex / Duy | Peer gửi input rồi rớt; loại ở tick host, motor dừng, trận tiếp tục, lobby mở lại admission; Rank giữ điểm/không respawn trong EditMode; LAN riêng máy chưa chạy. |
+| T11 | pass (PlayMode loopback) | 16/12/2026 | SB-30 / `b6b6c91` | Đình Duy / Antigravity | Survival và Rank PlayMode loopback đạt: loại đúng tick `PeerLeft`, giữ hạng/điểm đến kết quả, nút `Next` của host đưa về lobby (`ReturnToLobby`) giữ phiên và client rớt vào lại được. LAN nhiều máy riêng kiểm tra trong M2/T06. |
 | T12 | pass (PlayMode loopback) | 21/11/2026 | SB-20 recovery, base `39bfc7f` | Codex | Client L1 về MainMenu và hiện thông báo khi host đóng phiên. |
 | T13 | PASS tự động A.7 (Editor) | 25/11/2026 | 020bfb0 + SB47 source manifest | Nhật / Codex | [Báo cáo và XML](testing/sb47-bot-difficulty.md); 10/10 ca AI, chưa merge PR |
 | T13 | PASS tự động A.7 (Editor) | 08/12/2026 | SB-89 (D111), nền `56ad742` | Duy / Claude | `BotAcceptanceTests` + `NavigationArenaTests` 13/13. AI-3 16/20; AI-4 15, 12, 14, 15/20; AI-5 0,67–0,71 ms; AI-6 D4 15/19, D5 31/39. D5–D1, D5–D4, D2–D1 nằm đúng ngưỡng. |
@@ -641,6 +665,12 @@ Build Windows x64 release đạt: 0 errors, 857 MB; repo checker PASS (0 problem
 
 - Hợp nhất PR #96 với `main`: dùng chung `StubSessionService.AcceptingPlayers` (`GameplayBootstrap.LockLanRoster` / `UnlockLanRoster`), bỏ `ISessionAdmission`; gom phát `MatchEvent.Elimination` về `MatchDirector` cho cả Survival và Rank (không respawn, không cộng ring-out credit, giữ nguyên điểm đã ghi).
 - Kiểm thử: `SurvivalMatchTests` (đã cập nhật sang `GameEventHub`), `RankMatchTests.Disconnect_EliminatesWithoutRespawnOrCreditAndKeepsScore`, `SyncTests`, `MenuFlowTests.T11_ClientLeaves_RemoteInputStopsAndLobbyReopensAdmission` (loopback). Chưa chạy LAN 2 máy riêng.
+
+### SB-30 — bổ sung T11 Rank loopback (16/12/2026)
+
+- Ca `MenuFlowTests.T11_RankClientLeaves_KeepsPlacementAndPointsAndCanRejoinLobby` dùng một host và hai client Unity Transport cùng máy. Fixture đặt roster Rank và tạo ring-out qua luật host để có điểm trước khi client rớt. Ca kiểm tra loại tại tick host kế tiếp sau `PeerLeft`, không respawn/không ring-out, giữ hạng và điểm đến kết quả, trận tiếp tục, client còn lại vẫn kết nối và client đã rớt vào lại được khi lobby mở.
+- Sửa lỗi nút `Next` trên màn kết quả LAN Rank (`MatchHost.cs:886`, `LevelLauncher.cs:585`): trước khi sửa, `Next` gọi `LeaveToMenu` (đóng phiên host); sau khi sửa, `ConfigureRank` truyền `ReturnToLobby` cho host và `null` cho client (khớp D118 và LAN Survival). Ca `T11_RankClientLeaves_KeepsPlacementAndPointsAndCanRejoinLobby` được đổi sang bấm nút `Next` thật trên `MatchOverlay`: chạy đỏ trước khi sửa (`TestResults/T11BeforeFix.xml`, 0 pass / 1 fail vì nạp `MainMenu` thay `Lobby`) và đạt sau khi sửa.
+- Sau khi gộp `origin/main` (`31950f1`), `tools/verify.ps1 -PlayMode` trên `b6b6c91`: **VERIFY: PASS** (`Compile: OK (0 warnings)`), EditMode **504 pass, 0 fail, 0 skip**, PlayMode **129 pass, 0 fail, 2 skip** (2 ca WindowsPlayer-only). Cả hai ca T11 loopback (Survival, Rank) và T12 host-loss đều pass. `python tools/check_repo.py` PASS (0 problems). LAN nhiều PC riêng chưa chạy trong đợt này (thuộc T06/M2).
 
 ### SB-78 — gắn Creative map assets L1–L5 & direct launch (24/11/2026)
 
