@@ -266,7 +266,7 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T08 | Đạt trong PlayMode | 15/11/2026 | Nhánh SB-16 | Minh Nhật | `SurvivalArenaTests.T08_LastTwoFallOnSameTick_DrawAndRetrySameSeed` đưa hai quả qua kill plane L1 cùng tick. Cả hai hạng 1, chơi lại cùng roster và seed. |
 | T09 | not run | | | | |
 | T10 | pass (Native PlayMode, 120 s mô phỏng) | 21/11/2026 | SB-44 / base `c293fe1` | Codex | 61 collider thật; kiểm tra từng tick ≥37 và BFS; xem bằng chứng bên dưới. |
-| T11 | Một phần — Survival loopback + Rank EditMode đạt | 24/11/2026 | SB-30 trên `main` | Codex / Duy | Peer gửi input rồi rớt; loại ở tick host, motor dừng, trận tiếp tục, lobby mở lại admission; Rank giữ điểm/không respawn trong EditMode; LAN riêng máy chưa chạy. |
+| T11 | Một phần — Survival và Rank PlayMode loopback đạt | 16/12/2026 | SB-30 / `a052769` | Codex | Rank giữ hạng/điểm đến kết quả và client vào lại sau khi fixture gọi `ReturnToLobby`. Nút `Next` của LAN Rank đóng phiên. LAN riêng máy chưa chạy. |
 | T12 | pass (PlayMode loopback) | 21/11/2026 | SB-20 recovery, base `39bfc7f` | Codex | Client L1 về MainMenu và hiện thông báo khi host đóng phiên. |
 | T13 | PASS tự động A.7 (Editor) | 25/11/2026 | 020bfb0 + SB47 source manifest | Nhật / Codex | [Báo cáo và XML](testing/sb47-bot-difficulty.md); 10/10 ca AI, chưa merge PR |
 | T13 | PASS tự động A.7 (Editor) | 08/12/2026 | SB-89 (D111), nền `56ad742` | Duy / Claude | `BotAcceptanceTests` + `NavigationArenaTests` 13/13. AI-3 16/20; AI-4 15, 12, 14, 15/20; AI-5 0,67–0,71 ms; AI-6 D4 15/19, D5 31/39. D5–D1, D5–D4, D2–D1 nằm đúng ngưỡng. |
@@ -641,6 +641,12 @@ Build Windows x64 release đạt: 0 errors, 857 MB; repo checker PASS (0 problem
 
 - Hợp nhất PR #96 với `main`: dùng chung `StubSessionService.AcceptingPlayers` (`GameplayBootstrap.LockLanRoster` / `UnlockLanRoster`), bỏ `ISessionAdmission`; gom phát `MatchEvent.Elimination` về `MatchDirector` cho cả Survival và Rank (không respawn, không cộng ring-out credit, giữ nguyên điểm đã ghi).
 - Kiểm thử: `SurvivalMatchTests` (đã cập nhật sang `GameEventHub`), `RankMatchTests.Disconnect_EliminatesWithoutRespawnOrCreditAndKeepsScore`, `SyncTests`, `MenuFlowTests.T11_ClientLeaves_RemoteInputStopsAndLobbyReopensAdmission` (loopback). Chưa chạy LAN 2 máy riêng.
+
+### SB-30 — bổ sung T11 Rank loopback (16/12/2026)
+
+- Ca `MenuFlowTests.T11_RankClientLeaves_KeepsPlacementAndPointsAndCanRejoinLobby` dùng một host và hai client Unity Transport cùng máy. Fixture đặt roster Rank và tạo ring-out qua luật host để có điểm trước khi client rớt. Ca kiểm tra loại tại tick host kế tiếp sau `PeerLeft`, không respawn/không ring-out, giữ hạng và điểm đến kết quả, trận tiếp tục, client còn lại vẫn kết nối và client đã rớt vào lại được khi lobby mở.
+- Fixture gọi trực tiếp `LevelLauncher.ReturnToLobby` sau kết quả. Nút `Next` của kết quả LAN Rank hiện đi qua `LeaveToMenu` và đóng phiên host, nên T11 vẫn Một phần. GDD §14.3 không yêu cầu hai PC cho riêng T11. Nghiệm thu LAN nhiều PC của mốc M2 vẫn chưa chạy trong đợt này.
+- `tools/verify.ps1 -PlayMode` trên `a052769`: **VERIFY: FAIL**. EditMode **500 pass, 0 fail, 0 skip**. PlayMode **127 pass, 2 fail, 2 skip**. Cả hai ca T11 loopback (Survival, Rank) và T12 host-loss đều pass. Hai ca AI6 MovingGround fail tại `BotAcceptanceTests.cs:258` (D4 tránh 9/37, D5 tránh 19/30, ngưỡng ≥70%). Không có lỗi/cảnh báo biên dịch C# trong `Assets/`. `python tools/check_repo.py` PASS (0 problems).
 
 ### SB-78 — gắn Creative map assets L1–L5 & direct launch (24/11/2026)
 
