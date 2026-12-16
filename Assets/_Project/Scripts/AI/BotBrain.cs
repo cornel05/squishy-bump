@@ -32,6 +32,8 @@ namespace SquishyBump.AI
         private static readonly float[] JumpCheckPoints = { 0.4f, 0.6f, 0.8f, 1f };
         // Sai số tới waypoint bằng 1/10 ô 1 m, tách khỏi ngưỡng tiến bộ anti-stuck 0,5 m.
         private const float WaypointArrivalMeters = 0.1f;
+        // D4+ obstacle-box sweep: look-ahead past the sensed age, and the sample spacing (box moves < 0.2 m per step).
+        private const float BoxSweepSeconds = 1f, BoxSweepStepSeconds = 0.1f;
         private const float MinimumSideSpeed = 0.1f; // m/s: bỏ nhiễu khi chọn hướng né, độc lập khoảng tới waypoint.
         private sealed class Sense
         {
@@ -56,7 +58,8 @@ namespace SquishyBump.AI
         private Vector2 move;
         private float yaw;
         private bool dash, jump;
-        private IBotNavigationSnapshot previousNavigation, observedNavigation;
+        private IBotNavigationSnapshot previousNavigation, observedNavigation, hazardView;
+        private readonly List<BotHazardWarning> sweptWarnings = new();
         private uint sequence;
         private bool chargeObserved;
         private float chargeAt;
@@ -166,11 +169,12 @@ namespace SquishyBump.AI
         {
             warningAge = sensed.Navigation is ITimedBotNavigationSnapshot timed && !float.IsNaN(playingClock) ?
                 Mathf.Max(0, playingClock - timed.CapturedAtSeconds) : 0;
-            if (sensed.Navigation != null)
-                Navigation = new DangerMap(sensed.Navigation, profile.EdgeMarginMeters, profile.Awareness,
-                    profile.Tier >= 3 ? profile.IceEdgeMarginMultiplier : 1f, warningAge);
             if (!ReferenceEquals(observedNavigation, sensed.Navigation))
             { previousNavigation = observedNavigation; observedNavigation = sensed.Navigation; }
+            hazardView = sensed.Navigation == null ? null : profile.Tier >= 4 ? SweepObstacleBoxes() : sensed.Navigation;
+            if (sensed.Navigation != null)
+                Navigation = new DangerMap(hazardView, profile.EdgeMarginMeters, profile.Awareness,
+                    profile.Tier >= 3 ? profile.IceEdgeMarginMultiplier : 1f, warningAge);
             jump = ShouldJumpObstacle();
             BotFighter? self = null;
             foreach (var fighter in sensed.Fighters) if (fighter.Id == id) self = fighter;
@@ -216,7 +220,7 @@ namespace SquishyBump.AI
                 var opposingSpeed = Mathf.Max(0, -Vector3.Dot(actVelocity, escapeDirection.normalized));
                 var escapeSeconds = profile.ReactionDelaySeconds + 1f / profile.DecisionRateHz +
                     opposingSpeed / acceleration + Mathf.Sqrt(2 * escapeDirection.magnitude / acceleration);
-                foreach (var warning in sensed.Navigation.Warnings)
+                foreach (var warning in hazardView.Warnings)
                     if ((warning.Awareness & profile.Awareness) != 0 &&
                         DangerMap.ContainsExpanded(warning, actPosition, ownClass.Radius) &&
                         warning.SecondsUntilImpact - warningAge <= escapeSeconds)
@@ -436,14 +440,66 @@ namespace SquishyBump.AI
             return Navigation.Walkable(Navigation.CellAt(point)) && EdgeClearance(point) >= ownClass.Radius;
         }
 
-        private bool ShouldJumpObstacle()
+        /// <summary>Observed angular velocity (deg/s about the arena centre) of an obstacle box, from the nearest box
+        /// in the previous snapshot; 0 without two timed snapshots. Bots see only motion, never the ring schedule.</summary>
+        private float ObservedBoxYawRate(BotHazardWarning warning)
         {
-            if (profile.Tier < 4 || ownClass == null || balance == null || sensed.Navigation == null) return false;
-            // Begin the jump before the projected overlap, using only observed box motion.
-            var lead = balance.JumpSpeed / balance.Gravity;
+            if (!(observedNavigation is ITimedBotNavigationSnapshot now) || !(previousNavigation is ITimedBotNavigationSnapshot before) ||
+                now.CapturedAtSeconds <= before.CapturedAtSeconds) return 0;
+            var nearest = float.PositiveInfinity; var prior = warning.Center;
+            foreach (var old in previousNavigation.Warnings)
+                if (old.Awareness == warning.Awareness && old.Shape == warning.Shape &&
+                    (old.Center - warning.Center).sqrMagnitude < nearest)
+                { nearest = (old.Center - warning.Center).sqrMagnitude; prior = old.Center; }
+            var center = new Vector2(sensed.Center.x, sensed.Center.z);
+            Vector2 a = prior - center, b = warning.Center - center;
+            if (float.IsPositiveInfinity(nearest) || a.sqrMagnitude < 0.01f || b.sqrMagnitude < 0.01f) return 0;
+            return Mathf.DeltaAngle(Mathf.Atan2(a.x, a.y) * Mathf.Rad2Deg, Mathf.Atan2(b.x, b.y) * Mathf.Rad2Deg) /
+                (now.CapturedAtSeconds - before.CapturedAtSeconds);
+        }
+
+        // D4+: each box also marks where its observed rotation carries it in the next second, so the danger map,
+        // escape goals and Evade see the sweep before contact (box arrives in SecondsUntilImpact - warningAge).
+        private IBotNavigationSnapshot SweepObstacleBoxes()
+        {
+            sweptWarnings.Clear();
+            sweptWarnings.AddRange(sensed.Navigation.Warnings);
+            var center = new Vector2(sensed.Center.x, sensed.Center.z);
             foreach (var warning in sensed.Navigation.Warnings)
             {
                 if (warning.Awareness != BotAwareness.ObstacleBoxes) continue;
+                var rate = ObservedBoxYawRate(warning);
+                if (Mathf.Abs(rate) < 0.01f) continue;
+                for (var ahead = BoxSweepStepSeconds; ahead <= warningAge + BoxSweepSeconds + 0.0001f; ahead += BoxSweepStepSeconds)
+                {
+                    var turn = Quaternion.Euler(0, rate * ahead, 0) * new Vector3(warning.Center.x - center.x, 0, warning.Center.y - center.y);
+                    sweptWarnings.Add(new BotHazardWarning(warning.Awareness, warning.Shape, center + new Vector2(turn.x, turn.z),
+                        warning.Size, warning.YawDegrees + rate * ahead, warning.SecondsUntilImpact + ahead, warning.TopMeters));
+                }
+            }
+            return new WarningView(sensed.Navigation, sweptWarnings);
+        }
+
+        private sealed class WarningView : IBotNavigationSnapshot
+        {
+            private readonly IBotNavigationSnapshot floor;
+            public WarningView(IBotNavigationSnapshot floor, IReadOnlyList<BotHazardWarning> warnings) { this.floor = floor; Warnings = warnings; }
+            public int Width => floor.Width;
+            public int Height => floor.Height;
+            public Vector2 Origin => floor.Origin;
+            public BotTerrainCell Cell(int index) => floor.Cell(index);
+            public IReadOnlyList<BotHazardWarning> Warnings { get; }
+        }
+
+        private bool ShouldJumpObstacle()
+        {
+            if (profile.Tier < 4 || ownClass == null || balance == null || sensed.Navigation == null) return false;
+            // Begin the jump before the projected overlap, using only observed box motion. A box at least as tall
+            // as the jump apex is left to Evade: the jump would keep the bot in its path.
+            var lead = balance.JumpSpeed / balance.Gravity;
+            foreach (var warning in sensed.Navigation.Warnings)
+            {
+                if (warning.Awareness != BotAwareness.ObstacleBoxes || warning.TopMeters >= balance.JumpApexMeters) continue;
                 var velocity = Vector2.zero;
                 if (observedNavigation is ITimedBotNavigationSnapshot now && previousNavigation is ITimedBotNavigationSnapshot before &&
                     now.CapturedAtSeconds > before.CapturedAtSeconds)
@@ -588,7 +644,7 @@ namespace SquishyBump.AI
                 var point = Navigation.Position(cell);
                 if (FlatDistance(actPosition, point) > 4f) return false;
                 if (leaveKnownWarnings)
-                    foreach (var warning in sensed.Navigation.Warnings)
+                    foreach (var warning in hazardView.Warnings)
                         if ((warning.Awareness & profile.Awareness) != 0 &&
                             DangerMap.ContainsExpanded(warning, actPosition, ownClass.Radius) &&
                             DangerMap.ContainsExpanded(warning, point, ownClass.Radius + WaypointArrivalMeters))
@@ -670,9 +726,9 @@ namespace SquishyBump.AI
         }
         private float KnownHazardDanger(Vector3 position, float padding)
         {
-            if (sensed.Navigation == null) return 0;
+            if (hazardView == null) return 0;
             var danger = 0f;
-            foreach (var warning in sensed.Navigation.Warnings)
+            foreach (var warning in hazardView.Warnings)
                 if ((warning.Awareness & profile.Awareness) != 0 && DangerMap.ContainsExpanded(warning, position, padding))
                     danger = Mathf.Max(danger, Mathf.Clamp01(1 - (warning.SecondsUntilImpact - warningAge) / 2f));
             return danger;
