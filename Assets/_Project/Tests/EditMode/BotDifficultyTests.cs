@@ -297,13 +297,59 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(jumpedBeforeContact, Is.EqualTo(jumps), "Box starts 2m away and moves at 2m/s; physical contact starts at 0.5s.");
         }
 
+        // SB-100: L2 tumblers are taller than the 1.2 m jump apex, so a jump keeps the bot in the box's path.
+        [TestCase(4)] [TestCase(5)]
+        public void ObservedApproachingBoxTallerThanJumpApex_D4AndD5DoNotJump(int tier)
+        {
+            var own = Load<ClassProfile>("Classes/Normal");
+            var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass) };
+            var jumped = false;
+            for (var i = 0; i < 30; i++)
+                jumped |= brain.Step(true, true, true, false, false, Vector3.zero, 0, Vector3.zero, 9, fighters, 1f / 60,
+                    new ApproachingBoxFloor(i / 60f, 2f), playingSeconds: i / 60f).Jump;
+            Assert.That(jumped, Is.False);
+        }
+
+        // SB-100: a ring box turning towards a standing bot reaches it in 0.7 s; D4+ read the observed rotation and
+        // evade before the box's current footprint is anywhere near them.
+        [TestCase(4)] [TestCase(5)]
+        public void RingBoxTurningTowardsBot_D4AndD5EvadeBeforeContact(int tier)
+        {
+            var own = Load<ClassProfile>("Classes/Normal");
+            var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            var position = Quaternion.Euler(0, 22, 0) * Vector3.forward * 5;
+            var fighters = new[] { new BotFighter(1000, position, Vector3.zero, true, own.Mass) };
+            for (var i = 0; i < 30; i++)
+                brain.Step(true, true, true, false, false, position, 0, Vector3.zero, 9, fighters, 1f / 60,
+                    new TurningBoxFloor(i / 60f), playingSeconds: i / 60f);
+            Assert.That(brain.State, Is.EqualTo(BotState.Evade));
+        }
+
+        private sealed class TurningBoxFloor : ITimedBotNavigationSnapshot
+        {
+            public TurningBoxFloor(float time)
+            {
+                CapturedAtSeconds = time;
+                var center = Quaternion.Euler(0, 15 * time, 0) * Vector3.forward * 5;
+                Warnings = new[] { new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box,
+                    new Vector2(center.x, center.z), new Vector2(0.5f, 0.5f), 15 * time, 0, 2f) }; // too tall to jump
+            }
+            public int Width => 17;
+            public int Height => 17;
+            public Vector2 Origin => new(-8, -8);
+            public float CapturedAtSeconds { get; }
+            public BotTerrainCell Cell(int index) => new(true, false, 4);
+            public IReadOnlyList<BotHazardWarning> Warnings { get; }
+        }
+
         private sealed class ApproachingBoxFloor : ITimedBotNavigationSnapshot
         {
-            public ApproachingBoxFloor(float time)
+            public ApproachingBoxFloor(float time, float top = 0)
             {
                 CapturedAtSeconds = time;
                 Warnings = new[] { new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box,
-                    new Vector2(2 - 2 * time, 0), new Vector2(0.5f, 0.5f), 0, 0) };
+                    new Vector2(2 - 2 * time, 0), new Vector2(0.5f, 0.5f), 0, 0, top) };
             }
             public int Width => 17;
             public int Height => 17;
