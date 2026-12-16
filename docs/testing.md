@@ -246,6 +246,20 @@ the level, so the sample includes the opening countdown.
 - Use L5 Chaos Core with the prescribed roster and measure bot logic before updating T14.
   This L3 run measured frame time only. Some objects at the edge of the scene appeared magenta in the Windows player.
 
+## T14 L5 Chaos Core performance measurement for SB-52 (#43)
+
+16/12/2026 · Windows x64 v0.1.0, build commit `ff66bec` (`tools/build-windows.ps1`: 0 errors, 4,092 MB) ·
+Windows 11 Home Single Language, 32 GB RAM (31.6 GB usable), Intel Core i7-12700H, NVIDIA GeForce RTX 4050 Laptop GPU ·
+1920 × 1080 Windowed (`-screen-width 1920 -screen-height 1080 -screen-fullscreen 0`), Quality `PC`, `vSyncCount = 0`, `targetFrameRate = -1` (uncapped).
+
+- Command: `SquishyBump.exe -level 5 -rule survival -bot-tier 5 -perf 600 -perf-matches 3 -perf-dir TestResults/perf-t14 -logFile Logs/t14-player.log -screen-width 1920 -screen-height 1080 -screen-fullscreen 0` (L5 Chaos Core, 1 idle slot + 5 D5 bots, 3 matches).
+- Match 1: 61.92 s, 24,371 frames, 0 overwritten · median **454.79 FPS**, p95 **4.258 ms**.
+- Match 2: 48.99 s, 20,315 frames, 0 overwritten · median **469.86 FPS**, p95 **3.889 ms**.
+- Match 3: 33.09 s, 13,393 frames, 0 overwritten · median **449.60 FPS**, p95 **3.860 ms**.
+- Pooled (3 matches): **58,079 frames** over 144.00 s · median **457.62 FPS**, p95 **4.048 ms** (passes GDD 10.6: ≥ 60 FPS median, ≤ 25 ms p95).
+- Window state: visible and unminimized on 30/30 5 s checks; foreground focus (`GetForegroundWindow`) matched on 1/30 checks, so sustained focus during the unattended run is not guaranteed.
+- Capture files (local, untracked): `TestResults/perf-t14/*.{csv,txt}`, `Logs/t14-player.log`.
+
 ## T15 Multiplayer Play Mode evidence (#45)
 
 21/11/2026 · Codex · Unity 6000.3.28f1, project v0.1.0, commit `4f0c0de`.
@@ -294,7 +308,7 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T12 | pass (PlayMode loopback) | 21/11/2026 | SB-20 recovery, base `39bfc7f` | Codex | Client L1 về MainMenu và hiện thông báo khi host đóng phiên. |
 | T13 | PASS tự động A.7 (Editor) | 25/11/2026 | 020bfb0 + SB47 source manifest | Nhật / Codex | [Báo cáo và XML](testing/sb47-bot-difficulty.md); 10/10 ca AI, chưa merge PR |
 | T13 | PASS tự động A.7 (Editor) | 08/12/2026 | SB-89 (D111), nền `56ad742` | Duy / Claude | `BotAcceptanceTests` + `NavigationArenaTests` 13/13. AI-3 16/20; AI-4 15, 12, 14, 15/20; AI-5 0,67–0,71 ms; AI-6 D4 15/19, D5 31/39. D5–D1, D5–D4, D2–D1 nằm đúng ngưỡng. |
-| T14 | not run | | | | |
+| T14 | pass (Windows player, focus 1/30) | 16/12/2026 | `ff66bec` | Agent / Duy | Windows x64 1080p Windowed, Quality PC, vsync 0, uncapped; L5 Chaos Core, 5 D5 bots, 3 matches (58,079 frames): **457.62 FPS** median, **4.048 ms** p95. Visible 30/30 checks, foreground focus 1/30 (not guaranteed). |
 | T15 | fail — delayed local response | 21/11/2026 | v0.1.0 / `4f0c0de` | Codex | MPP L3, nominal 100 ms RTT / 2% loss. Client moved on 6/6 instrumented inputs after 344–354 ms. Gust warning matched the rendered host tick and aim. See T15 evidence above. |
 | T16 | cut | 16/11/2026 | | Đình Duy | Out of A02 scope: D36 (#82). |
 | T17 | cut | 16/11/2026 | | Đình Duy | Out of A02 scope: D37 (#83). |
