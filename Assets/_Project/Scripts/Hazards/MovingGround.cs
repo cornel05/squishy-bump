@@ -180,14 +180,15 @@ namespace SquishyBump.Hazards
             {
                 var center = box.transform.TransformPoint(box.center);
                 var size = Vector3.Scale(box.size, box.transform.lossyScale) * 0.5f;
+                var top = box.bounds.max.y - transform.position.y; // art-fitted boxes can be taller than the jump apex
                 warnings.Add(new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box,
-                    new Vector2(center.x, center.z), new Vector2(size.x, size.z), box.transform.eulerAngles.y, 0));
+                    new Vector2(center.x, center.z), new Vector2(size.x, size.z), box.transform.eulerAngles.y, 0, top));
                 // D5 có TimeToImpact: dự đoán 1 s từ chuyển động hộp đang nhìn thấy, không đọc lịch chưa cảnh báo.
                 var futureAngle = RingAngle(t + 1f, hazards, od);
                 var future = transform.TransformPoint(Quaternion.Euler(0, futureAngle, 0) * box.transform.localPosition);
                 warnings.Add(new BotHazardWarning(BotAwareness.TimeToImpact, BotHazardShape.Box,
                     new Vector2(future.x, future.z), new Vector2(size.x, size.z),
-                    transform.eulerAngles.y + futureAngle + box.transform.localEulerAngles.y, 1f));
+                    transform.eulerAngles.y + futureAngle + box.transform.localEulerAngles.y, 1f, top));
             }
         }
 

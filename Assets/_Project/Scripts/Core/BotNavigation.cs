@@ -9,10 +9,10 @@ namespace SquishyBump.Core
     public readonly struct BotHazardWarning
     {
         public BotHazardWarning(BotAwareness awareness, BotHazardShape shape, Vector2 center,
-            Vector2 size, float yawDegrees, float secondsUntilImpact)
+            Vector2 size, float yawDegrees, float secondsUntilImpact, float topMeters = 0)
         {
             Awareness = awareness; Shape = shape; Center = center; Size = size;
-            YawDegrees = yawDegrees; SecondsUntilImpact = secondsUntilImpact;
+            YawDegrees = yawDegrees; SecondsUntilImpact = secondsUntilImpact; TopMeters = topMeters;
         }
         public BotAwareness Awareness { get; }
         public BotHazardShape Shape { get; }
@@ -22,6 +22,8 @@ namespace SquishyBump.Core
         public Vector2 Size { get; }
         public float YawDegrees { get; }
         public float SecondsUntilImpact { get; }
+        /// <summary>Height of a solid hazard's top above its floor; 0 when not reported (treated as low enough to jump).</summary>
+        public float TopMeters { get; }
     }
 
     public readonly struct BotTerrainCell
