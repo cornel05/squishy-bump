@@ -20,6 +20,7 @@ namespace SquishyBump.Tests.PlayMode
         const string Root = "Assets/_Project";
         GameplayBootstrap app;
         GameplayBootstrap host;
+        GameplayBootstrap remainingClient;
 
         [UnityTearDown]
         public IEnumerator CleanUp()
@@ -27,6 +28,8 @@ namespace SquishyBump.Tests.PlayMode
             Time.timeScale = 1f;
             if (host != null)
                 Object.Destroy(host.gameObject);
+            if (remainingClient != null)
+                Object.Destroy(remainingClient.gameObject);
             if (app != null)
             {
                 app.Session.Leave();
@@ -222,6 +225,104 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(host.Session.Join("127.0.0.1"), Is.True);
             yield return WaitFor(() => host.Session.State == CoreSession.Joined, 7);
             Assert.That(host.Session.State, Is.EqualTo(CoreSession.Joined));
+        }
+
+        [UnityTest]
+        public IEnumerator T11_RankClientLeaves_KeepsPlacementAndPointsAndCanRejoinLobby()
+        {
+            yield return SceneManager.LoadSceneAsync($"{Root}/Scenes/Boot.unity", LoadSceneMode.Single);
+            app = Object.FindObjectsByType<GameplayBootstrap>(FindObjectsSortMode.None).Single(b => b.Launcher != null);
+            app.Store = null;
+            host = new GameObject("T11 departing Rank client").AddComponent<GameplayBootstrap>();
+            remainingClient = new GameObject("T11 remaining Rank client").AddComponent<GameplayBootstrap>();
+            foreach (var peer in new[] { app, host, remainingClient })
+            {
+                Object.DontDestroyOnLoad(peer.gameObject);
+                var config = peer.GetComponent<NetworkManager>().NetworkConfig;
+                config.EnableSceneManagement = false;
+                config.ForceSamePrefabs = false;
+            }
+
+            Assert.That(app.Session.Host(Core.SessionMode.Lan), Is.True);
+            Assert.That(host.Session.Join("127.0.0.1"), Is.True);
+            yield return WaitFor(() => host.Session.State == CoreSession.Joined && app.Session.Peers.Count == 1);
+            Assert.That(host.Session.State, Is.EqualTo(CoreSession.Joined));
+            var departingId = app.Session.Peers.Single();
+            Assert.That(remainingClient.Session.Join("127.0.0.1"), Is.True);
+            yield return WaitFor(() => remainingClient.Session.State == CoreSession.Joined && app.Session.Peers.Count == 2);
+            Assert.That(remainingClient.Session.State, Is.EqualTo(CoreSession.Joined));
+            var remainingId = app.Session.Peers.Single(id => id != departingId);
+            app.SetLobbySelection(new Core.LobbyState(1, Core.MatchRule.Rank, 5, 0, true,
+                new[] { new Core.LobbyPlayer(0, 0, true), new Core.LobbyPlayer(departingId, 1, true),
+                    new Core.LobbyPlayer(remainingId, 2, true) }));
+            app.Launcher.LoadLevel(1);
+            yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
+            var match = app.Launcher.Match;
+            Assert.That(match, Is.Not.Null);
+            Assert.That(match.Started, Is.True);
+            var director = match.Director;
+            Assert.That(director.Rule, Is.EqualTo(Core.MatchRule.Rank));
+            Assert.That(app.AcceptingPlayers, Is.False);
+            yield return WaitFor(() => director.Phase == MatchPhase.Playing);
+            Assert.That(director.Phase, Is.EqualTo(MatchPhase.Playing));
+
+            // Seed a scored ring-out through the host rules before the transport disconnect.
+            director.RecordTouch(remainingId, departingId, app.Tick + 1);
+            director.ReportRingOut(remainingId, app.Tick + 1);
+            yield return WaitFor(() => director.Scores.Points(departingId) > 0);
+            var points = director.Scores.Points(departingId);
+            Assert.That(points, Is.GreaterThan(0));
+            yield return WaitFor(() => director.AliveFighters.Contains(remainingId));
+            Assert.That(director.AliveFighters, Has.Member(remainingId));
+
+            var events = new System.Collections.Generic.List<Core.MatchEvent>();
+            app.Events.MatchRaised += events.Add;
+            uint? expectedTick = null;
+            app.Session.PeerLeft += id => { if (id == departingId) expectedTick = app.Tick + 1; };
+            host.Session.Leave();
+            yield return WaitFor(() => director.DisconnectedAt(departingId).HasValue);
+            Assert.That(expectedTick, Is.Not.Null);
+            Assert.That(director.DisconnectedAt(departingId), Is.EqualTo(expectedTick));
+            var drop = events.Single(e => e.Kind == Core.MatchEventKind.Elimination && e.FighterId == departingId);
+            Assert.That(drop.HostTick, Is.EqualTo(expectedTick));
+            Assert.That(drop.Value, Is.EqualTo(3));
+            Assert.That(events.Any(e => e.Kind == Core.MatchEventKind.RingOut && e.FighterId == departingId), Is.False);
+            Assert.That(director.Lives(departingId), Is.Zero);
+            Assert.That(director.IsRespawning(departingId), Is.False);
+            Assert.That(director.Scores.Points(departingId), Is.EqualTo(points));
+            Assert.That(director.Phase, Is.EqualTo(MatchPhase.Playing));
+            Assert.That(director.AliveFighters, Is.EquivalentTo(new[] { 0UL, remainingId }));
+
+            // Finish with the remaining players so final placement and lobby rejoin are both observable.
+            while (director.Lives(remainingId) > 0)
+            {
+                yield return WaitFor(() => director.AliveFighters.Contains(remainingId));
+                Assert.That(director.AliveFighters, Has.Member(remainingId));
+                var lives = director.Lives(remainingId);
+                director.ReportRingOut(remainingId, app.Tick + 1);
+                yield return WaitFor(() => director.Lives(remainingId) < lives);
+                Assert.That(director.Lives(remainingId), Is.EqualTo(lives - 1));
+            }
+            yield return WaitFor(() => director.Phase == MatchPhase.Result);
+            Assert.That(director.Phase, Is.EqualTo(MatchPhase.Result));
+            var result = events.Single(e => e.Kind == Core.MatchEventKind.MatchResult);
+            var row = result.Standings.Single(s => s.FighterId == departingId);
+            Assert.That(row.Rank, Is.EqualTo(drop.Value));
+            Assert.That(row.Points, Is.EqualTo(points));
+            Assert.That(events.Any(e => e.Kind == Core.MatchEventKind.Respawn && e.FighterId == departingId), Is.False);
+
+            app.Launcher.ReturnToLobby();
+            yield return WaitFor(() => app.Launcher.Lobby != null && app.AcceptingPlayers);
+            Assert.That(app.Launcher.Lobby, Is.Not.Null);
+            Assert.That(app.AcceptingPlayers, Is.True);
+            Assert.That(app.Session.State, Is.EqualTo(CoreSession.Hosting));
+            Assert.That(remainingClient.Session.State, Is.EqualTo(CoreSession.Joined));
+            yield return WaitFor(() => host.Session.State == CoreSession.Idle);
+            Assert.That(host.Session.Join("127.0.0.1"), Is.True);
+            yield return WaitFor(() => host.Session.State == CoreSession.Joined && app.Session.Peers.Count == 2);
+            Assert.That(host.Session.State, Is.EqualTo(CoreSession.Joined));
+            Assert.That(app.Session.Peers, Has.Count.EqualTo(2));
+            Assert.That(app.Session.Peers, Has.Member(remainingId));
         }
 
         [UnityTest]
