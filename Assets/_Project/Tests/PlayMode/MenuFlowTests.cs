@@ -311,7 +311,15 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(row.Points, Is.EqualTo(points));
             Assert.That(events.Any(e => e.Kind == Core.MatchEventKind.Respawn && e.FighterId == departingId), Is.False);
 
-            app.Launcher.ReturnToLobby();
+            UnityEngine.UI.Button nextButton = null;
+            yield return WaitFor(() =>
+            {
+                nextButton = app.Launcher.Overlay.GetComponentsInChildren<UnityEngine.UI.Button>()
+                    .SingleOrDefault(button => button.GetComponentInChildren<UnityEngine.UI.Text>()?.text == "Next");
+                return nextButton != null;
+            });
+            Assert.That(nextButton, Is.Not.Null, "Host LAN Rank result screen offers Next.");
+            nextButton.onClick.Invoke();
             yield return WaitFor(() => app.Launcher.Lobby != null && app.AcceptingPlayers);
             Assert.That(app.Launcher.Lobby, Is.Not.Null);
             Assert.That(app.AcceptingPlayers, Is.True);

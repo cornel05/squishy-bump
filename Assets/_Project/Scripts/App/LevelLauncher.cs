@@ -581,7 +581,8 @@ namespace SquishyBump.App
                 // A client gets no NEXT: it follows the host back to the lobby.
                 Match.ConfigureLanSurvival(contestants, bootstrap.Session.CanSimulateGameplay ? ReturnToLobby : null);
             }
-            Match.ConfigureRank(scores, ++matchSequence);
+            Match.ConfigureRank(scores, ++matchSequence,
+                !singlePlayer && bootstrap.Session.CanSimulateGameplay ? ReturnToLobby : null);
             Match.ConfigureBots(setup.DefaultBotProfile);
             if (singlePlayer)
             {
