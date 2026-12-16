@@ -153,6 +153,30 @@ cho HUD và test; giữ bản stash WIP trước khi cập nhật main.
 Các ca này chưa chứng minh LAN nhiều máy, toàn bộ Rank, hoặc bố cục trên mọi tỉ lệ
 màn hình; không nâng trạng thái T07/T15 từ bằng chứng HUD.
 
+## T07 · Trận idle L1–L5, cả hai luật (16/12/2026)
+
+Commit test `f4b112b`, nhánh `feat/SB-16-t07-evidence`. Đường chạy: `LevelLauncher.StartSinglePlayer` nạp scene
+thật, test bỏ toàn bộ bot trước khi trận bắt đầu, không gửi input, `timeScale` 8. Mỗi ca kiểm: có đúng một
+`MatchResult` không muộn hơn 150 s; mỗi quả có đúng một hạng; survivor xếp theo số mạng rồi khoảng cách XZ tới tâm
+(dung sai 0,05 m); quả bị loại sau xếp trên, cùng tick đồng hạng. L1 kiểm thêm vành ngoài của H01 đã rụng và có
+quả rơi.
+
+| Level | Survival: kết thúc / survivor / lần rơi | Rank: kết thúc / survivor / lần rơi |
+|---|---|---|
+| L1 | 106,25 s / 0 / 6 | 106,25 s / 0 / 6 |
+| L2 | 37,15 s / 1 / 5 | 150,00 s / 5 / 11 |
+| L3 | 150,00 s / 4 / 2 | 150,00 s / 5 / 3 |
+| L4 | 17,93 s / 1 / 5 | 92,83 s / 1 / 17 |
+| L5 | 76,80 s / 1 / 5 | 127,78 s / 1 / 17 |
+
+Số liệu là một lượt, seed ngẫu nhiên (`TestResults/T07-L*-*.log`, không commit). Trên L1 cả 6 quả rơi trong lượt
+này nên L1 không kiểm được thứ tự survivor theo khoảng cách; L2 Rank và L3 kiểm phần đó.
+
+`tools/verify.ps1 -PlayMode`: EditMode 500/500; PlayMode 136 đạt, **2 lỗi**, 2 skip; 0 cảnh báo compile →
+**VERIFY: FAIL**. Hai lỗi là `BotAcceptanceTests.AI6_D4MovingGround…` (né 9/37) và `AI6_D5MovingGround…`
+(né 19/30), ngưỡng 70%. Chạy lọc riêng AI6 (không chạy `IdleMatchTests`) vẫn lỗi: D4 9/37, D5 23/42. Lỗi thuộc
+module AI, chưa sửa. Chưa có lượt chơi tay, LAN nhiều máy hoặc Windows player cho T07.
+
 ## Commands
 
 | What | Command | Output |
@@ -262,7 +286,7 @@ and [`gdd/ids.md`](gdd/ids.md). Update a row whenever the test is run (date, bui
 | T04 | Một phần (luồng tự động) | 24/11/2026 | SB-26, nền `1dd3328` | Codex | `SinglePlayerRunTests`: scene thật L1–L5, bot chạy, retry thua/hòa giữ ID/nhân vật/tier/seed, summary5/5 và retry2; Windows Player4/4. Fixture điều khiển outcome qua kill plane, chưa phải lượt chơi Survival hoàn chỉnh do người thật điều khiển chống bot. [Báo cáo và bằng chứng](testing/sb26-single-run.md). |
 | T05 | pass (PlayMode tự động) | 22/11/2026 | PR #101, gameplay `c1824dd` | Codex | `RankRunTests` 8/8. Chạy riêng từng level, số lần rơi/hồi sinh/điểm: L1 18/12/7, L2 15/10/6, L3 17/12/13, L4 17/12/3, L5 17/11/4. Cả năm đạt mục 1–4, 6a (hạng trận), 6b (hạng phiên) và 7, kết thúc trước mốc đóng hồi sinh. Ca 2 quả kiểm mục 5: L1 rơi tick 6301 sau mốc 6300, L2 rơi tick 9000 cùng tick hết giờ. Cả hai ca xác nhận hồi sinh trước mốc, loại cả quả còn mạng sau khi cửa đóng và đồng hạng trận khi rơi cùng tick. Một host đi L1→L5 qua `LevelLauncher.LoadLevel`, đạt 6a mỗi màn và 6b sau L5, tổng 84/56/35 trong lượt verify. Fixture gọi loader giữa các trận. Đồng hạng phiên và xếp hạng nhiều quả sống khi hết giờ được kiểm bằng EditMode. L3/L5 chưa có lượt rơi do chạm đã hết hạn. Bằng chứng `TestResults/T05.xml`, `T05-L*.log`, `T05-Session*.log`, `T05-Close-L*.log`. Verify 223 EditMode, 54 PlayMode, 0 cảnh báo C#. Check repo PASS. |
 | T06 | not run | | | | |
-| T07 | Một phần | 15/11/2026 | Nhánh SB-16 | Minh Nhật | EditMode kiểm chứng chính sách Survival L2–L5 tại 150 giây. L1 dùng mẫu rơi được cấp trong PlayMode. Chờ chạy đủ năm scene với cả hai luật và H01. |
+| T07 | pass (PlayMode tự động) | 16/12/2026 | `f4b112b` (nền `2d23708`) | Duy / Claude | `IdleMatchTests` 10/10: scene thật L1–L5 × Survival và Rank, 6 quả không input, không bot, H01 thật trên L1. Survivor xếp theo khoảng cách XZ tới tâm (D52 thay Wobble). [Chi tiết](#t07--trận-idle-l1l5-cả-hai-luật-16122026). |
 | T08 | Đạt trong PlayMode | 15/11/2026 | Nhánh SB-16 | Minh Nhật | `SurvivalArenaTests.T08_LastTwoFallOnSameTick_DrawAndRetrySameSeed` đưa hai quả qua kill plane L1 cùng tick. Cả hai hạng 1, chơi lại cùng roster và seed. |
 | T09 | not run | | | | |
 | T10 | pass (Native PlayMode, 120 s mô phỏng) | 21/11/2026 | SB-44 / base `c293fe1` | Codex | 61 collider thật; kiểm tra từng tick ≥37 và BFS; xem bằng chứng bên dưới. |
