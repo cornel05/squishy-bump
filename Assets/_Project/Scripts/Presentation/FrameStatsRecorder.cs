@@ -13,10 +13,23 @@ namespace SquishyBump.Presentation
         private FrameStats stats;
         private PresentationProfile profile;
         private double requestedSeconds;
+        private string outputDirectory;
         private double elapsedSeconds;
         private long totalFrames;
         private int firstFrame;
         private bool finished;
+
+        public static string ReadOutputDirectory(string[] args)
+        {
+            if (args == null) return null;
+            int index = Array.IndexOf(args, "-perf-dir");
+            if (index < 0) return null;
+            if (index + 1 < args.Length && !string.IsNullOrWhiteSpace(args[index + 1]))
+                return args[index + 1].Trim();
+
+            Debug.LogWarning("[FrameStats] Expected -perf-dir followed by a directory path.");
+            return null;
+        }
 
         public static double ReadDuration(string[] args)
         {
@@ -31,10 +44,11 @@ namespace SquishyBump.Presentation
             return 0d;
         }
 
-        public void Configure(PresentationProfile presentation, double seconds)
+        public void Configure(PresentationProfile presentation, double seconds, string outputDir = null)
         {
             profile = presentation;
             requestedSeconds = seconds;
+            outputDirectory = outputDir;
             stats = new FrameStats(SampleCapacity);
             firstFrame = Time.frameCount;
         }
@@ -69,7 +83,9 @@ namespace SquishyBump.Presentation
 
             try
             {
-                string directory = Path.Combine(Application.persistentDataPath, "perf");
+                string directory = string.IsNullOrWhiteSpace(outputDirectory)
+                    ? Path.Combine(Application.persistentDataPath, "perf")
+                    : outputDirectory;
                 Directory.CreateDirectory(directory);
                 string prefix = Path.Combine(directory, FormattableString.Invariant(
                     $"{DateTime.UtcNow:yyyyMMddTHHmmssfffZ}-{gameObject.scene.name}-{Guid.NewGuid():N}"));
@@ -84,7 +100,7 @@ namespace SquishyBump.Presentation
 
                 string summary = FormattableString.Invariant(
                     $"scene={gameObject.scene.path}\nversion={Application.version}\nresolution={width}x{height}\n") +
-                    ($"quality={QualitySettings.names[QualitySettings.GetQualityLevel()]}\ncpu={SystemInfo.processorType}\ngpu={SystemInfo.graphicsDeviceName}\n") +
+                    ($"quality={QualitySettings.names[QualitySettings.GetQualityLevel()]}\nvsync={QualitySettings.vSyncCount}\ntarget_fps={Application.targetFrameRate}\nfullscreen={Screen.fullScreenMode}\ncpu={SystemInfo.processorType}\ngpu={SystemInfo.graphicsDeviceName}\n") +
                     FormattableString.Invariant(
                     $"requested_seconds={requestedSeconds:R}\nrecorded_seconds={elapsedSeconds:R}\nframes={stats.Count}\noverwritten_frames={totalFrames - stats.Count}\n") +
                     FormattableString.Invariant($"complete={complete}\nmedian_fps={medianFps:R}\np95_ms={p95Ms:R}\n") +

@@ -32,6 +32,10 @@ namespace SquishyBump.App
         private CameraRig tutorialCamera;
         private bool tutorialFinished;
         private double perfSeconds;
+        private string perfDir;
+        private int forcedBotTier;
+        private int perfMatches;
+        private int perfMatchesCompleted;
         private NetworkSceneManager loadingThrough;
         private string pendingScene;
         private ScoreService scores;
@@ -95,11 +99,41 @@ namespace SquishyBump.App
             return null;
         }
 
+        /// <summary>Reads optional -bot-tier 1..5 from CLI args; returns 0 when omitted or invalid.</summary>
+        public static int ReadBotTier(string[] args)
+        {
+            if (args == null) return 0;
+            int index = Array.IndexOf(args, "-bot-tier");
+            if (index < 0) return 0;
+            if (index + 1 < args.Length && int.TryParse(args[index + 1], out int tier) && tier >= 1 && tier <= 5)
+                return tier;
+
+            Debug.LogWarning("[LevelLauncher] Expected -bot-tier followed by 1..5.");
+            return 0;
+        }
+
+        /// <summary>Reads optional -perf-matches &gt;= 1 from CLI args; returns 0 when omitted or invalid.</summary>
+        public static int ReadPerfMatches(string[] args)
+        {
+            if (args == null) return 0;
+            int index = Array.IndexOf(args, "-perf-matches");
+            if (index < 0) return 0;
+            if (index + 1 < args.Length && int.TryParse(args[index + 1], out int count) && count >= 1)
+                return count;
+
+            Debug.LogWarning("[LevelLauncher] Expected -perf-matches followed by a positive integer.");
+            return 0;
+        }
+
         public void Init(GameplayBootstrap owner, MatchSetup matchSetup)
         {
             bootstrap = owner;
             setup = matchSetup;
-            perfSeconds = FrameStatsRecorder.ReadDuration(System.Environment.GetCommandLineArgs());
+            var args = System.Environment.GetCommandLineArgs();
+            perfSeconds = FrameStatsRecorder.ReadDuration(args);
+            perfDir = FrameStatsRecorder.ReadOutputDirectory(args);
+            forcedBotTier = ReadBotTier(args);
+            perfMatches = ReadPerfMatches(args);
             SceneManager.sceneLoaded += OnSceneLoaded;
             bootstrap.Session.StateChanged += OnSessionStateChanged;
             // One director for the whole run, so music carries across scenes.
@@ -247,6 +281,21 @@ namespace SquishyBump.App
         {
             if (singleLoadPending || singleResultHandled || Match == null || !Match.Started || Match.Director.Phase != MatchPhase.Result) return;
             singleResultHandled = true;
+            if (perfMatches > 0)
+            {
+                perfMatchesCompleted++;
+                if (perfMatchesCompleted >= perfMatches)
+                {
+                    if (!Application.isEditor) Application.Quit();
+                    return;
+                }
+                int level = singleRun.Level;
+                singleRun = null;
+                singleSeed = unchecked(singleSeed + 1);
+                singleLoadPending = true;
+                if (!TryLoadLevel(level)) singleLoadPending = false;
+                return;
+            }
             singleWon = singleRun.Rule == MatchRule.Rank || Match.Director.GetSinglePlayerOutcome(0) != SurvivalOutcome.Retry;
             if (singleWon && singleRun.Level == SinglePlayerRun.FinalLevel)
             {
@@ -588,6 +637,7 @@ namespace SquishyBump.App
                 singleRun ??= new SinglePlayerRun(bootstrap.LobbySelection?.Players.Single(p => p.Id == 0).Fruit ?? 0,
                     singleSeed, bootstrap.Settings.Rule, level.LevelNumber);
                 Match.ConfigureSinglePlayer(singleRun.Current, setup);
+                if (forcedBotTier > 0) Match.ConfigureBots(setup.BotProfile(forcedBotTier));
                 singleResultHandled = singleLoadPending = false;
             }
             Pause = hostObject.AddComponent<PauseMenu>();
@@ -604,7 +654,7 @@ namespace SquishyBump.App
                 level.OverviewHeight, setup.OverviewSeconds, enteredLevels.Add(level.LevelNumber), level.OverviewStartDistance);
             Match.ConfigureSpawnShield(level.SpawnShieldSeconds);
             if (perfSeconds > 0d)
-                hostObject.AddComponent<FrameStatsRecorder>().Configure(setup.Presentation, perfSeconds);
+                hostObject.AddComponent<FrameStatsRecorder>().Configure(setup.Presentation, perfSeconds, perfDir);
             hostObject.SetActive(true);
             // Host starts on its first frame (after Start); clients only show snapshots.
             Match.StartWhenReady = bootstrap.Session.CanSimulateGameplay && loadingThrough == null;
