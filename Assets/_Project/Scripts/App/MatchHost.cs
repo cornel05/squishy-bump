@@ -56,7 +56,6 @@ namespace SquishyBump.App
         private FighterPhysicsAdapter fighterPhysics;
         private uint goTick;
         private MatchOverlay overlay;
-        private System.Action leaveMatch;
         private System.Action retryNow;
         private bool earlyRetryOffered;
         private float cardSeconds, overviewSeconds, overviewRadius, overviewHeight, bannerSeconds, finalWarningSeconds;
@@ -97,7 +96,12 @@ namespace SquishyBump.App
         private WorldSnapshot hudSnapshot;
         private ScoreService sessionScores;
         private uint matchId, simulationTick;
-        public void ConfigureRank(ScoreService scores, uint id) { sessionScores = scores; matchId = id; }
+        public void ConfigureRank(ScoreService scores, uint id, System.Action finish = null)
+        {
+            sessionScores = scores;
+            matchId = id;
+            if (!lanSurvival) leaveCompletedSession = finish;
+        }
         private BotProfile botProfile;
         private readonly Dictionary<ushort, BotProfile> singleProfiles = new();
         private IReadOnlyList<LobbyPlayer> singleRoster;
@@ -163,7 +167,6 @@ namespace SquishyBump.App
             pausesGame = singlePlayer;
             pause.OpenChanged += OnPauseChanged;
             pause.LeaveRequested += leave;
-            leaveMatch = leave;
             retryNow = retry;
             Cursor.lockState = CursorLockMode.Locked;
         }
@@ -879,7 +882,7 @@ namespace SquishyBump.App
                 survivalResult = true;
                 earlyRetryOffered = false;
                 UpdateInputMode();
-                if (singleRoster == null && !lanSurvival && leaveMatch != null) overlay.OfferResultAction("Next", leaveMatch);
+                if (singleRoster == null && !lanSurvival) overlay.OfferResultAction("Next", leaveCompletedSession);
             }
             if (e.Kind != MatchEventKind.SessionResult && (!lanSurvival || e.Kind != MatchEventKind.MatchResult)) return;
 
