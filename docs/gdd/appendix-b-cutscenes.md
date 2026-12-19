@@ -61,7 +61,7 @@ The plush pile catches every falling squishy. Under Survival it appears only aft
 
 | Code | Content | Trigger |
 |---|---|---|
-| B01 | Opening cutscene | A new Single Player run starts, before the first countdown |
+| B01 | Opening cutscene | Bắt đầu lượt Single Player mới, trước tutorial và chọn nhân vật |
 | B02–B06 | Play-area cards | The level has loaded, before the countdown |
 | B07 | Ring-drop or last-10-seconds warning | L1: the hazard system raises the warning at 42, 72, 102 and 132 s; L2–L5: the match clock reaches 140 s |
 | B08 | Single Player match feedback | The match result is confirmed |
@@ -72,4 +72,4 @@ Each event plays once at its moment. In Multiplayer, introductions and summaries
 
 ## B.7 Skipping and transitions
 
-Skipping the opening goes to the goal and controls card before the countdown; skipping the ending goes to the result screen or the next choice. Cutscenes never change points, ranks or completion, and their time never counts on the match clock. In-match warning lines are short, readable and never cover danger zones.
+Xem hết hoặc bỏ qua cutscene mở đầu đều dẫn đến tutorial nếu người chơi chưa hoàn tất hoặc bỏ qua bài tập. Tutorial kết thúc tại lobby chọn nhân vật. Nếu save đã ghi lựa chọn về tutorial, vào thẳng lobby. Bỏ qua cutscene kết thúc dẫn đến bảng kết quả hoặc lựa chọn tiếp theo. Cutscene không đổi điểm hay thứ hạng và không tính vào đồng hồ trận. Xem mục 3.7 và 9.3.
