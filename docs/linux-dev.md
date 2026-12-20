@@ -10,7 +10,8 @@ Tracked in issue SB-102. Tested on Ubuntu 26.04 only.
 | Git, Git LFS, hooks | Works | `bash tools/setup-dev.sh` |
 | Repo rules `python3 tools/check_repo.py` | Works | Stdlib only |
 | Python tools (`tools/gdd`, `tools/ui`, `tools/audio`) | Works | Needs the venv (step 4) |
-| Unity Editor: compile + EditMode tests | Not verified | Unity 6000.3 lists Ubuntu 24.04 as the highest supported version; 26.04 is not listed |
+| Unity Editor 6000.3.28f1: opens the project, batch mode | Works on Ubuntu 26.04 | Unity lists Ubuntu 24.04 as the highest supported version; 26.04 has no `libxml2.so.2` problem on this machine. Install via Unity Hub (AppImage needs `libfuse2t64` and `libxkbcommon-x11-0`) |
+| Unity Editor: compile + EditMode tests | Not verified | `tools/verify.ps1` is Windows-only; no Linux equivalent yet |
 | Windows player build | Windows only | Not confirmed that the Linux Editor has Windows Build Support |
 | `tools/verify.ps1`, `play-level.ps1`, `build-windows.ps1` | Windows only | PowerShell scripts that call `Unity.exe` |
 
