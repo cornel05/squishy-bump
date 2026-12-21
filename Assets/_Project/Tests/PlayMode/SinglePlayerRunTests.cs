@@ -90,6 +90,42 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(alive.Any(m => m.Invulnerable), Is.False);
         }
 
+        private sealed class ThreatEverywhere : SquishyBump.Core.IHazard, SquishyBump.Core.IHazardZones
+        {
+            public void Bind(SquishyBump.Core.IGameEventSink sink, SquishyBump.Core.IFighterPhysics fighters) { }
+            public void StepOnHost(int playingTicks, uint hostTick, float dt) { }
+            public void ShowAt(float playingSeconds) { }
+            public IReadOnlyList<SquishyBump.Core.HazardZone> ThreatenedZones(int playingTick, float dt) =>
+                new[] { new SquishyBump.Core.HazardZone(Vector3.zero, 100f) };
+        }
+
+        // A shrunk floor can lie wholly inside hazard zones; L1 keeps waiting for a clear point.
+        [UnityTest]
+        public IEnumerator Respawn_WholeFloorThreatened_PlacesOnlyOnCrumbledLevels([Values(3, 1)] int level)
+        {
+            yield return Boot();
+            app.Saved.TutorialCompleted = true;
+            app.Launcher.StartSinglePlayer(level);
+            yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
+            var match = app.Launcher.Match;
+            Time.timeScale = 5f;
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing, 8f);
+            var fighter = match.Fighters[1];
+            fighter.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
+            yield return WaitFor(() => fighter.Out);
+
+            const System.Reflection.BindingFlags hidden =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var hazards = (List<SquishyBump.Core.IHazard>)match.GetType().GetField("hazardList", hidden).GetValue(match);
+            hazards.Add(new ThreatEverywhere());
+            var placed = (bool)match.GetType().GetMethod("TryRespawn", hidden).Invoke(match, new object[] { fighter.Id });
+
+            Assert.That(placed, Is.EqualTo(level != 1));
+            if (placed)
+                Assert.That(UnityEngine.Physics.Raycast(fighter.Motor.transform.position, Vector3.down, 2f), Is.True,
+                    "respawned over floor");
+        }
+
         [UnityTest]
         public IEnumerator SingleSurvival_IntroKeySkipsAndResultSuspendsInput()
         {

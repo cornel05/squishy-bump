@@ -749,7 +749,10 @@ namespace SquishyBump.App
                 ? ringDrop.RadiusAfterWarned(Director.ElapsedTicks * Time.fixedDeltaTime) : bounds.OuterRadius;
             var safeRadius = RespawnPicker.SafeRadius(floorRadius, Director.ElapsedTicks, balance, Time.fixedDeltaTime, false);
             if (!RespawnPicker.TryPick(bounds.transform.position, safeRadius, others, zones, out var position,
-                point => HasRespawnFloor(point, sphere.radius))) return false;
+                point => HasRespawnFloor(point, sphere.radius),
+                // A shrunk floor can lie wholly inside hazard zones: respawn on time at the least threatened point,
+                // covered by the respawn invulnerability, rather than wait.
+                allowThreatened: level != 1)) return false;
             f.Motor.ResetForRespawn(position + Vector3.up * sphere.radius);
             f.Motor.Invulnerable = true;
             if (spawnShieldSeconds > 0f) Shield(f.Id);

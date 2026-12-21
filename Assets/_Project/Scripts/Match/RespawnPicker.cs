@@ -33,10 +33,11 @@ namespace SquishyBump.Match
 
         /// <summary>
         /// Best point inside <paramref name="safeRadius"/> around <paramref name="center"/>.
-        /// False when no floor or every point lies in a hazard.
+        /// False when no floor, or every point lies in a hazard and <paramref name="allowThreatened"/> is off.
         /// </summary>
         public static bool TryPick(Vector3 center, float safeRadius, IReadOnlyList<Vector3> otherFruits,
-            IReadOnlyList<HazardZone> hazards, out Vector3 point, System.Predicate<Vector3> validFloor = null)
+            IReadOnlyList<HazardZone> hazards, out Vector3 point, System.Predicate<Vector3> validFloor = null,
+            bool allowThreatened = false)
         {
             point = center;
             if (safeRadius < 0f) return false;
@@ -53,7 +54,7 @@ namespace SquishyBump.Match
                 if (validFloor != null && !validFloor(candidate)) continue;
                 var score = Clearance(candidate, otherFruits, hazards);
                 // Ties (e.g. an empty arena) go to the point nearest the centre.
-                if (score < 0f || score < best || score == best && offset.sqrMagnitude >= (point - center).sqrMagnitude)
+                if (score < 0f && !allowThreatened || score < best || score == best && offset.sqrMagnitude >= (point - center).sqrMagnitude)
                     continue;
                 best = score;
                 point = candidate;
