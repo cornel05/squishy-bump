@@ -81,6 +81,8 @@ namespace SquishyBump.Physics
         public float DashChargeProgress => state.DashPending
             ? Mathf.Clamp01(state.DashChargeTicks * Time.fixedDeltaTime / fighterClass.DashChargeSeconds) : -1f;
         public float LaunchedDashCharge => state.LaunchedDashCharge;
+        internal float StoredDashImpulse => state.StoredDashImpulse;
+        internal ulong StoredDashSource => state.StoredDashSource;
         internal float ActiveRepayImpulse => state.ActiveRepayImpulse;
         internal ulong ActiveRepaySource => state.ActiveRepaySource;
         public bool Grounded => ProbeGround().Grounded;
@@ -147,6 +149,13 @@ namespace SquishyBump.Physics
         }
 
         internal void ConsumeActiveRepay() => state.ActiveRepayImpulse = 0f;
+
+        /// <summary>A knocked-out attacker loses the ×1.5 mark; the stored hit stays usable at ×1 (D123).</summary>
+        internal void ForgetDashSource(ulong id)
+        {
+            if (state.StoredDashSource == id) state.StoredDashSource = ulong.MaxValue;
+            if (state.ActiveRepaySource == id) state.ActiveRepaySource = ulong.MaxValue;
+        }
 
         public void Step(InputCommand command, float fixedDeltaTime)
         {
