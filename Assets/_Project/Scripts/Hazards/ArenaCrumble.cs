@@ -18,6 +18,7 @@ namespace SquishyBump.Hazards
         private readonly List<Mesh> meshes = new();
         private Scene scene;
         private RingDrop drop;
+        private HazardProfile hazards;
         private bool cut;
 
         public static RingDrop Create(Scene scene, BalanceProfile balance, HazardProfile hazards, Vector3 center,
@@ -33,6 +34,7 @@ namespace SquishyBump.Hazards
             var crumble = go.AddComponent<ArenaCrumble>();
             crumble.scene = scene;
             crumble.drop = drop;
+            crumble.hazards = hazards;
             go.SetActive(true);
             return drop;
         }
@@ -57,8 +59,10 @@ namespace SquishyBump.Hazards
             CutArt();
             var tiles = InScene<IceTiles>().ToArray();
             var ground = InScene<MovingGround>().ToArray();
+            var pushers = InScene<PusherBlocks>().ToArray();
             drop.BandFell += band =>
             {
+                foreach (var pusher in pushers) DropPushers(pusher, band);
                 foreach (var ice in tiles) DropTiles(ice, band);
                 foreach (var moving in ground) DropBoxes(moving, band);
             };
@@ -208,6 +212,16 @@ namespace SquishyBump.Hazards
                 foreach (var renderer in box.GetComponentsInChildren<MeshRenderer>())
                     if (renderer.enabled) drop.AddArt(band, renderer);
             }
+        }
+
+        // A block runs the whole lane, so it goes with the first band the lane reaches into.
+        private void DropPushers(PusherBlocks pushers, int band)
+        {
+            if (hazards.PusherDockX <= Inner(band) || !pushers.GetBlockCollider(0).enabled) return;
+            pushers.Fall();
+            for (var i = 0; i < pushers.Count; i++)
+                foreach (var renderer in pushers.GetBlockCollider(i).GetComponentsInChildren<MeshRenderer>())
+                    if (renderer.enabled) drop.AddArt(band, renderer);
         }
 
         private void OnDestroy()

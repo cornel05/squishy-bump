@@ -134,6 +134,22 @@ namespace SquishyBump.Hazards
         private void Place(Block b, float x, float z) =>
             b.Body.MovePosition(transform.TransformPoint(new Vector3(x, hazards.PusherSize.y * 0.5f, z)));
 
+        private bool fallen;
+
+        /// <summary>Its floor is gone: the blocks stop for good, on the host and on clients.</summary>
+        public void Fall()
+        {
+            fallen = true;
+            SetLaneStripesVisible(false);
+            foreach (var b in blocks)
+            {
+                b.Moving = false;
+                b.DepartTick = -1;
+                b.Collider.enabled = false;
+                foreach (var dockLight in b.Lights) dockLight.enabled = false;
+            }
+        }
+
         public void Bind(IGameEventSink eventSink, IFighterPhysics fighterPhysics)
         {
             sink = eventSink;
@@ -142,6 +158,7 @@ namespace SquishyBump.Hazards
 
         public void CollectBotWarnings(List<BotHazardWarning> warnings, int playingTicks, float dt)
         {
+            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var block = blocks[i];
@@ -159,6 +176,7 @@ namespace SquishyBump.Hazards
 
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
+            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var b = blocks[i];
@@ -194,7 +212,7 @@ namespace SquishyBump.Hazards
         /// <summary>Clients: a departure heard from the host (playing tick of the departure).</summary>
         public void ApplyDeparture(int block, int departTick)
         {
-            if (block < 0 || block >= blocks.Count) return;
+            if (fallen || block < 0 || block >= blocks.Count) return;
             var b = blocks[block];
             if (b.DepartTick == departTick) return;
             // A new departure means the previous pass ended at the other dock.
@@ -204,6 +222,7 @@ namespace SquishyBump.Hazards
 
         public void ShowAt(float playingSeconds)
         {
+            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var b = blocks[i];

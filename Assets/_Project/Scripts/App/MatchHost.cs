@@ -743,7 +743,7 @@ namespace SquishyBump.App
                 foreach (var box in ground.Boxes.Where(box => box.enabled))
                     zones.Add(new HazardZone(box.bounds.center, new Vector2(box.bounds.extents.x, box.bounds.extents.z).magnitude + sphere.radius));
             foreach (var pusher in hazardList.OfType<PusherBlocks>())
-                foreach (var box in pusher.GetComponentsInChildren<BoxCollider>())
+                foreach (var box in pusher.GetComponentsInChildren<BoxCollider>().Where(box => box.enabled))
                     zones.Add(new HazardZone(box.bounds.center, new Vector2(box.bounds.extents.x, box.bounds.extents.z).magnitude + sphere.radius));
             var floorRadius = ringDrop != null
                 ? ringDrop.RadiusAfterWarned(Director.ElapsedTicks * Time.fixedDeltaTime) : bounds.OuterRadius;

@@ -59,6 +59,44 @@ namespace SquishyBump.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator PushersOverFallenRing_FallAndStopWorking()
+        {
+            SceneManager.LoadScene("L2");
+            yield return null;
+            var level = Load<LevelDefinition>("Levels/L2");
+            var balance = Load<BalanceProfile>("Balance/BalanceProfile");
+            var drop = ArenaCrumble.Create(SceneManager.GetActiveScene(), balance,
+                Load<HazardProfile>("Hazards/HazardProfile"), Vector3.zero, level.ArenaRadiusMeters, level.CrumbleSeconds);
+            var pushers = Object.FindFirstObjectByType<PusherBlocks>();
+            yield return null;
+            var dt = Time.fixedDeltaTime;
+            var first = Mathf.RoundToInt(level.CrumbleSeconds[0] / dt);
+            pushers.StepOnHost(first - 600, (uint)(first - 600), dt);
+            drop.StepOnHost(first, (uint)first, dt);
+            yield return new WaitForSeconds(balance.RingDropWarningSeconds + 0.5f);
+
+            // Host steps and client snapshots must both leave the fallen blocks alone.
+            for (var tick = first + 200; tick < first + 1200; tick++) pushers.StepOnHost(tick, (uint)tick, dt);
+            pushers.ApplyDeparture(0, first + 1200);
+            pushers.ShowAt((first + 1260) * dt);
+            var warnings = new System.Collections.Generic.List<BotHazardWarning>();
+            pushers.CollectBotWarnings(warnings, first + 1200, dt);
+
+            Assert.That(warnings, Is.Empty);
+            for (var i = 0; i < pushers.Count; i++)
+            {
+                Assert.That(pushers.GetBlockCollider(i).enabled, Is.False, $"pusher {i} collider");
+                Assert.That(pushers.IsMoving(i), Is.False, $"pusher {i} moving");
+            }
+            yield return new WaitForSeconds(3f);
+            foreach (var art in pushers.GetComponentsInChildren<Renderer>())
+                Assert.That(art.enabled && art.bounds.max.y > -1f, Is.False, $"{art.name} still in the air");
+            foreach (var art in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                if (art.name.StartsWith("Pusher") && art.enabled)
+                    Assert.That(art.bounds.max.y, Is.LessThan(-1f), $"{art.name} still in the air");
+        }
+
         private static bool HasFloor(float radius, float degrees)
         {
             var at = Quaternion.Euler(0f, degrees, 0f) * Vector3.forward * radius;
