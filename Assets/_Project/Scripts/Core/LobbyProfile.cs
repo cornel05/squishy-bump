@@ -15,7 +15,7 @@ namespace SquishyBump.Core
         [Tooltip("Lobby-only multiplier on PresentationProfile.ZoomStep so zooming across the wider arcade range feels responsive.")]
         [SerializeField] private float cameraZoomStepScale = 1.5f;
         [Tooltip("\"Press any key\" shot on entering a room: the whole claw machine and the arcade (world pose, 40 degree lens).")]
-        [SerializeField] private Vector3 introCameraPosition = new(-17.33f, 12.86f, -48.56f);
+        [SerializeField] private Vector3 introCameraPosition = new(-18.40f, 13.94f, -52.26f);
         [SerializeField] private Vector3 introCameraAngles = new(15.67f, 16.14f, 0f);
         [Tooltip("Follow view after the intro: distance (x camera distance) and pitch. Shows the stands and fighters.")]
         [SerializeField] private float cameraStartZoom = 1.9f;
