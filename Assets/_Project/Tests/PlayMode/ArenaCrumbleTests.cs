@@ -44,6 +44,19 @@ namespace SquishyBump.Tests.PlayMode
             for (var angle = 7f; angle < 360f; angle += 30f)
                 Assert.That(HasFloor(remaining + 1.5f, angle), Is.False, $"floor left at {angle}°");
             Assert.That(HasFloor(1f, 37f), Is.True, "centre floor");
+            // The look must match: no floor-level art left wider than the floor (L2's wooden top was).
+            foreach (var art in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                var bounds = art.bounds;
+                if (!art.enabled || art.forceRenderingOff || Mathf.Abs(bounds.max.y) > 0.1f ||
+                    new Vector2(bounds.center.x, bounds.center.z).magnitude > 1f ||
+                    !art.TryGetComponent<MeshFilter>(out var filter)) continue;
+                foreach (var vertex in filter.sharedMesh.vertices)
+                {
+                    var at = art.transform.TransformPoint(vertex);
+                    Assert.That(new Vector2(at.x, at.z).magnitude, Is.LessThan(remaining + 0.1f), $"{art.name} still wide");
+                }
+            }
         }
 
         private static bool HasFloor(float radius, float degrees)

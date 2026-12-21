@@ -115,10 +115,10 @@ namespace SquishyBump.Hazards
                 if (!renderer.enabled || renderer.forceRenderingOff || renderer.GetComponentInParent<IceTiles>() != null) continue;
                 if (!renderer.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null ||
                     !filter.sharedMesh.isReadable) continue;
-                // Floor only: centred on the arena, inside it, not above it and crossing a band.
+                // Floor only: centred on the arena, inside it, top at floor level or below, and crossing a band.
                 var bounds = renderer.bounds;
                 var offset = bounds.center - transform.position;
-                if (new Vector2(offset.x, offset.z).magnitude > 1f || offset.y > 0f || bounds.max.y > transform.position.y + 0.1f)
+                if (new Vector2(offset.x, offset.z).magnitude > 1f || bounds.max.y > transform.position.y + 0.1f)
                     continue;
                 Extent(filter.sharedMesh, renderer.transform, out _, out var max);
                 if (max > drop.OuterRadius + Skin || max <= Remaining + Skin) continue;
