@@ -490,6 +490,8 @@ namespace SquishyBump.App
 
         }
 
+        private GameObject ownFall;
+
         private void UpdateFighterCamera()
         {
             if (cameraRig == null) return;
@@ -504,6 +506,13 @@ namespace SquishyBump.App
             {
                 FollowFighter(own, ownView);
                 overlay?.ShowSpectating(false);
+                return;
+            }
+
+            // Watch the own ring-out to the end before spectating someone else.
+            if (ownFall != null && ownView != null)
+            {
+                FollowFighter(own, ownView);
                 return;
             }
 
@@ -590,8 +599,7 @@ namespace SquishyBump.App
             var radius = bounds.OuterRadius;
             if (ringDrop != null && goTick != 0)
             {
-                var dropped = balance.RingDropSeconds.Count(at => Director.ElapsedTicks * dt + balance.RingDropWarningSeconds >= at);
-                radius *= 1f - dropped / (float)balance.RingDropSeconds.Count;
+                radius = ringDrop.RadiusAfterWarned(Director.ElapsedTicks * dt);
             }
             if (playing && navigationWorld != null && (BotNavigation == null || tick >= nextNavigationTick))
             {
@@ -754,9 +762,14 @@ namespace SquishyBump.App
             foreach (var pusher in hazardList.OfType<PusherBlocks>())
                 foreach (var box in pusher.GetComponentsInChildren<BoxCollider>())
                     zones.Add(new HazardZone(box.bounds.center, new Vector2(box.bounds.extents.x, box.bounds.extents.z).magnitude + sphere.radius));
-            var safeRadius = RespawnPicker.SafeRadius(bounds.OuterRadius, Director.ElapsedTicks, balance, Time.fixedDeltaTime, ringDrop != null);
+            var floorRadius = ringDrop != null
+                ? ringDrop.RadiusAfterWarned(Director.ElapsedTicks * Time.fixedDeltaTime) : bounds.OuterRadius;
+            var safeRadius = RespawnPicker.SafeRadius(floorRadius, Director.ElapsedTicks, balance, Time.fixedDeltaTime, false);
             if (!RespawnPicker.TryPick(bounds.transform.position, safeRadius, others, zones, out var position,
-                point => HasRespawnFloor(point, sphere.radius))) return false;
+                point => HasRespawnFloor(point, sphere.radius),
+                // A shrunk floor can lie wholly inside hazard zones: respawn on time at the least threatened point,
+                // covered by the respawn invulnerability, rather than wait.
+                allowThreatened: level != 1)) return false;
             f.Motor.ResetForRespawn(position + Vector3.up * sphere.radius);
             // Input queued while knocked out is stale.
             if (inboxes.TryGetValue(f.Id, out var inbox))
@@ -928,9 +941,11 @@ namespace SquishyBump.App
                 velocity = clientView.Buffer.Newest?.Fighters.FirstOrDefault(f => f.Id == id).Velocity ?? Vector3.zero;
             }
             var visual = view.GetComponentInChildren<RollVisual>(true);
-            // Over water the splash sounds when the body reaches it; elsewhere, now.
-            if (visual == null || !WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer))
+            // The body copy falls on every level. Over water the splash sounds on contact; elsewhere, now.
+            GameObject fall = null;
+            if (visual == null || !WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer, balance.KillPlaneY, out fall))
                 Sound(Sfx.FallOff, view.transform.position);
+            if (id == (ushort)networkManager.LocalClientId) ownFall = fall;
         }
 
         private MatchRule ActiveRule => bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
@@ -1047,7 +1062,7 @@ namespace SquishyBump.App
             }
             if (e.Kind != HazardEventKind.RingDropWarning || ringDrop == null) return;
             // B07 on L1: one banner per flood, under the clock.
-            if (overlay != null) overlay.ShowBanner($"Flood in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
+            if (overlay != null) overlay.ShowBanner($"{(ringDrop.WaterSurface != null ? "Flood" : "Ring falls")} in {balance.RingDropWarningSeconds:0} s!", bannerSeconds);
             // A client hears the event one trip late: start the telegraph as far in as the host time it renders.
             var elapsed = clientView?.Buffer.Newest != null
                 ? RingDrop.TelegraphElapsed(e.HostTick, balance.RingDropWarningSeconds,

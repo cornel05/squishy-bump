@@ -39,7 +39,7 @@ namespace SquishyBump.Hazards
             public bool IsPalm => FallAxis != Vector3.zero;
 
             public BandArt(MeshRenderer renderer, Bounds bounds, CapsuleCollider trunk,
-                Transform band, Vector3 origin, float outerRadius, float width)
+                Transform band, Vector3 origin, float outerRadius, float width, float fallDepth = 0f)
             {
                 Renderer = renderer;
                 StartPosition = renderer.transform.position;
@@ -63,10 +63,12 @@ namespace SquishyBump.Hazards
                 }
                 var nearest = bounds.ClosestPoint(new Vector3(origin.x, bounds.center.y, origin.z)) - origin;
                 var distance = new Vector2(nearest.x, nearest.z).magnitude;
-                SinkStart = Mathf.Clamp01((outerRadius - distance) / width);
-                SinkDepth = renderer.transform.parent == band
-                    ? Mathf.Max(0.25f, bounds.max.y - origin.y - FloodSurfaceY + 0.2f)
-                    : 0f;
+                // Runtime pieces fall at once; L1 art waits for the water wave to reach it.
+                SinkStart = fallDepth > 0f ? 0f : Mathf.Clamp01((outerRadius - distance) / width);
+                SinkDepth = fallDepth > 0f ? fallDepth
+                    : renderer.transform.parent == band
+                        ? Mathf.Max(0.25f, bounds.max.y - origin.y - FloodSurfaceY + 0.2f)
+                        : 0f;
             }
         }
 
@@ -84,7 +86,12 @@ namespace SquishyBump.Hazards
         private float[] warningStartedAt;
         private float[] floodedAt;
         private bool[] submerged;
-        private BandArt[][] bandArt;
+        private List<BandArt>[] bandArt;
+        // Per band: seam parent and L1 floor root. Set by Configure on levels whose floor is cut at runtime.
+        private Transform[] anchors;
+        private List<Collider>[] addedColliders;
+        private IReadOnlyList<float> dropSeconds;
+        private float bandWidth, outerRadius, fallDepth;
         private Mesh floodMesh;
         private MeshRenderer floodRenderer;
         private Renderer baseWaterRenderer;
@@ -98,7 +105,9 @@ namespace SquishyBump.Hazards
         private LineRenderer[] seams;
         private float currentWaterY = InitialWaterY;
 
-        public int BandCount => bands.Length;
+        public int BandCount => anchors != null ? anchors.Length : bands.Length;
+        public float OuterRadius => outerRadius;
+        public float BandWidth => bandWidth;
         public bool IsDropped(int band) => dropped[band];
         public Transform WaterSurface => waterSurface;
         public event Action<int> BandDropped;
@@ -109,28 +118,74 @@ namespace SquishyBump.Hazards
             floatsRoot = floats;
         }
 
+        /// <summary>Another level's floor, cut at runtime. Call before Awake (inactive GameObject).</summary>
+        public void Configure(BalanceProfile balanceProfile, HazardProfile hazardProfile, float radius, float width,
+            IReadOnlyList<float> seconds)
+        {
+            balance = balanceProfile;
+            hazards = hazardProfile;
+            outerRadius = radius;
+            bandWidth = width;
+            dropSeconds = seconds;
+            fallDepth = -balanceProfile.KillPlaneY;
+            anchors = new Transform[seconds.Count];
+            for (var i = 0; i < anchors.Length; i++)
+            {
+                anchors[i] = new GameObject($"Band {i}").transform;
+                anchors[i].SetParent(transform, false);
+            }
+        }
+
+        public void AddCollider(int band, Collider floor) => addedColliders[band].Add(floor);
+
+        public void AddArt(int band, MeshRenderer renderer) => bandArt[band].Add(new BandArt(renderer,
+            renderer.bounds, null, anchors[band], transform.position, outerRadius - band * bandWidth, bandWidth, fallDepth));
+
+        /// <summary>Floor radius left once every warned band is gone, <paramref name="elapsedSeconds"/> after GO.</summary>
+        public float DropSeconds(int band) => dropSeconds[band];
+        public float RadiusAfterWarned(float elapsedSeconds)
+        {
+            var radius = outerRadius;
+            foreach (var at in dropSeconds)
+                if (elapsedSeconds + balance.RingDropWarningSeconds >= at) radius -= bandWidth;
+            return radius;
+        }
+
+        private int Tick(int band, float dt) => Mathf.RoundToInt(dropSeconds[band] / dt);
+
         private void Awake()
         {
-            var n = bands.Length;
+            var runtime = anchors != null;
+            if (!runtime)
+            {
+                anchors = Array.ConvertAll(bands, b => b.transform);
+                bandWidth = balance.RingWidthMeters;
+                outerRadius = bands.Length * bandWidth;
+                dropSeconds = balance.RingDropSeconds;
+            }
+            var n = anchors.Length;
+            addedColliders = new List<Collider>[n];
             warned = new bool[n];
             dropped = new bool[n];
             floodedAt = new float[n];
             submerged = new bool[n];
-            bandArt = new BandArt[n][];
+            bandArt = new List<BandArt>[n];
             warningStartedAt = new float[n];
             for (var i = 0; i < n; i++)
             {
                 warningStartedAt[i] = float.NaN;
                 floodedAt[i] = float.NaN;
-                var band = bands[i].transform;
-                var width = balance.RingWidthMeters;
+                addedColliders[i] = new List<Collider>();
+                var band = anchors[i];
                 var renderers = band.GetComponentsInChildren<MeshRenderer>(true);
-                bandArt[i] = Array.ConvertAll(renderers,
-                    renderer => CreateBandArt(renderer, renderers, band, transform.position, (n - i) * width, width));
+                var index = i;
+                bandArt[i] = new List<BandArt>(Array.ConvertAll(renderers, renderer => CreateBandArt(renderer, renderers,
+                    band, transform.position, outerRadius - index * bandWidth, bandWidth)));
             }
             seams = new LineRenderer[n];
             for (var i = 0; i < n; i++) seams[i] = CreateSeam(i);
-            if (waterSurface == null)
+            // Only the L1 floor floods: other levels' water stays where their art put it.
+            if (waterSurface == null && !runtime)
             {
                 var waterGo = GameObject.Find("Water");
                 if (waterGo != null) waterSurface = waterGo.transform;
@@ -185,12 +240,11 @@ namespace SquishyBump.Hazards
         {
             for (var i = 0; i < BandCount; i++)
             {
-                var remaining = (DropTick(i, balance, dt) - playingTicks) * dt;
+                var remaining = (Tick(i, dt) - playingTicks) * dt;
                 if (!warned[i] || dropped[i] || remaining < 0) continue;
                 warnings.Add(new BotHazardWarning(BotAwareness.RingDrop, BotHazardShape.Annulus,
                     new Vector2(transform.position.x, transform.position.z),
-                    new Vector2((BandCount - i - 1) * balance.RingWidthMeters,
-                        (BandCount - i) * balance.RingWidthMeters), 0, remaining));
+                    new Vector2(outerRadius - (i + 1) * bandWidth, outerRadius - i * bandWidth), 0, remaining));
             }
         }
 
@@ -200,9 +254,9 @@ namespace SquishyBump.Hazards
         /// <summary>Host only. <paramref name="playingTicks"/> counts ticks since GO (MatchDirector.ElapsedTicks).</summary>
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
-            for (var i = 0; i < bands.Length; i++)
+            for (var i = 0; i < BandCount; i++)
             {
-                var dropTick = DropTick(i, balance, dt);
+                var dropTick = Tick(i, dt);
                 var warningTick = dropTick - Mathf.RoundToInt(balance.RingDropWarningSeconds / dt);
                 if (!warned[i] && playingTicks >= warningTick)
                 {
@@ -224,7 +278,7 @@ namespace SquishyBump.Hazards
         /// </summary>
         public void BeginWarning(int band, float alreadyElapsedSeconds = 0f)
         {
-            if (band < 0 || band >= bands.Length || !float.IsNaN(warningStartedAt[band])) return;
+            if (band < 0 || band >= BandCount || !float.IsNaN(warningStartedAt[band])) return;
             // Negative: the client renders behind the host, so the telegraph starts a little later.
             warningStartedAt[band] = Time.time - alreadyElapsedSeconds;
         }
@@ -240,8 +294,9 @@ namespace SquishyBump.Hazards
         {
             dropped[band] = true;
             floodedAt[band] = Time.time;
-            foreach (var collider in bands[band].GetComponentsInChildren<Collider>(true))
+            foreach (var collider in anchors[band].GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;
+            foreach (var collider in addedColliders[band]) collider.enabled = false;
             BandDropped?.Invoke(band);
         }
 
@@ -252,7 +307,7 @@ namespace SquishyBump.Hazards
             var previewBand = -1;
             var preview = 0f;
             var finalFloodAge = 0f;
-            for (var i = 0; i < bands.Length; i++)
+            for (var i = 0; i < BandCount; i++)
             {
                 var elapsed = Time.time - warningStartedAt[i];
                 var stage = float.IsNaN(elapsed) ? BandStage.Solid : StageAt(elapsed, balance, hazards);
@@ -262,9 +317,9 @@ namespace SquishyBump.Hazards
                     var progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(sinceFlood / FloodDuration));
                     floodProgress = Mathf.Max(floodProgress, i + progress);
                     activeBands = i + 1;
-                    if (activeBands == bands.Length) finalFloodAge = sinceFlood;
+                    if (activeBands == BandCount) finalFloodAge = sinceFlood;
                     stage = BandStage.Dropped;
-                    if (waterSurface == null) bands[i].gameObject.SetActive(false);
+                    if (waterSurface == null && fallDepth == 0f) anchors[i].gameObject.SetActive(false);
                     else if (!submerged[i]) SubmergeBandArt(i, progress, sinceFlood);
                 }
                 else if (stage == BandStage.FinalWarning &&
@@ -319,7 +374,7 @@ namespace SquishyBump.Hazards
 
         private void ShowFlood(int activeBands, float progress, int previewBand, float preview, float finalFloodAge)
         {
-            if (waterSurface == null || bands.Length == 0) return;
+            if (waterSurface == null || BandCount == 0) return;
             if (floodMesh == null) CreateFlood();
 
             var width = balance.RingWidthMeters;
@@ -501,13 +556,14 @@ namespace SquishyBump.Hazards
         private LineRenderer CreateSeam(int band)
         {
             var go = new GameObject($"Seam {band}");
-            go.transform.SetParent(bands[band].transform, false);
+            go.transform.SetParent(anchors[band], false);
             var line = go.AddComponent<LineRenderer>();
             line.useWorldSpace = false;
             line.loop = true;
             line.widthMultiplier = 0.15f;
             line.material = new Material(Shader.Find("Sprites/Default"));
-            var radius = SeamRadius(band, bands.Length, balance.RingWidthMeters);
+            var inner = outerRadius - (band + 1) * bandWidth;
+            var radius = inner > 0.01f ? inner : bandWidth;
             line.positionCount = Segments;
             for (var s = 0; s < Segments; s++)
             {

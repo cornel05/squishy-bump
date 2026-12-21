@@ -548,14 +548,14 @@ namespace SquishyBump.Tests.PlayMode
                 case 3:
                     var floor = GameObject.Find("Cannon Court Floor");
                     Assert.That(floor.GetComponent<Renderer>().enabled, Is.False);
-                    var l3FloorCollider = floor.GetComponent<Collider>();
-                    Assert.That(l3FloorCollider.enabled, Is.True);
+                    // The match cuts the single floor collider into crumble bands (D122).
+                    Assert.That(floor.GetComponent<Collider>().enabled, Is.False);
                     var greyDisc = artRoot.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "Cylinder.001");
                     Assert.That(greyDisc.bounds.extents.x, Is.EqualTo(12f).Within(0.02f));
                     Assert.That(greyDisc.bounds.extents.z, Is.EqualTo(12f).Within(0.02f));
-                    Assert.That(greyDisc.bounds.max.y, Is.EqualTo(l3FloorCollider.bounds.max.y).Within(0.02f));
-                    Assert.That(l3FloorCollider.Raycast(new Ray(new Vector3(11.75f, 1f, 0f), Vector3.down),
-                        out _, 2f), Is.True, "The grey raised disc supports fighters.");
+                    Assert.That(UnityEngine.Physics.Raycast(new Vector3(11.75f, 1f, 0f), Vector3.down,
+                        out var l3Hit, 2f), Is.True, "The grey raised disc supports fighters.");
+                    Assert.That(greyDisc.bounds.max.y, Is.EqualTo(l3Hit.point.y).Within(0.02f));
                     Assert.That(UnityEngine.Physics.Raycast(new Vector3(12.25f, 1f, 0f), Vector3.down, 8f),
                         Is.False, "The lower grey bowl has no supporting collider.");
                     var l3Cannons = Object.FindFirstObjectByType<Cannons>();

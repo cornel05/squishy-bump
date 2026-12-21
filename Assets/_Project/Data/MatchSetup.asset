@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: MatchSetup
   m_EditorClassIdentifier: SquishyBump.App::SquishyBump.App.MatchSetup
   balance: {fileID: 11400000, guid: 89051a27db894734292c5b09946d54f0, type: 2}
+  hazards: {fileID: 11400000, guid: 12fc29f9c4170cf4f80b4d07aab8a3c1, type: 2}
   defaultBotProfile: {fileID: 11400000, guid: de6ceeea012bab5409038139e19ebd34, type: 2}
   botProfiles:
   - {fileID: 11400000, guid: de6ceeea012bab5409038139e19ebd34, type: 2}
@@ -44,5 +45,6 @@ MonoBehaviour:
   - 'Careful in the freezer: the ice is cracking.'
   - The top shelf is waiting. The Golden Squish is right there!
   cardSeconds: 2.5
+  overviewSeconds: 6
   bannerSeconds: 3
   finalWarningSeconds: 10

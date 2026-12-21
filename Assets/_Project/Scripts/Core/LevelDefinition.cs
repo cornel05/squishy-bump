@@ -26,6 +26,8 @@ namespace SquishyBump.Core
         [Tooltip("Initial floor positions. Add the fighter's collider offset when spawning.")]
         [SerializeField] private Vector3[] spawnPoints;
         [SerializeField] private HazardId[] hazards;
+        [Tooltip("Ring drop times (s after GO) on levels whose floor is cut at runtime, outermost band first. Each band is as wide as one L1 band relative to the arena.")]
+        [SerializeField] private float[] crumbleSeconds;
         [SerializeField] private LevelEndTrigger endTrigger;
         [Tooltip("Seconds from GO to the configured end trigger.")]
         [SerializeField] private float endTriggerSeconds;
@@ -56,6 +58,7 @@ namespace SquishyBump.Core
         public float ArenaRadiusMeters => arenaRadiusMeters;
         public IReadOnlyList<Vector3> SpawnPoints => spawnPoints;
         public IReadOnlyList<HazardId> Hazards => hazards;
+        public IReadOnlyList<float> CrumbleSeconds => crumbleSeconds ?? System.Array.Empty<float>();
         public LevelEndTrigger EndTrigger => endTrigger;
         public float EndTriggerSeconds => endTriggerSeconds;
         public bool SupportsOverdrive => supportsOverdrive;

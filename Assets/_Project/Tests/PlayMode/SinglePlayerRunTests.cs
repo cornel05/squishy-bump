@@ -52,7 +52,10 @@ namespace SquishyBump.Tests.PlayMode
             match.Fighters[0].Motor.ResetForRespawn(p);
             yield return WaitFor(() => match.Fighters[0].Out);
             Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Playing));
-            Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING")), Is.True);
+            bool Spectating() => app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING"));
+            // The camera stays for the fall and splash, then moves on.
+            Assert.That(Spectating(), Is.False);
+            yield return WaitFor(Spectating);
             yield return ClickResult("Retry");
             yield return WaitFor(() => intros.Count == 2);
             Assert.That(app.Launcher.Match, Is.Not.SameAs(match));
@@ -85,6 +88,42 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(match.IsShielded(0), Is.False);
             var alive = Object.FindObjectsByType<SquishyBump.Physics.PlayerMotor>(FindObjectsSortMode.None);
             Assert.That(alive.Any(m => m.Invulnerable), Is.False);
+        }
+
+        private sealed class ThreatEverywhere : SquishyBump.Core.IHazard, SquishyBump.Core.IHazardZones
+        {
+            public void Bind(SquishyBump.Core.IGameEventSink sink, SquishyBump.Core.IFighterPhysics fighters) { }
+            public void StepOnHost(int playingTicks, uint hostTick, float dt) { }
+            public void ShowAt(float playingSeconds) { }
+            public IReadOnlyList<SquishyBump.Core.HazardZone> ThreatenedZones(int playingTick, float dt) =>
+                new[] { new SquishyBump.Core.HazardZone(Vector3.zero, 100f) };
+        }
+
+        // A shrunk floor can lie wholly inside hazard zones; L1 keeps waiting for a clear point.
+        [UnityTest]
+        public IEnumerator Respawn_WholeFloorThreatened_PlacesOnlyOnCrumbledLevels([Values(3, 1)] int level)
+        {
+            yield return Boot();
+            app.Saved.TutorialCompleted = true;
+            app.Launcher.StartSinglePlayer(level);
+            yield return WaitFor(() => app.Launcher.Match != null && app.Launcher.Match.Started);
+            var match = app.Launcher.Match;
+            Time.timeScale = 5f;
+            yield return WaitFor(() => match.Director.Phase == MatchPhase.Playing, 8f);
+            var fighter = match.Fighters[1];
+            fighter.Motor.ResetForRespawn(new Vector3(0f, -20f, 0f));
+            yield return WaitFor(() => fighter.Out);
+
+            const System.Reflection.BindingFlags hidden =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var hazards = (List<SquishyBump.Core.IHazard>)match.GetType().GetField("hazardList", hidden).GetValue(match);
+            hazards.Add(new ThreatEverywhere());
+            var placed = (bool)match.GetType().GetMethod("TryRespawn", hidden).Invoke(match, new object[] { fighter.Id });
+
+            Assert.That(placed, Is.EqualTo(level != 1));
+            if (placed)
+                Assert.That(UnityEngine.Physics.Raycast(fighter.Motor.transform.position, Vector3.down, 2f), Is.True,
+                    "respawned over floor");
         }
 
         [UnityTest]

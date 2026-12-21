@@ -8,6 +8,7 @@ namespace SquishyBump.App
     public sealed class MatchSetup : ScriptableObject
     {
         [SerializeField] private BalanceProfile balance;
+        [SerializeField] private HazardProfile hazards;
         [SerializeField] private BotProfile defaultBotProfile;
         [SerializeField] private BotProfile[] botProfiles;
         [SerializeField] private LobbyProfile lobby;
@@ -29,6 +30,7 @@ namespace SquishyBump.App
         [SerializeField] private float finalWarningSeconds;
 
         public BalanceProfile Balance => balance;
+        public HazardProfile Hazards => hazards;
         public BotProfile DefaultBotProfile => defaultBotProfile;
         public BotProfile BotProfile(int tier) => System.Array.Find(botProfiles ?? System.Array.Empty<BotProfile>(), p => p != null && p.Tier == tier)
             ?? throw new System.InvalidOperationException($"Missing BotProfile D{tier} in MatchSetup.");

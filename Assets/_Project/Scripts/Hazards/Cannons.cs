@@ -476,8 +476,18 @@ namespace SquishyBump.Hazards
             ShowAt(playingTicks * dt);
         }
 
+        private float stopSeconds = float.PositiveInfinity;
+
+        /// <summary>Host: no shot that would not be completely over by <paramref name="seconds"/> is started.</summary>
+        public void StopAt(float seconds) => stopSeconds = seconds;
+
         private void LockAim(int index, Vector3 aim, int fireTick, uint hostFireTick)
         {
+            var c = cannons[index];
+            var lasts = c.Mount.Kind == CannonKind.Air ? hazards.AirGustSeconds
+                : FlightSeconds(c.Muzzle, aim, hazards.FireLaunchAngle, balance.Gravity) + hazards.PatchSeconds;
+            // Nothing is telegraphed or fired: clients never hear of the shot either.
+            if (fireTick * Time.fixedDeltaTime + lasts > stopSeconds) return;
             ApplyAim(index, aim, fireTick);
             sink?.Publish(new HazardEvent(sink.NextEventId(), hostFireTick, HazardEventKind.CannonAim, index, aim));
         }
