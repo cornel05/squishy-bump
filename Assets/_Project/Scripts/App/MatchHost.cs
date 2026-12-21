@@ -908,8 +908,8 @@ namespace SquishyBump.App
                 velocity = clientView.Buffer.Newest?.Fighters.FirstOrDefault(f => f.Id == id).Velocity ?? Vector3.zero;
             }
             var visual = view.GetComponentInChildren<RollVisual>(true);
-            // Over water the splash sounds when the body reaches it; elsewhere, now.
-            if (visual == null || !WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer))
+            // The body copy falls on every level. Over water the splash sounds on contact; elsewhere, now.
+            if (visual == null || !WaterSplash.Spawn(visual.Body, velocity, balance.Gravity, sfxPlayer, balance.KillPlaneY))
                 Sound(Sfx.FallOff, view.transform.position);
         }
 

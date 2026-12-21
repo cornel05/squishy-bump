@@ -15,6 +15,8 @@ namespace SquishyBump.Presentation
         private const float DropletUpSpeed = 6f;
 
         private Transform water;
+        private bool dry;
+        private float killPlaneY;
         private AudioDirector audioDirector;
         private Vector3 velocity;
         private float gravity;
@@ -22,22 +24,25 @@ namespace SquishyBump.Presentation
         private readonly Vector3[] dropVelocities = new Vector3[Droplets];
         private float splashAge = -1f;
 
-        /// <summary>Does nothing in a level without water.</summary>
-        public static bool Spawn(Transform body, Vector3 velocity, float gravity, AudioDirector audio)
+        /// <summary>Drops a copy of the body. True when water will sound the splash later; dry levels fall to the kill plane.</summary>
+        public static bool Spawn(Transform body, Vector3 velocity, float gravity, AudioDirector audio,
+            float killPlaneY)
         {
             var surface = GameObject.Find("Water");
-            if (surface == null || body == null) return false;
+            if (body == null) return false;
             var copy = Instantiate(body.gameObject, body.position, body.rotation);
             copy.transform.localScale = body.lossyScale;
             copy.SetActive(true);
             var splash = new GameObject("Water splash").AddComponent<WaterSplash>();
             splash.transform.position = body.position;
             copy.transform.SetParent(splash.transform, true);
-            splash.water = surface.transform;
+            splash.dry = surface == null;
+            if (!splash.dry) splash.water = surface.transform;
+            splash.killPlaneY = killPlaneY;
             splash.velocity = velocity;
             splash.gravity = gravity;
             splash.audioDirector = audio;
-            return true;
+            return !splash.dry;
         }
 
         private void Update()
@@ -48,7 +53,11 @@ namespace SquishyBump.Presentation
                 velocity += Vector3.down * (gravity * dt);
                 transform.position += velocity * dt;
                 // The water level is read every frame: it rises on L1.
-                if (water == null) Destroy(gameObject);
+                if (dry)
+                {
+                    if (transform.position.y <= killPlaneY) Destroy(gameObject);
+                }
+                else if (water == null) Destroy(gameObject);
                 else if (transform.position.y <= water.position.y) Splash();
                 return;
             }
