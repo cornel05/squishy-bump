@@ -8,6 +8,8 @@ using SquishyBump.Match;
 using SquishyBump.UI;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -33,6 +35,52 @@ namespace SquishyBump.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/MainMenu.unity");
         }
         [UnityTest]
+        public IEnumerator EnteringRoom_ShowsOnlyPrompt_KeyRevealsLobbyOnRelease_NotAgainOnReload()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/Boot.unity");
+            host = Object.FindObjectsByType<GameplayBootstrap>(FindObjectsSortMode.None).Single(b => b.Launcher != null);
+            host.Store = null;
+            Assert.That(host.Launcher.HostLan(), Is.True);
+            yield return WaitFor(() => host.Launcher.Lobby != null && host.Launcher.Lobby.Coordinator != null, "tạo lobby");
+            var lobby = host.Launcher.Lobby;
+            string[] Shown() => lobby.GetComponentsInChildren<Canvas>().Where(c => c.enabled).Select(c => c.name).ToArray();
+            yield return null;
+            Assert.That(lobby.IntroActive, Is.True);
+            Assert.That(Shown(), Is.EqualTo(new[] { "Lobby intro" }));
+            Assert.That(lobby.GetComponentsInChildren<Text>().Select(t => t.text), Does.Contain("PRESS ANY KEY TO PLAY"));
+
+            // Batchmode has no window focus: route synthetic keys to the game.
+            var background = InputSystem.settings.backgroundBehavior;
+            var editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+            yield return null;
+            yield return null;
+            Assert.That(lobby.IntroActive, Is.True, "held key must not reach the lobby");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            yield return null;
+            Assert.That(lobby.IntroActive, Is.False);
+            Assert.That(Shown(), Does.Contain("Lobby actions").And.Not.Contain("Lobby intro"));
+            InputSystem.RemoveDevice(keyboard);
+            InputSystem.settings.backgroundBehavior = background;
+            InputSystem.settings.editorInputBehaviorInPlayMode = editorInput;
+            var rig = lobby.GetComponentInChildren<SquishyBump.Presentation.CameraRig>();
+            var opening = rig.Distance;
+            Assert.That(rig.Pitch, Is.EqualTo(30f).Within(0.01f), "follow view after the intro");
+            rig.Zoom(1f);
+            Assert.That(rig.Distance, Is.LessThan(opening), "zoom in still works");
+            rig.Zoom(-2f);
+            Assert.That(rig.Distance, Is.GreaterThan(opening), "zoom out still works");
+
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/Lobby.unity");
+            yield return WaitFor(() => host.Launcher.Lobby != null && host.Launcher.Lobby != lobby && host.Launcher.Lobby.Coordinator != null, "lobby lại");
+            Assert.That(host.Launcher.Lobby.IntroActive, Is.False, "returning to the lobby skips the intro");
+        }
+
+        [UnityTest]
         public IEnumerator LanLobby_HostVolumesEnforceExclusiveClaims_ReadyStartsTwoHumanRoster()
         {
             yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/Boot.unity");
@@ -49,14 +97,6 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => client.LobbySelection != null && client.LobbySelection.Players.Count == 2,
                 "client nhận bảng info lúc join");
             var lobby = host.Launcher.Lobby;
-            var rig = lobby.GetComponentInChildren<SquishyBump.Presentation.CameraRig>();
-            var opening = rig.Distance;
-            Assert.That(opening, Is.GreaterThan(25f), "opens zoomed out on the whole arcade");
-            Assert.That(rig.Pitch, Is.EqualTo(18f).Within(0.01f), "opening pitch");
-            rig.Zoom(1f);
-            Assert.That(rig.Distance, Is.LessThan(opening), "zoom in still works");
-            rig.Zoom(-2f);
-            Assert.That(rig.Distance, Is.GreaterThan(opening), "zoom out still works");
             var peer = host.Session.Peers.Single();
             var beforeWalk = lobby.Motors[peer].GetComponent<Rigidbody>().position;
             for (uint sequence = 1; sequence <= 60; sequence++)

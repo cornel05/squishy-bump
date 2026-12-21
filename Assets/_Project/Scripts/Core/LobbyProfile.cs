@@ -14,13 +14,16 @@ namespace SquishyBump.Core
         [SerializeField] private float cameraZoomMax = 7.0f;
         [Tooltip("Lobby-only multiplier on PresentationProfile.ZoomStep so zooming across the wider arcade range feels responsive.")]
         [SerializeField] private float cameraZoomStepScale = 1.5f;
-        [Tooltip("Camera pose on entering the lobby: distance (x camera distance), pitch and yaw. Frames the claw machine and the arcade.")]
-        [SerializeField] private float cameraStartZoom = 2.9f;
-        [SerializeField] private float cameraStartPitch = 18f;
-        [SerializeField] private float cameraStartYaw = 12f;
+        [Tooltip("\"Press any key\" shot on entering a room: the whole claw machine and the arcade (world pose, 40 degree lens).")]
+        [SerializeField] private Vector3 introCameraPosition = new(-16.53f, 12.05f, -45.78f);
+        [SerializeField] private Vector3 introCameraAngles = new(15.67f, 16.14f, 0f);
+        [Tooltip("Follow view after the intro: distance (x camera distance) and pitch. Shows the stands and fighters.")]
+        [SerializeField] private float cameraStartZoom = 1.9f;
+        [SerializeField] private float cameraStartPitch = 30f;
         public float CameraStartZoom => cameraStartZoom;
         public float CameraStartPitch => cameraStartPitch;
-        public float CameraStartYaw => cameraStartYaw;
+        public Vector3 IntroCameraPosition => introCameraPosition;
+        public Quaternion IntroCameraRotation => Quaternion.Euler(introCameraAngles);
         public ClassProfile WalkingClass => walkingClass;
         public float CountdownSeconds => countdownSeconds;
         public Vector3 Spawn(int index) => firstSpawn + Vector3.right * (index * spawnSpacing);

@@ -170,10 +170,13 @@ namespace SquishyBump.App
             }
         }
 
+        private bool lobbyIntro;
+
         /// <summary>Called after the opening cutscene, including when it is skipped.</summary>
         public void EnterSinglePlayerLobby()
         {
             if (!BeginSinglePlayer()) return;
+            lobbyIntro = true;
             if (setup.Tutorial == null || !TutorialFlow.ShouldRun(true, 1, bootstrap.Saved.TutorialCompleted, bootstrap.Saved.TutorialSkipped))
             {
                 LoadLobby();
@@ -211,6 +214,7 @@ namespace SquishyBump.App
             singlePlayer = false;
             ResetRankSession();
             var hosted = bootstrap.Session.Host(SessionMode.Lan);
+            lobbyIntro = true;
             if (hosted) LoadLobby();
             return hosted;
         }
@@ -219,6 +223,7 @@ namespace SquishyBump.App
         {
             singlePlayer = false;
             joinedAddress = address;
+            lobbyIntro = true; // entering from the menu; consumed by the first lobby, so not shown after a match
             return bootstrap.Session.Join(address, LanPort, password);
         }
 
@@ -482,7 +487,8 @@ namespace SquishyBump.App
                 { LoadMenu(); return; }
                 var go = new GameObject("Live 3D Lobby"); go.SetActive(false); SceneManager.MoveGameObjectToScene(go, scene);
                 Lobby = go.AddComponent<LobbyController>();
-                Lobby.Init(bootstrap, setup, singlePlayer, HostAddress(), LaunchLobby, LeaveToMenu, Audio);
+                Lobby.Init(bootstrap, setup, singlePlayer, HostAddress(), LaunchLobby, LeaveToMenu, Audio, lobbyIntro);
+                lobbyIntro = false;
                 go.SetActive(true); return;
             }
             var level = setup.Levels.FirstOrDefault(l => l.ScenePath == scene.path);

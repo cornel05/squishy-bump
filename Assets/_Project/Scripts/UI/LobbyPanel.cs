@@ -179,6 +179,24 @@ namespace SquishyBump.UI
             stand.CardValues = labels;
         }
 
+        private Text prompt;
+        /// <summary>Opening shot: hides every lobby canvas and shows only the blinking prompt.</summary>
+        public void ShowIntro(bool visible)
+        {
+            if (prompt != null) { prompt.transform.parent.gameObject.SetActive(false); Destroy(prompt.transform.parent.gameObject); prompt = null; }
+            foreach (var each in GetComponentsInChildren<Canvas>(true)) each.enabled = !visible;
+            if (!visible) return;
+            var canvas = UiFactory.Canvas("Lobby intro", 20).transform; canvas.SetParent(transform, false);
+            prompt = UiFactory.Outlined(UiFactory.Label(canvas, "PRESS ANY KEY TO PLAY", 56), 3);
+            prompt.alignment = TextAnchor.MiddleCenter; prompt.raycastTarget = false;
+            var rect = prompt.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.22f);
+            rect.anchoredPosition = Vector2.zero; rect.sizeDelta = new Vector2(1200, 90);
+        }
+
+        private void Update()
+        { if (prompt != null) prompt.enabled = Time.unscaledTime % 1f < 0.65f; }
+
         public void RegisterStand(int index, Transform surface, string fruitName, string className, ClassStats stats = default)
         {
             var label = WorldText(surface, "", Vector3.up * 2.3f, new Vector2(480, 160));
