@@ -33,6 +33,9 @@ namespace SquishyBump.App
         public bool LookEnabled { get; set; } = true;
 
         public bool IntroSkipPressed { get; private set; }
+        private InputControl introSkipButton;
+        /// <summary>The key or button that skipped is still down.</summary>
+        public bool IntroSkipHeld => introSkipButton != null && introSkipButton.IsPressed();
 
         public void ListenForIntroSkip()
         {
@@ -40,7 +43,7 @@ namespace SquishyBump.App
             IntroSkipPressed = false;
             introSkipListener = InputSystem.onAnyButtonPress.Call(button =>
             {
-                if (button.device is Keyboard || button.device is Mouse) IntroSkipPressed = true;
+                if (button.device is Keyboard || button.device is Mouse) { introSkipButton = button; IntroSkipPressed = true; }
             });
         }
 

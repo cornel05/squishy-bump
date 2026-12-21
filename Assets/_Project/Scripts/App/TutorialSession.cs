@@ -22,6 +22,7 @@ namespace SquishyBump.App
         private readonly GameObject normalPrefab, lightPrefab, heavyPrefab;
         private readonly CameraRig camera;
         private readonly CollisionResolver resolver;
+        private MarkRing markRing;
         private readonly Func<InputCommand> sample;
         private readonly Action<bool> finished;
         private readonly GameObject root, marker;
@@ -110,6 +111,7 @@ namespace SquishyBump.App
             var targetWasDashing = dashTarget.IsDashing;
             if (dashTarget.gameObject.activeSelf) app.TrySimulate(dashTarget, TargetCommand(waitingForRepay));
             resolver.Step(Time.fixedDeltaTime);
+            ShowOwnMark();
             var fell = Outside(player.transform.position);
             if (sounds != null && !beforeDash && player.IsDashing) sounds.Play(SquishyBump.Presentation.Sfx.Dash, player.transform.position);
             var dashEnded = beforeDash && !player.IsDashing;
@@ -254,6 +256,16 @@ namespace SquishyBump.App
             if (step == TutorialStep.Push) StartPush();
             if (Flow.Finished) finished(step == TutorialStep.Skipped);
         }
+        private void ShowOwnMark()
+        {
+            var marked = resolver.TryGetMark(PlayerId, Time.fixedDeltaTime, out var id, out var ticks);
+            var target = !marked ? null : id == ToyId ? toy : dashTarget;
+            if (markRing == null) markRing = MarkRing.Create(root.transform);
+            markRing.Show(target != null ? target.transform : null,
+                target != null ? target.GetComponent<SphereCollider>().radius : 0f,
+                ticks, player.Class, Time.fixedDeltaTime);
+        }
+
         public void Dispose()
         {
             if (disposed) return; disposed = true;

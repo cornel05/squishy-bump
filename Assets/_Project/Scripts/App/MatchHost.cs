@@ -47,6 +47,7 @@ namespace SquishyBump.App
         private readonly List<Fighter> fighters = new();
         private readonly Dictionary<ulong, InputInbox> inboxes = new();
         private CollisionResolver resolver;
+        private MarkRing markRing;
         private LocalPlayerInput localInput;
         private MatchClientView clientView;
         private NetworkManager networkManager;
@@ -452,6 +453,7 @@ namespace SquishyBump.App
             localInput?.UpdateLook();
             UpdateSounds();
             clientView?.Update(Time.time);
+            if (clientView == null && Director != null && resolver != null && fighters.Count > 0) ShowOwnMark();
             if (Started || clientView != null) UpdateFighterCamera();
             Hud.ShowScoreboard(localInput != null && localInput.ScoreboardHeld && !survivalResult);
             foreach (var f in fighters)
@@ -719,8 +721,23 @@ namespace SquishyBump.App
             return new FighterSnapshot(f.Id, f.Fruit, body.position, body.linearVelocity, (byte)Director.Lives(f.Id),
                 flags, lastInput, (ushort)f.Motor.DashCooldownTicks,
                 f.Motor.DashChargeProgress < 0f ? (byte)0 : (byte)(1 + Mathf.RoundToInt(f.Motor.DashChargeProgress * 254f)),
-                (byte)f.Motor.DashCharges);
+                (byte)f.Motor.DashCharges, Mark(f.Id).target, Mark(f.Id).ticks);
         }).ToArray());
+
+        private (ushort target, ushort ticks) Mark(ulong holder) =>
+            Director.Phase == MatchPhase.Playing && resolver.TryGetMark(holder, Time.fixedDeltaTime, out var target, out var ticks)
+                ? ((ushort)target, (ushort)ticks) : (FighterSnapshot.NoMark, (ushort)0);
+
+        // The host's own player sees the ring; clients draw theirs from the snapshot.
+        private void ShowOwnMark()
+        {
+            var (targetId, ticks) = Mark(0);
+            var target = fighters.FirstOrDefault(f => f.Id == targetId)?.Motor;
+            if (markRing == null) markRing = MarkRing.Create(transform);
+            markRing.Show(target != null ? target.transform : null,
+                target != null ? target.GetComponent<SphereCollider>().radius : 0f,
+                ticks, fighters[0].Motor.Class, Time.fixedDeltaTime);
+        }
 
         private void OnContact(ulong a, ulong b)
         {
@@ -754,6 +771,9 @@ namespace SquishyBump.App
                 // covered by the respawn invulnerability, rather than wait.
                 allowThreatened: level != 1)) return false;
             f.Motor.ResetForRespawn(position + Vector3.up * sphere.radius);
+            // Input queued while knocked out is stale.
+            if (inboxes.TryGetValue(f.Id, out var inbox))
+                while (inbox.Pending > 0) inbox.Take();
             f.Motor.Invulnerable = true;
             if (spawnShieldSeconds > 0f) Shield(f.Id);
             f.Motor.gameObject.SetActive(true);
@@ -890,7 +910,7 @@ namespace SquishyBump.App
                 var fruit = FighterFruit(own);
                 var model = e.Standings.Any(s => s.FighterId == own) && fruit >= 0 && fruit < fighterPrefabs.Length
                     ? fighterPrefabs[fruit].transform.Find("Visual/Body/Model") : null;
-                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null);
+                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null, ActiveRule);
                 // The result page covers the arena on every peer: free the cursor for NEXT and Home.
                 survivalResult = true;
                 earlyRetryOffered = false;
@@ -904,7 +924,7 @@ namespace SquishyBump.App
             if (e.Kind == MatchEventKind.SessionResult)
             {
                 sessionFinished = true;
-                overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
+                overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit, ActiveRule);
                 overlay.OfferResultAction("Next", leaveCompletedSession);
             }
         }
@@ -928,11 +948,12 @@ namespace SquishyBump.App
             if (id == (ushort)networkManager.LocalClientId) ownFall = fall;
         }
 
+        private MatchRule ActiveRule => bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
+
         private void RefreshBoard()
         {
             if (confirmedBoard.Count == 0) return;
-            var rule = bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
-            Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), rule, level,
+            Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), ActiveRule, level,
                 bootstrap.LobbySelection?.FinalLevel ?? SinglePlayerRun.FinalLevel);
         }
 

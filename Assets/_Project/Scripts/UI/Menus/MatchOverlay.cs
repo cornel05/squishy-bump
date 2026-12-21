@@ -163,22 +163,27 @@ namespace SquishyBump.UI.Menus
         /// Chỉ trình bày kết quả đã được host xác nhận; không tự xếp lại thứ hạng.
         /// </summary>
         public void ShowResult(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit = null,
-            int round = 0, ulong localId = 0, GameObject localModel = null)
+            int round = 0, ulong localId = 0, GameObject localModel = null, MatchRule rule = MatchRule.Rank)
         {
-            BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId, localModel);
-            ShowResultText("RESULTS\n" + string.Join("\n", standings.Select(s =>
-                $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
+            BuildRoundPage(round, standings, label, fruit ?? DefaultFruit, localId, localModel, rule == MatchRule.Rank);
+            ShowResultText("RESULTS\n" + SummaryRows(standings, label, rule));
         }
 
         /// <summary>Session result (kit "4 - Giao diện final"): WINNER frame with the top three on podiums.</summary>
-        public void ShowSessionResult(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit = null)
+        public void ShowSessionResult(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit = null,
+            MatchRule rule = MatchRule.Rank)
         {
             var headline = standings.Count(s => s.Rank == 1) == 1
                 ? $"CHAMPION - {label(standings[0].FighterId)}"
                 : "SESSION FINISHED";
-            BuildWinnerPage(standings, label, fruit ?? DefaultFruit);
-            ShowResultText(headline + "\n" + string.Join("\n", standings.Select(s => $"{s.Rank}. {label(s.FighterId)} - {s.Points} pts - {s.Lives} lives")));
+            BuildWinnerPage(standings, label, fruit ?? DefaultFruit, rule == MatchRule.Rank);
+            ShowResultText(headline + "\n" + SummaryRows(standings, label, rule));
         }
+
+        // Survival does not score by points: only Rank shows them.
+        private static string SummaryRows(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, MatchRule rule) =>
+            string.Join("\n", standings.Select(s =>
+                $"{s.Rank}. {label(s.FighterId)}{(rule == MatchRule.Rank ? $" - {s.Points} pts" : "")} - {s.Lives} lives"));
 
         public void OfferResultAction(string caption, Action onClick)
         {
@@ -253,7 +258,7 @@ namespace SquishyBump.UI.Menus
         }
 
         private void BuildRoundPage(int round, IReadOnlyList<MatchStanding> standings, Func<ulong, string> label,
-            Func<ulong, int> fruit, ulong localId, GameObject localModel)
+            Func<ulong, int> fruit, ulong localId, GameObject localModel, bool showScore)
         {
             winnerLayout = false;
             var page = NewResultPage();
@@ -303,12 +308,12 @@ namespace SquishyBump.UI.Menus
                     new Vector2(avatarX, 0), new Vector2(82, 82)).material = material;
                 var textX = avatarX + 100f;
                 var outline = mine ? LitOutline : GreyOutline;
-                RowText(row.transform, label(s.FighterId).ToUpperInvariant(), 28, textX, 22f, width - textX - 4f, outline);
-                RowText(row.transform, $"SCORE: {s.Points}", 40, textX, -17f, width - textX - 4f, outline);
+                RowText(row.transform, label(s.FighterId).ToUpperInvariant(), 28, textX, showScore ? 22f : 0f, width - textX - 4f, outline);
+                if (showScore) RowText(row.transform, $"SCORE: {s.Points}", 40, textX, -17f, width - textX - 4f, outline);
                 y -= 136f;
             }
 
-            if (!standings.Any(s => s.FighterId == localId)) return;
+            if (!showScore || !standings.Any(s => s.FighterId == localId)) return;
             var own = standings.First(s => s.FighterId == localId);
             var ribbon = UiFactory.Place(page, "ribbon_score", Vector2.zero, new Vector2(-12, 72));
             var score = UiFactory.Outlined(UiFactory.Label(ribbon.transform, $"SCORE: {own.Points}", 96), 5);

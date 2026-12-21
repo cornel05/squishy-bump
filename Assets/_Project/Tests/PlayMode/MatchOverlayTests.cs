@@ -85,6 +85,25 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SurvivalResults_ShowNoScore()
+        {
+            var overlay = NewOverlay();
+            var standings = new[] { new MatchStanding(1, 1, 0, 1), new MatchStanding(2, 2, 0, 0) };
+            overlay.ShowResult(standings, id => $"Fruit {id}", round: 1, localId: 1, rule: MatchRule.Survival);
+            AssertNoScore(overlay);
+            yield return null; // the replaced page is destroyed at end of frame
+            overlay.ShowSessionResult(standings, id => $"Fruit {id}", rule: MatchRule.Survival);
+            AssertNoScore(overlay);
+        }
+
+        private void AssertNoScore(MatchOverlay overlay)
+        {
+            Assert.That(root.GetComponentsInChildren<Text>().Select(t => t.text), Has.None.Contains("SCORE"));
+            Assert.That(root.GetComponentsInChildren<Image>().Select(i => i.sprite != null ? i.sprite.name : ""), Has.None.EqualTo("ribbon_score"));
+            Assert.That(overlay.ResultText, Does.Not.Contain("pts"));
+        }
+
+        [UnityTest]
         public IEnumerator SessionResult_PutsTopThreeOnPodiums()
         {
             var overlay = NewOverlay();

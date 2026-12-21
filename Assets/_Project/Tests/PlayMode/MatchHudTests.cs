@@ -29,6 +29,22 @@ namespace SquishyBump.Tests.PlayMode
             .Select(g => AssetDatabase.LoadAssetAtPath<BalanceProfile>(AssetDatabase.GUIDToAssetPath(g))).First();
 
         [UnityTest]
+        public IEnumerator SurvivalBoard_ShowsOnlyKnockedOut_RankKeepsPoints()
+        {
+            var root = new GameObject("HUD board test");
+            var hud = root.AddComponent<MatchHud>();
+            hud.Init(Balance(), 2);
+            var rows = new[] { new MatchStanding(1, 1, 0, 1), new MatchStanding(2, 2, 0, 0) };
+            hud.SetStandings(rows, id => "Fruit " + id, _ => Color.white, MatchRule.Survival, 2, 5);
+            var texts = root.GetComponentsInChildren<UnityEngine.UI.Text>(true);
+            Assert.That(texts.Count(t => t.text == "\nOUT"), Is.EqualTo(1));
+            hud.SetStandings(rows, id => "Fruit " + id, _ => Color.white, MatchRule.Rank, 2, 5);
+            Assert.That(texts.Count(t => t.text == "0p 1L\n0p 0L"), Is.EqualTo(1));
+            Object.Destroy(root);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Hud_ClockAndDynamicDashFollowConfirmedValues()
         {
             root = new GameObject("HUD test");

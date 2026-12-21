@@ -81,6 +81,8 @@ namespace SquishyBump.Physics
         public float DashChargeProgress => state.DashPending
             ? Mathf.Clamp01(state.DashChargeTicks * Time.fixedDeltaTime / fighterClass.DashChargeSeconds) : -1f;
         public float LaunchedDashCharge => state.LaunchedDashCharge;
+        internal float StoredDashImpulse => state.StoredDashImpulse;
+        internal ulong StoredDashSource => state.StoredDashSource;
         internal float ActiveRepayImpulse => state.ActiveRepayImpulse;
         internal ulong ActiveRepaySource => state.ActiveRepaySource;
         public bool Grounded => ProbeGround().Grounded;
@@ -98,6 +100,8 @@ namespace SquishyBump.Physics
             var dashSequence = state.DashSequence;
             state = default;
             state.DashSequence = dashSequence + 2;
+            // A button still held from before the knockout is not a new press.
+            state.JumpHeld = state.DashHeld = true;
             // Khi GameObject tắt, PhysX chưa có actor; OnEnable sẽ tạo lại từ Transform.
             // Cập nhật cả hai để không khôi phục pose cũ dưới kill plane khi bật lại.
             transform.position = position;
@@ -145,6 +149,13 @@ namespace SquishyBump.Physics
         }
 
         internal void ConsumeActiveRepay() => state.ActiveRepayImpulse = 0f;
+
+        /// <summary>A knocked-out attacker loses the ×1.5 mark; the stored hit stays usable at ×1 (D123).</summary>
+        internal void ForgetDashSource(ulong id)
+        {
+            if (state.StoredDashSource == id) state.StoredDashSource = ulong.MaxValue;
+            if (state.ActiveRepaySource == id) state.ActiveRepaySource = ulong.MaxValue;
+        }
 
         public void Step(InputCommand command, float fixedDeltaTime)
         {
@@ -304,6 +315,9 @@ namespace SquishyBump.Physics
             }
 
             if (s.DashPending || s.DashWindupTicks > 0) steer = Vector3.zero;
+            // A dash is committed: steering elsewhere must not cancel its momentum on the last tick.
+            else if (s.DashStateTicks > 0 && s.FixedDashDirection != Vector3.zero && steer != Vector3.zero)
+                steer = s.FixedDashDirection;
 
             var maxAcceleration = ground.Grounded
                 ? balance.MaxAcceleration(fighter, ground.Friction)
