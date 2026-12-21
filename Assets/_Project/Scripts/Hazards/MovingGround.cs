@@ -178,6 +178,7 @@ namespace SquishyBump.Hazards
             }
             foreach (var box in boxes)
             {
+                if (!box.enabled) continue; // fell with its ring
                 var center = box.transform.TransformPoint(box.center);
                 var size = Vector3.Scale(box.size, box.transform.lossyScale) * 0.5f;
                 var top = box.bounds.max.y - transform.position.y; // art-fitted boxes can be taller than the jump apex
@@ -240,6 +241,7 @@ namespace SquishyBump.Hazards
             for (var b = 0; b < boxes.Count; b++)
             {
                 var box = boxes[b];
+                if (!box.enabled) continue;
                 var t = box.transform;
                 var half = Vector3.Scale(t.lossyScale, box.size) * 0.5f + Vector3.one * ContactSkinMeters;
                 var count = UnityEngine.Physics.OverlapBoxNonAlloc(t.position, half, overlaps, t.rotation, ~0,

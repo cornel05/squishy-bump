@@ -14,10 +14,9 @@ namespace SquishyBump.Tests.PlayMode
             var body = new GameObject("Body");
             body.transform.position = Vector3.up;
 
-            var soundsLater = WaterSplash.Spawn(body.transform, Vector3.zero, 30f, null, -5f);
+            var soundsLater = WaterSplash.Spawn(body.transform, Vector3.zero, 30f, null, -5f, out var fall);
 
             Assert.That(soundsLater, Is.False);
-            var fall = GameObject.Find("Water splash");
             Assert.That(fall, Is.Not.Null);
             yield return new WaitForSeconds(0.2f);
             Assert.That(fall.transform.position.y, Is.LessThan(1f));

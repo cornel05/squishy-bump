@@ -620,7 +620,11 @@ namespace SquishyBump.App
             Match = hostObject.AddComponent<MatchHost>();
             var lanSurvival = !singlePlayer && bootstrap.LobbySelection?.Rule == MatchRule.Survival;
             var roster = lanSurvival ? setup.Roster : MatchRoster();
-            Match.Configure(bootstrap, setup.Balance, bounds, FindInScene<RingDrop>(scene), rig, roster,
+            var ringDrop = FindInScene<RingDrop>(scene);
+            if (ringDrop == null && level.CrumbleSeconds.Count > 0)
+                ringDrop = ArenaCrumble.Create(scene, setup.Balance, setup.Hazards, bounds.transform.position,
+                    level.ArenaRadiusMeters, level.CrumbleSeconds);
+            Match.Configure(bootstrap, setup.Balance, bounds, ringDrop, rig, roster,
                 level.LevelNumber, autoHost: false);
             Match.SetLevelScale(level.FighterVisualScale, level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale);
             if (lanSurvival)

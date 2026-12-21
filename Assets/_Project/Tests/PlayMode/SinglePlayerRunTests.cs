@@ -52,7 +52,10 @@ namespace SquishyBump.Tests.PlayMode
             match.Fighters[0].Motor.ResetForRespawn(p);
             yield return WaitFor(() => match.Fighters[0].Out);
             Assert.That(match.Director.Phase, Is.EqualTo(MatchPhase.Playing));
-            Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING")), Is.True);
+            bool Spectating() => app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING"));
+            // The camera stays for the fall and splash, then moves on.
+            Assert.That(Spectating(), Is.False);
+            yield return WaitFor(Spectating);
             yield return ClickResult("Retry");
             yield return WaitFor(() => intros.Count == 2);
             Assert.That(app.Launcher.Match, Is.Not.SameAs(match));

@@ -26,14 +26,16 @@ namespace SquishyBump.Presentation
 
         /// <summary>Drops a copy of the body. True when water will sound the splash later; dry levels fall to the kill plane.</summary>
         public static bool Spawn(Transform body, Vector3 velocity, float gravity, AudioDirector audio,
-            float killPlaneY)
+            float killPlaneY, out GameObject fall)
         {
+            fall = null;
             var surface = GameObject.Find("Water");
             if (body == null) return false;
             var copy = Instantiate(body.gameObject, body.position, body.rotation);
             copy.transform.localScale = body.lossyScale;
             copy.SetActive(true);
             var splash = new GameObject("Water splash").AddComponent<WaterSplash>();
+            fall = splash.gameObject;
             splash.transform.position = body.position;
             copy.transform.SetParent(splash.transform, true);
             splash.dry = surface == null;
