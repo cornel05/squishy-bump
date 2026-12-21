@@ -46,7 +46,7 @@ namespace SquishyBump.Editor
             return $"Loaded L{level}.";
         }
 
-        // Ring drop preview: watch every drop of one level without playing up to it.
+        // Ring drop preview: watch every drop of one level without playing up to it. L4 and L5 have no ring drop.
         private const string PreviewKey = "SquishyBump.PreviewRingDrop";
         private const float SkipSpeed = 20f, LeadSeconds = 4f, WatchSeconds = 8f;
 
@@ -58,12 +58,6 @@ namespace SquishyBump.Editor
 
         [MenuItem("Squishy Bump/Preview Ring Drop/L3")]
         private static void PreviewL3() => PreviewRingDrop(3);
-
-        [MenuItem("Squishy Bump/Preview Ring Drop/L4")]
-        private static void PreviewL4() => PreviewRingDrop(4);
-
-        [MenuItem("Squishy Bump/Preview Ring Drop/L5")]
-        private static void PreviewL5() => PreviewRingDrop(5);
 
         public static void PreviewRingDrop(int level)
         {

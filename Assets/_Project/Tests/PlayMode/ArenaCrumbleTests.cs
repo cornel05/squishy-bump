@@ -16,7 +16,7 @@ namespace SquishyBump.Tests.PlayMode
             AssetDatabase.LoadAssetAtPath<T>($"Assets/_Project/Data/{path}.asset");
 
         [UnityTest]
-        public IEnumerator AllDrops_LeaveOnlyTheCentreFloor([Values(2, 3, 4, 5)] int number)
+        public IEnumerator AllDrops_LeaveOnlyTheCentreFloor([Values(2, 3)] int number)
         {
             SceneManager.LoadScene($"L{number}");
             yield return null;
@@ -60,7 +60,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PushersOverFallenRing_FallAndStopWorking()
+        public IEnumerator PushersOverFallenRing_LeaveAndStopWorking()
         {
             SceneManager.LoadScene("L2");
             yield return null;

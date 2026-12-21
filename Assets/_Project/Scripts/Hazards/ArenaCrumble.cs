@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 namespace SquishyBump.Hazards
 {
     /// <summary>
-    /// H01 for the floors of L2–L5: cuts the level's own floor art and colliders into the bands of a
-    /// <see cref="RingDrop"/>; ice tiles fall whole. Runs on every peer from the same scene, so the pieces match.
+    /// H01 for the floors of L2 and L3: cuts the level's own floor art and colliders into the bands of a
+    /// <see cref="RingDrop"/>. Runs on every peer from the same scene, so the pieces match.
     /// </summary>
     [RequireComponent(typeof(RingDrop))]
     public sealed class ArenaCrumble : MonoBehaviour
@@ -18,6 +18,7 @@ namespace SquishyBump.Hazards
         private readonly List<Mesh> meshes = new();
         private Scene scene;
         private RingDrop drop;
+        private BalanceProfile balance;
         private HazardProfile hazards;
         private bool cut;
 
@@ -34,6 +35,7 @@ namespace SquishyBump.Hazards
             var crumble = go.AddComponent<ArenaCrumble>();
             crumble.scene = scene;
             crumble.drop = drop;
+            crumble.balance = balance;
             crumble.hazards = hazards;
             go.SetActive(true);
             return drop;
@@ -57,13 +59,13 @@ namespace SquishyBump.Hazards
         {
             CutColliders();
             CutArt();
-            var tiles = InScene<IceTiles>().ToArray();
+            // The last two drops of the schedule are fought without cannon fire.
+            foreach (var cannons in InScene<Cannons>()) cannons.StopAt(drop.DropSeconds(drop.BandCount - 2));
             var ground = InScene<MovingGround>().ToArray();
             var pushers = InScene<PusherBlocks>().ToArray();
             drop.BandFell += band =>
             {
                 foreach (var pusher in pushers) DropPushers(pusher, band);
-                foreach (var ice in tiles) DropTiles(ice, band);
                 foreach (var moving in ground) DropBoxes(moving, band);
             };
         }
@@ -72,7 +74,7 @@ namespace SquishyBump.Hazards
         {
             foreach (var floor in InScene<MeshCollider>().ToArray())
             {
-                if (!floor.enabled || floor.isTrigger || floor.GetComponentInParent<IceTiles>() != null) continue;
+                if (!floor.enabled || floor.isTrigger) continue;
                 if (Mathf.Abs(floor.bounds.max.y - transform.position.y) > 0.1f) continue;
                 Extent(floor.sharedMesh, floor.transform, out var min, out var max);
                 if (max > drop.OuterRadius + Skin || max <= Remaining + Skin) continue;
@@ -116,7 +118,7 @@ namespace SquishyBump.Hazards
         {
             foreach (var renderer in InScene<MeshRenderer>().ToArray())
             {
-                if (!renderer.enabled || renderer.forceRenderingOff || renderer.GetComponentInParent<IceTiles>() != null) continue;
+                if (!renderer.enabled || renderer.forceRenderingOff) continue;
                 if (!renderer.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null ||
                     !filter.sharedMesh.isReadable) continue;
                 // Floor only: centred on the arena, inside it, top at floor level or below, and crossing a band.
@@ -173,35 +175,6 @@ namespace SquishyBump.Hazards
             to.SetPropertyBlock(block);
         }
 
-        private void DropTiles(IceTiles ice, int band)
-        {
-            var outer = drop.OuterRadius - band * drop.BandWidth;
-            for (var i = 0; i < ice.TileCount; i++)
-            {
-                if (ice.IsPermanentHole(i)) continue;
-                var offset = ice.TileCenter(i) - transform.position;
-                var r = new Vector2(offset.x, offset.z).magnitude;
-                if (r <= Inner(band) || band > 0 && r > outer) continue;
-
-                // A tile already down (cracked away) has nothing left to sink.
-                if (ice.TileCollider(i).enabled)
-                {
-                    var visual = ice.TileCollider(i).transform.Find("Visual").gameObject;
-                    var clone = Instantiate(visual, visual.transform.position, visual.transform.rotation, transform);
-                    var sources = visual.GetComponentsInChildren<Renderer>(true);
-                    var copies = clone.GetComponentsInChildren<Renderer>(true);
-                    for (var k = 0; k < copies.Length; k++)
-                    {
-                        copies[k].forceRenderingOff = sources[k].forceRenderingOff;
-                        CopyTint(sources[k], copies[k]);
-                        if (copies[k] is LineRenderer) copies[k].enabled = false;
-                        else if (copies[k] is MeshRenderer mesh && mesh.enabled && !mesh.forceRenderingOff) drop.AddArt(band, mesh);
-                    }
-                }
-                ice.MarkPermanentHole(i);
-            }
-        }
-
         private void DropBoxes(MovingGround moving, int band)
         {
             foreach (var box in moving.Boxes)
@@ -214,14 +187,11 @@ namespace SquishyBump.Hazards
             }
         }
 
-        // A block runs the whole lane, so it goes with the first band the lane reaches into.
+        // A block runs the whole lane, so it leaves with the first band the lane reaches into.
         private void DropPushers(PusherBlocks pushers, int band)
         {
             if (hazards.PusherDockX <= Inner(band) || !pushers.GetBlockCollider(0).enabled) return;
-            pushers.Fall();
-            for (var i = 0; i < pushers.Count; i++)
-                foreach (var renderer in pushers.GetBlockCollider(i).GetComponentsInChildren<MeshRenderer>())
-                    if (renderer.enabled) drop.AddArt(band, renderer);
+            pushers.Leave(Inner(band), balance.Gravity, balance.KillPlaneY);
         }
 
         private void OnDestroy()

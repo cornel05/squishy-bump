@@ -145,6 +145,7 @@ namespace SquishyBump.Hazards
             renderer.bounds, null, anchors[band], transform.position, outerRadius - band * bandWidth, bandWidth, fallDepth));
 
         /// <summary>Floor radius left once every warned band is gone, <paramref name="elapsedSeconds"/> after GO.</summary>
+        public float DropSeconds(int band) => dropSeconds[band];
         public float RadiusAfterWarned(float elapsedSeconds)
         {
             var radius = outerRadius;
