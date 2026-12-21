@@ -24,24 +24,17 @@ MonoBehaviour:
   - {x: -4.54663, y: 0, z: -2.625}
   - {x: -4.54663, y: 0, z: 2.625}
   hazards: 020000000300000007000000
-  crumbleSeconds:
-  - 90
-  - 120
   endTrigger: 0
   endTriggerSeconds: 150
   supportsOverdrive: 1
   supportsGoldenCentreRing: 1
   goldenCentreRingRadius: 2.5
   fighterVisualScale: 0.75
+  spawnShieldSeconds: 1.5
   physicsForceScale: 0.8
-  moveSpeedScale: 1
-  dashHitScale: 1
   cameraDistanceOverride: 7.5
   cameraPitchOverride: 45
   cameraPitchMinOverride: 18
   cameraPitchMaxOverride: 70
   faceCenterOnSpawn: 1
-  overviewRadius: 0
-  overviewHeight: 0
   overviewStartDistance: 100
-  spawnShieldSeconds: 1.5

@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using SquishyBump.Core;
 using UnityEngine;
@@ -135,48 +134,6 @@ namespace SquishyBump.Hazards
         private void Place(Block b, float x, float z) =>
             b.Body.MovePosition(transform.TransformPoint(new Vector3(x, hazards.PusherSize.y * 0.5f, z)));
 
-        private bool fallen;
-
-        /// <summary>
-        /// Their floor is going: the blocks stop pushing for good, slide out of the disc of
-        /// <paramref name="clearRadius"/> and then drop. Runs on the host and on clients.
-        /// </summary>
-        public void Leave(float clearRadius, float gravity, float killPlaneY)
-        {
-            fallen = true;
-            SetLaneStripesVisible(false);
-            foreach (var b in blocks)
-            {
-                b.Moving = false;
-                b.DepartTick = -1;
-                b.Collider.enabled = false;
-                foreach (var dockLight in b.Lights) dockLight.enabled = false;
-                StartCoroutine(SlideOutAndFall(b.Body, clearRadius, gravity, killPlaneY));
-            }
-        }
-
-        private IEnumerator SlideOutAndFall(Rigidbody body, float clearRadius, float gravity, float killPlaneY)
-        {
-            // The transform drives it from here: interpolation would pull the block back.
-            body.interpolation = RigidbodyInterpolation.None;
-            var block = body.transform;
-            var local = block.localPosition;
-            // Along its own lane, to the nearer end, until no part is over the remaining disc.
-            var target = (local.x < 0f ? -1f : 1f) * (clearRadius + hazards.PusherSize.x * 0.5f);
-            while (Mathf.Abs(local.x) < Mathf.Abs(target))
-            {
-                local.x = Mathf.MoveTowards(local.x, target, hazards.PusherSpeed * Time.deltaTime);
-                block.localPosition = local;
-                yield return null;
-            }
-            for (var speed = 0f; block.position.y > killPlaneY; speed += gravity * Time.deltaTime)
-            {
-                block.position += Vector3.down * (speed * Time.deltaTime);
-                yield return null;
-            }
-            foreach (var renderer in block.GetComponentsInChildren<Renderer>()) renderer.enabled = false;
-        }
-
         public void Bind(IGameEventSink eventSink, IFighterPhysics fighterPhysics)
         {
             sink = eventSink;
@@ -185,7 +142,6 @@ namespace SquishyBump.Hazards
 
         public void CollectBotWarnings(List<BotHazardWarning> warnings, int playingTicks, float dt)
         {
-            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var block = blocks[i];
@@ -203,7 +159,6 @@ namespace SquishyBump.Hazards
 
         public void StepOnHost(int playingTicks, uint hostTick, float dt)
         {
-            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var b = blocks[i];
@@ -239,7 +194,7 @@ namespace SquishyBump.Hazards
         /// <summary>Clients: a departure heard from the host (playing tick of the departure).</summary>
         public void ApplyDeparture(int block, int departTick)
         {
-            if (fallen || block < 0 || block >= blocks.Count) return;
+            if (block < 0 || block >= blocks.Count) return;
             var b = blocks[block];
             if (b.DepartTick == departTick) return;
             // A new departure means the previous pass ended at the other dock.
@@ -249,7 +204,6 @@ namespace SquishyBump.Hazards
 
         public void ShowAt(float playingSeconds)
         {
-            if (fallen) return;
             for (var i = 0; i < blocks.Count; i++)
             {
                 var b = blocks[i];

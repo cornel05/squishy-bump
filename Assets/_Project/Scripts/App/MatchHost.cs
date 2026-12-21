@@ -740,10 +740,10 @@ namespace SquishyBump.App
                 foreach (var zone in provider.ThreatenedZones(Director.ElapsedTicks, Time.fixedDeltaTime))
                     zones.Add(new HazardZone(zone.Center, zone.Radius + sphere.radius));
             foreach (var ground in hazardList.OfType<MovingGround>())
-                foreach (var box in ground.Boxes.Where(box => box.enabled))
+                foreach (var box in ground.Boxes)
                     zones.Add(new HazardZone(box.bounds.center, new Vector2(box.bounds.extents.x, box.bounds.extents.z).magnitude + sphere.radius));
             foreach (var pusher in hazardList.OfType<PusherBlocks>())
-                foreach (var box in pusher.GetComponentsInChildren<BoxCollider>().Where(box => box.enabled))
+                foreach (var box in pusher.GetComponentsInChildren<BoxCollider>())
                     zones.Add(new HazardZone(box.bounds.center, new Vector2(box.bounds.extents.x, box.bounds.extents.z).magnitude + sphere.radius));
             var floorRadius = ringDrop != null
                 ? ringDrop.RadiusAfterWarned(Director.ElapsedTicks * Time.fixedDeltaTime) : bounds.OuterRadius;
@@ -999,7 +999,7 @@ namespace SquishyBump.App
             if (sfxPlayer == null) return;
             var me = LocalFighterPosition();
             foreach (var ground in hazardList.OfType<MovingGround>())
-                foreach (var box in ground.Boxes.Where(box => box.enabled))
+                foreach (var box in ground.Boxes)
                 {
                     var near = Vector3.Distance(box.transform.position, me) <= audioWhoosh;
                     if (near && nearBoxes.Add(box)) Sound(Sfx.ObstacleWhoosh, box.transform.position);

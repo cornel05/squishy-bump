@@ -87,7 +87,6 @@ namespace SquishyBump.Hazards
         private float[] floodedAt;
         private bool[] submerged;
         private List<BandArt>[] bandArt;
-        private bool[] fell;
         // Per band: seam parent and L1 floor root. Set by Configure on levels whose floor is cut at runtime.
         private Transform[] anchors;
         private List<Collider>[] addedColliders;
@@ -109,8 +108,6 @@ namespace SquishyBump.Hazards
         public int BandCount => anchors != null ? anchors.Length : bands.Length;
         public float OuterRadius => outerRadius;
         public float BandWidth => bandWidth;
-        /// <summary>A band has just started falling, on every peer. Add runtime art here.</summary>
-        public event Action<int> BandFell;
         public bool IsDropped(int band) => dropped[band];
         public Transform WaterSurface => waterSurface;
         public event Action<int> BandDropped;
@@ -156,13 +153,6 @@ namespace SquishyBump.Hazards
 
         private int Tick(int band, float dt) => Mathf.RoundToInt(dropSeconds[band] / dt);
 
-        private void Fall(int band)
-        {
-            if (fell[band]) return;
-            fell[band] = true;
-            BandFell?.Invoke(band);
-        }
-
         private void Awake()
         {
             var runtime = anchors != null;
@@ -174,7 +164,6 @@ namespace SquishyBump.Hazards
                 dropSeconds = balance.RingDropSeconds;
             }
             var n = anchors.Length;
-            fell = new bool[n];
             addedColliders = new List<Collider>[n];
             warned = new bool[n];
             dropped = new bool[n];
@@ -308,7 +297,6 @@ namespace SquishyBump.Hazards
             foreach (var collider in anchors[band].GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;
             foreach (var collider in addedColliders[band]) collider.enabled = false;
-            Fall(band);
             BandDropped?.Invoke(band);
         }
 
@@ -331,7 +319,6 @@ namespace SquishyBump.Hazards
                     activeBands = i + 1;
                     if (activeBands == BandCount) finalFloodAge = sinceFlood;
                     stage = BandStage.Dropped;
-                    Fall(i);
                     if (waterSurface == null && fallDepth == 0f) anchors[i].gameObject.SetActive(false);
                     else if (!submerged[i]) SubmergeBandArt(i, progress, sinceFlood);
                 }

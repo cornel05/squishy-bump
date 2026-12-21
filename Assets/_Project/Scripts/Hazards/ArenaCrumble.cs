@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace SquishyBump.Hazards
 {
     /// <summary>
-    /// H01 for the floors of L2 and L3: cuts the level's own floor art and colliders into the bands of a
+    /// H01 for L3's floor: cuts the level's own floor art and colliders into the bands of a
     /// <see cref="RingDrop"/>. Runs on every peer from the same scene, so the pieces match.
     /// </summary>
     [RequireComponent(typeof(RingDrop))]
@@ -18,8 +18,6 @@ namespace SquishyBump.Hazards
         private readonly List<Mesh> meshes = new();
         private Scene scene;
         private RingDrop drop;
-        private BalanceProfile balance;
-        private HazardProfile hazards;
         private bool cut;
 
         public static RingDrop Create(Scene scene, BalanceProfile balance, HazardProfile hazards, Vector3 center,
@@ -35,8 +33,6 @@ namespace SquishyBump.Hazards
             var crumble = go.AddComponent<ArenaCrumble>();
             crumble.scene = scene;
             crumble.drop = drop;
-            crumble.balance = balance;
-            crumble.hazards = hazards;
             go.SetActive(true);
             return drop;
         }
@@ -61,13 +57,6 @@ namespace SquishyBump.Hazards
             CutArt();
             // The last two drops of the schedule are fought without cannon fire.
             foreach (var cannons in InScene<Cannons>()) cannons.StopAt(drop.DropSeconds(drop.BandCount - 2));
-            var ground = InScene<MovingGround>().ToArray();
-            var pushers = InScene<PusherBlocks>().ToArray();
-            drop.BandFell += band =>
-            {
-                foreach (var pusher in pushers) DropPushers(pusher, band);
-                foreach (var moving in ground) DropBoxes(moving, band);
-            };
         }
 
         private void CutColliders()
@@ -92,7 +81,7 @@ namespace SquishyBump.Hazards
             if (outer - inner < 0.01f) return null;
             var go = new GameObject($"Floor {inner:0.##}-{outer:0.##}") { layer = floor.gameObject.layer };
             go.transform.position = transform.position;
-            go.transform.SetParent(floor.transform, true); // rides L2's rotation; world scale stays 1
+            go.transform.SetParent(floor.transform, true); // moves with the floor it replaces; world scale stays 1
             var mesh = AnnulusMesh.Build(inner, outer, 64);
             meshes.Add(mesh);
             var collider = go.AddComponent<MeshCollider>();
@@ -145,7 +134,7 @@ namespace SquishyBump.Hazards
             }
         }
 
-        /// <summary>A renderer for a world-space mesh that keeps the source's material and parent (L2 rotation).</summary>
+        /// <summary>A renderer for a world-space mesh that keeps the source's material and parent.</summary>
         private MeshRenderer ArtPiece(MeshRenderer source, Mesh mesh)
         {
             meshes.Add(mesh);
@@ -173,25 +162,6 @@ namespace SquishyBump.Hazards
             var block = new MaterialPropertyBlock();
             from.GetPropertyBlock(block);
             to.SetPropertyBlock(block);
-        }
-
-        private void DropBoxes(MovingGround moving, int band)
-        {
-            foreach (var box in moving.Boxes)
-            {
-                var offset = box.bounds.center - transform.position;
-                if (!box.enabled || new Vector2(offset.x, offset.z).magnitude <= Inner(band)) continue;
-                box.enabled = false;
-                foreach (var renderer in box.GetComponentsInChildren<MeshRenderer>())
-                    if (renderer.enabled) drop.AddArt(band, renderer);
-            }
-        }
-
-        // A block runs the whole lane, so it leaves with the first band the lane reaches into.
-        private void DropPushers(PusherBlocks pushers, int band)
-        {
-            if (hazards.PusherDockX <= Inner(band) || !pushers.GetBlockCollider(0).enabled) return;
-            pushers.Leave(Inner(band), balance.Gravity, balance.KillPlaneY);
         }
 
         private void OnDestroy()
