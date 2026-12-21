@@ -88,17 +88,21 @@ namespace SquishyBump.App
                     ViewSpawned?.Invoke(f.Id, view);
                     if (f.Id == own && cameraRig != null) cameraRig.Follow(view.transform);
                 }
-                if (buffer.TrySample(f.Id, now, out var position, out var sampled))
+                var sampledOk = buffer.TrySample(f.Id, now, out var position, out var sampled);
+                // Also hidden while the delayed render time is still before the respawn.
+                const FighterFlags gone = FighterFlags.Out | FighterFlags.Respawning;
+                var alive = ((f.Flags | sampled.Flags) & gone) == 0 &&
+                    !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id);
+                if (sampledOk)
                 {
                     view.transform.position = position;
-                    if (visuals.TryGetValue(f.Id, out var visual) && visual != null)
+                    if (alive && visuals.TryGetValue(f.Id, out var visual) && visual != null)
                     {
                         visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0,
                             view.GetComponent<PlayerMotor>().Class.DashChargeSeconds > 0f);
                     }
                 }
-                view.SetActive((f.Flags & (FighterFlags.Out | FighterFlags.Respawning)) == 0 &&
-                    !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id));
+                view.SetActive(alive);
                 var visible = (f.Flags & FighterFlags.Invulnerable) == 0 || Mathf.Repeat(now, 0.5f) < 0.25f;
                 foreach (var renderer in visibleRenderers[f.Id]) renderer.enabled = visible;
             }

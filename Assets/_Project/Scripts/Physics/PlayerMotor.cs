@@ -98,6 +98,8 @@ namespace SquishyBump.Physics
             var dashSequence = state.DashSequence;
             state = default;
             state.DashSequence = dashSequence + 2;
+            // A button still held from before the knockout is not a new press.
+            state.JumpHeld = state.DashHeld = true;
             // Khi GameObject tắt, PhysX chưa có actor; OnEnable sẽ tạo lại từ Transform.
             // Cập nhật cả hai để không khôi phục pose cũ dưới kill plane khi bật lại.
             transform.position = position;
@@ -304,6 +306,9 @@ namespace SquishyBump.Physics
             }
 
             if (s.DashPending || s.DashWindupTicks > 0) steer = Vector3.zero;
+            // A dash is committed: steering elsewhere must not cancel its momentum on the last tick.
+            else if (s.DashStateTicks > 0 && s.FixedDashDirection != Vector3.zero && steer != Vector3.zero)
+                steer = s.FixedDashDirection;
 
             var maxAcceleration = ground.Grounded
                 ? balance.MaxAcceleration(fighter, ground.Friction)

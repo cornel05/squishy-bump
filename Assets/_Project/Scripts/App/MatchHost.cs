@@ -741,6 +741,9 @@ namespace SquishyBump.App
             if (!RespawnPicker.TryPick(bounds.transform.position, safeRadius, others, zones, out var position,
                 point => HasRespawnFloor(point, sphere.radius))) return false;
             f.Motor.ResetForRespawn(position + Vector3.up * sphere.radius);
+            // Input queued while knocked out is stale.
+            if (inboxes.TryGetValue(f.Id, out var inbox))
+                while (inbox.Pending > 0) inbox.Take();
             f.Motor.Invulnerable = true;
             if (spawnShieldSeconds > 0f) Shield(f.Id);
             f.Motor.gameObject.SetActive(true);
