@@ -99,6 +99,14 @@ namespace SquishyBump.Presentation
         /// <summary>Scene-specific multiplier on <see cref="PresentationProfile.ZoomStep"/>; values &lt;= 0 keep 1x.</summary>
         public void SetZoomStepScale(float scale) => zoomStepScale = scale > 0f ? scale : 1f;
 
+        /// <summary>Opening follow pose; the player's zoom and orbit continue from it. Call after Awake.</summary>
+        public void SetStartView(float startZoom, float pitch)
+        {
+            zoom = startZoom;
+            orbit.VerticalAxis.Value = Mathf.Clamp(pitch, PitchMin, PitchMax);
+            ApplyDistance();
+        }
+
         public static float StepZoom(float current, float notches, PresentationProfile profile, float maxOverride = 0f, float stepScale = 1f) =>
             Mathf.Clamp(current - notches * profile.ZoomStep * (stepScale > 0f ? stepScale : 1f), profile.ZoomMin, maxOverride > 0f ? maxOverride : profile.ZoomMax);
 
@@ -143,12 +151,7 @@ namespace SquishyBump.Presentation
         public void PlayOverview(Vector3 center, float radius, float height, float seconds, float startDistance = 0f)
         {
             if (seconds <= 0f) return;
-            if (overviewCamera == null)
-            {
-                var go = new GameObject("Overview Camera");
-                go.transform.SetParent(transform, false);
-                overviewCamera = go.AddComponent<CinemachineCamera>();
-            }
+            EnsureOverviewCamera();
             overviewCenter = center;
             overviewRadius = radius;
             overviewHeight = height;
@@ -157,6 +160,23 @@ namespace SquishyBump.Presentation
             overviewStartDistance = startDistance;
             PositionOverview();
             overviewCamera.Priority = virtualCamera.Priority.Value + 1;
+        }
+
+        /// <summary>Holds a fixed shot until <see cref="StopOverview"/>, which blends back to the follow camera.</summary>
+        public void HoldOverview(Vector3 position, Quaternion rotation)
+        {
+            EnsureOverviewCamera();
+            overviewDuration = 0f;
+            overviewCamera.transform.SetPositionAndRotation(position, rotation);
+            overviewCamera.Priority = virtualCamera.Priority.Value + 1;
+        }
+
+        private void EnsureOverviewCamera()
+        {
+            if (overviewCamera != null) return;
+            var go = new GameObject("Overview Camera");
+            go.transform.SetParent(transform, false);
+            overviewCamera = go.AddComponent<CinemachineCamera>();
         }
 
         public void StopOverview()

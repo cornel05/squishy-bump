@@ -44,12 +44,13 @@ namespace SquishyBump.App
         private readonly Dictionary<ulong, Avatar> avatars = new();
         private readonly Dictionary<ulong, InputInbox> inboxes = new();
         private Material neutralMaterial;
-        private bool launching, popupWasOpen;
+        private bool launching, popupWasOpen, showIntro;
+        public bool IntroActive { get; private set; }
         public LobbyCoordinator Coordinator => coordinator;
         public IReadOnlyDictionary<ulong, PlayerMotor> Motors => avatars.ToDictionary(p => p.Key, p => p.Value.Motor);
         public void Init(GameplayBootstrap owner, MatchSetup data, bool isSingle, string hostAddress,
-            Action<LobbyState> onLaunch, Action onLeave, AudioDirector audio = null)
-        { sounds = audio; app = owner; setup = data; single = isSingle; address = hostAddress; launch = onLaunch; leave = onLeave; }
+            Action<LobbyState> onLaunch, Action onLeave, AudioDirector audio = null, bool withIntro = false)
+        { showIntro = withIntro; sounds = audio; app = owner; setup = data; single = isSingle; address = hostAddress; launch = onLaunch; leave = onLeave; }
         private void Start()
         {
             if (setup.Lobby == null || setup.Lobby.WalkingClass == null)
@@ -77,6 +78,24 @@ namespace SquishyBump.App
             heard = coordinator.State;
             if (coordinator.State != null) OnState(coordinator.State);
             Cursor.lockState = CursorLockMode.None;
+            if (showIntro) BeginIntro();
+        }
+        // Local presentation only: this peer's input stays suspended until the first key or click is released.
+        private void BeginIntro()
+        {
+            IntroActive = input.Suspended = true;
+            rig.HoldOverview(setup.Lobby.IntroCameraPosition, setup.Lobby.IntroCameraRotation);
+            panel.ShowIntro(true);
+            input.ListenForIntroSkip();
+        }
+        private void UpdateIntro()
+        {
+            if (!input.IntroSkipPressed) return;
+            rig.StopOverview(); // zoom starts on the press
+            if (input.IntroSkipHeld) return; // the UI appears on release, so this press cannot click or move anything
+            IntroActive = input.Suspended = false;
+            input.StopListeningForIntroSkip();
+            panel.ShowIntro(false);
         }
         private CameraRig MakeCamera()
         {
@@ -87,6 +106,7 @@ namespace SquishyBump.App
             MakeCameraWalls(); camera.AvoidWalls(1 << CameraWallLayer);
             camera.SetZoomMax(setup.Lobby.CameraZoomMax);
             camera.SetZoomStepScale(setup.Lobby.CameraZoomStepScale);
+            camera.SetStartView(setup.Lobby.CameraStartZoom, setup.Lobby.CameraStartPitch);
             return camera;
         }
         // Solid stand-ins for the purple walls (left, right, back) and a ceiling: the camera is pulled in towards the
@@ -221,7 +241,8 @@ namespace SquishyBump.App
         private void Update()
         {
             if (input == null || app == null) return;
-            if (input.MenuPressed)
+            if (IntroActive) UpdateIntro();
+            else if (input.MenuPressed)
             {
                 if (panel.ConsoleOpen) panel.CloseConsole(); // Esc closes the popup first
                 else Cursor.lockState = CursorLockMode.None;

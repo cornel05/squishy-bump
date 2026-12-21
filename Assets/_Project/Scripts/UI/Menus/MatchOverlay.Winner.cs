@@ -29,7 +29,7 @@ namespace SquishyBump.UI.Menus
             (new(1442, 540), 210, Rect.MinMaxRect(1226, 470, 1354, 600), Rect.MinMaxRect(1273, 608, 1612, 723)),
         };
 
-        private void BuildWinnerPage(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit)
+        private void BuildWinnerPage(IReadOnlyList<MatchStanding> standings, Func<ulong, string> label, Func<ulong, int> fruit, bool showScore)
         {
             winnerLayout = true;
             var page = NewResultPage();
@@ -64,8 +64,8 @@ namespace SquishyBump.UI.Menus
                 var avatar = UiFactory.Place(card.transform, Avatar(fruit(s.FighterId)), new Vector2(0, 0.5f),
                     new Vector2(26, 5), new Vector2(82, 82));
                 avatar.name = "Avatar";
-                CardLabel(card.transform, label(s.FighterId).ToUpperInvariant(), 30, 0.52f, 0.9f);
-                CardLabel(card.transform, $"SCORE: {s.Points}", 38, 0.1f, 0.54f);
+                CardLabel(card.transform, label(s.FighterId).ToUpperInvariant(), 30, showScore ? 0.52f : 0.3f, showScore ? 0.9f : 0.7f);
+                if (showScore) CardLabel(card.transform, $"SCORE: {s.Points}", 38, 0.1f, 0.54f);
             }
             nextSlot = UiFactory.PxRect(stage, "Next slot", Sheet, 827, 725, 1066, 930);
         }
