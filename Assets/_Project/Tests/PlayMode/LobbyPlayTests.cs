@@ -49,6 +49,14 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => client.LobbySelection != null && client.LobbySelection.Players.Count == 2,
                 "client nhận bảng info lúc join");
             var lobby = host.Launcher.Lobby;
+            var rig = lobby.GetComponentInChildren<SquishyBump.Presentation.CameraRig>();
+            var opening = rig.Distance;
+            Assert.That(opening, Is.GreaterThan(25f), "opens zoomed out on the whole arcade");
+            Assert.That(rig.Pitch, Is.EqualTo(18f).Within(0.01f), "opening pitch");
+            rig.Zoom(1f);
+            Assert.That(rig.Distance, Is.LessThan(opening), "zoom in still works");
+            rig.Zoom(-2f);
+            Assert.That(rig.Distance, Is.GreaterThan(opening), "zoom out still works");
             var peer = host.Session.Peers.Single();
             var beforeWalk = lobby.Motors[peer].GetComponent<Rigidbody>().position;
             for (uint sequence = 1; sequence <= 60; sequence++)

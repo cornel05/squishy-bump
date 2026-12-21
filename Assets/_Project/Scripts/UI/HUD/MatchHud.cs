@@ -71,7 +71,7 @@ namespace SquishyBump.UI
             boardRanks.rectTransform.anchorMax = new Vector2(0.65f, 1);
             boardValues.rectTransform.anchorMin = new Vector2(0.65f, 0);
             boardRanks.text = string.Join("\n", rows.Select(row => $"{row.Rank} <color=#{ColorUtility.ToHtmlStringRGB(color(row.FighterId))}>{label(row.FighterId).ToUpperInvariant()}</color>"));
-            boardValues.text = string.Join("\n", rows.Select(row => rule == MatchRule.Rank ? $"{row.Points}p {row.Lives}L" : row.Lives > 0 ? "O" : "X"));
+            boardValues.text = string.Join("\n", rows.Select(row => rule == MatchRule.Rank ? $"{row.Points}p {row.Lives}L" : row.Lives > 0 ? "" : "OUT"));
             board.gameObject.SetActive(rows.Count > 0);
         }
 

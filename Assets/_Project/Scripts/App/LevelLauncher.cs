@@ -304,7 +304,7 @@ namespace SquishyBump.App
                     ? scores.Standings().Select(s => new MatchStanding(s.FighterId, s.Rank, s.Points, s.Lives, checked((int)s.SurvivalTicks))).ToArray()
                     : Match.Director.Placements.Select(p => new MatchStanding(p.FighterId, p.Rank, 0)).ToArray();
                 var characters = Match.Fighters.ToDictionary(f => (ulong)f.Id, f => (int)f.Fruit);
-                Overlay.ShowSessionResult(rows, id => setup.Roster[characters[id]].name, id => characters[id]);
+                Overlay.ShowSessionResult(rows, id => setup.Roster[characters[id]].name, id => characters[id], singleRun.Rule);
                 Audio.PlayMusic(Music.Winner);
                 Overlay.ShowSinglePlayerSummary(singleRun.LevelsCleared, singleRun.Retries);
                 Overlay.OfferResultAction("Next", ReturnToLobby);

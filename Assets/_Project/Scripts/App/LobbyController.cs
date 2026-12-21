@@ -87,6 +87,7 @@ namespace SquishyBump.App
             MakeCameraWalls(); camera.AvoidWalls(1 << CameraWallLayer);
             camera.SetZoomMax(setup.Lobby.CameraZoomMax);
             camera.SetZoomStepScale(setup.Lobby.CameraZoomStepScale);
+            camera.SetStartView(setup.Lobby.CameraStartZoom, setup.Lobby.CameraStartPitch, setup.Lobby.CameraStartYaw);
             return camera;
         }
         // Solid stand-ins for the purple walls (left, right, back) and a ceiling: the camera is pulled in towards the

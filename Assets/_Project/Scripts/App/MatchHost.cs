@@ -877,7 +877,7 @@ namespace SquishyBump.App
                 var fruit = FighterFruit(own);
                 var model = e.Standings.Any(s => s.FighterId == own) && fruit >= 0 && fruit < fighterPrefabs.Length
                     ? fighterPrefabs[fruit].transform.Find("Visual/Body/Model") : null;
-                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null);
+                overlay.ShowResult(e.Standings, FighterLabel, FighterFruit, level, own, model != null ? model.gameObject : null, ActiveRule);
                 // The result page covers the arena on every peer: free the cursor for NEXT and Home.
                 survivalResult = true;
                 earlyRetryOffered = false;
@@ -891,7 +891,7 @@ namespace SquishyBump.App
             if (e.Kind == MatchEventKind.SessionResult)
             {
                 sessionFinished = true;
-                overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit);
+                overlay.ShowSessionResult(e.Standings, FighterLabel, FighterFruit, ActiveRule);
                 overlay.OfferResultAction("Next", leaveCompletedSession);
             }
         }
@@ -913,11 +913,12 @@ namespace SquishyBump.App
                 Sound(Sfx.FallOff, view.transform.position);
         }
 
+        private MatchRule ActiveRule => bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
+
         private void RefreshBoard()
         {
             if (confirmedBoard.Count == 0) return;
-            var rule = bootstrap.LobbySelection?.Rule ?? bootstrap.Settings.Rule;
-            Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), rule, level,
+            Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), ActiveRule, level,
                 bootstrap.LobbySelection?.FinalLevel ?? SinglePlayerRun.FinalLevel);
         }
 
