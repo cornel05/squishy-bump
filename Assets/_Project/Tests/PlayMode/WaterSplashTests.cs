@@ -11,6 +11,9 @@ namespace SquishyBump.Tests.PlayMode
         [UnityTest]
         public IEnumerator DryLevel_BodyCopyFallsToKillPlaneThenIsRemoved()
         {
+            // A level left loaded by an earlier test may still hold a "Water".
+            for (var water = GameObject.Find("Water"); water != null; water = GameObject.Find("Water"))
+                Object.DestroyImmediate(water);
             var body = new GameObject("Body");
             body.transform.position = Vector3.up;
 
