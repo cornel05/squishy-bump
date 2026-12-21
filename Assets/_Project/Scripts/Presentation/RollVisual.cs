@@ -46,6 +46,26 @@ namespace SquishyBump.Presentation
 
         private void Awake() => EnsureInitialized();
 
+        private void OnEnable()
+        {
+            if (initialized) lastPosition = transform.parent != null ? transform.parent.position : transform.position;
+        }
+
+        // A knocked-out fighter is deactivated; nothing of its dash or squash may resume at respawn.
+        private void OnDisable()
+        {
+            if (!initialized) return;
+            wasDashing = settleAfterDash = false;
+            squashElapsed = stretchElapsed = float.PositiveInfinity;
+            recoveryElapsed = RecoverySeconds;
+            lastVerticalSpeed = 0f;
+            transform.localScale = baseScale;
+            transform.localPosition = basePosition;
+            if (body == null) return;
+            body.localScale = bodyBaseScale;
+            body.rotation = Quaternion.Euler(0f, yaw, 0f) * standingPose;
+        }
+
         private void EnsureInitialized()
         {
             if (initialized) return;

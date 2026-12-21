@@ -44,6 +44,8 @@ namespace SquishyBump.App
             bootstrap.Sync.SnapshotReceived += OnSnapshot;
         }
 
+        private MarkRing markRing;
+
         public IReadOnlyDictionary<ushort, GameObject> Views => views;
         public SnapshotBuffer Buffer => buffer;
         public event Action<ushort, GameObject> ViewSpawned;
@@ -88,24 +90,48 @@ namespace SquishyBump.App
                     ViewSpawned?.Invoke(f.Id, view);
                     if (f.Id == own && cameraRig != null) cameraRig.Follow(view.transform);
                 }
-                if (buffer.TrySample(f.Id, now, out var position, out var sampled))
+                var sampledOk = buffer.TrySample(f.Id, now, out var position, out var sampled);
+                // Also hidden while the delayed render time is still before the respawn.
+                const FighterFlags gone = FighterFlags.Out | FighterFlags.Respawning;
+                var alive = ((f.Flags | sampled.Flags) & gone) == 0 &&
+                    !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id);
+                if (sampledOk)
                 {
                     view.transform.position = position;
-                    if (visuals.TryGetValue(f.Id, out var visual) && visual != null)
+                    if (alive && visuals.TryGetValue(f.Id, out var visual) && visual != null)
                     {
                         visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0,
                             view.GetComponent<PlayerMotor>().Class.DashChargeSeconds > 0f);
                     }
                 }
-                view.SetActive((f.Flags & (FighterFlags.Out | FighterFlags.Respawning)) == 0 &&
-                    !bootstrap.MatchState.OutFighters.Contains((ulong)f.Id) && !bootstrap.MatchState.Eliminated.ContainsKey(f.Id));
+                view.SetActive(alive);
                 var visible = (f.Flags & FighterFlags.Invulnerable) == 0 || Mathf.Repeat(now, 0.5f) < 0.25f;
                 foreach (var renderer in visibleRenderers[f.Id]) renderer.enabled = visible;
             }
+            ShowOwnMark(newest, own);
+        }
+
+        private void ShowOwnMark(WorldSnapshot newest, ushort own)
+        {
+            if (markRing == null) markRing = MarkRing.Create(null);
+            GameObject target = null;
+            ClassProfile holder = null;
+            var ticks = 0;
+            foreach (var f in newest.Fighters)
+            {
+                if (f.Id != own || f.MarkTarget == own || bootstrap.MatchState.HasResult) continue;
+                if (views.TryGetValue(f.Id, out var view) && views.TryGetValue(f.MarkTarget, out target))
+                    holder = view.GetComponent<PlayerMotor>().Class;
+                ticks = f.MarkTicks;
+            }
+            markRing.Show(holder != null ? target.transform : null,
+                holder != null ? target.GetComponent<SphereCollider>().radius * fighterVisualScale : 0f,
+                ticks, holder, tickSeconds);
         }
 
         public void Dispose()
         {
+            if (markRing != null) UnityEngine.Object.Destroy(markRing.gameObject);
             bootstrap.Sync.SnapshotReceived -= OnSnapshot;
             foreach (var v in views.Values)
                 if (v != null) UnityEngine.Object.Destroy(v);

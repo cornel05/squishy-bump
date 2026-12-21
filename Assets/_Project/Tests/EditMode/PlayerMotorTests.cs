@@ -300,6 +300,23 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(state.AirDashUsed, Is.False);
         }
 
+        [TestCase(1f, 0f)]
+        [TestCase(0f, -1f)]
+        public void Dash_SteeringElsewhere_KeepsDashDirectionUntilTheEnd(float x, float z)
+        {
+            var state = new MotorState();
+            Tick(ref state, Command(dash: true, yaw: 90f), Floor, "Light");
+            var steer = Command(new Vector2(x, z), yaw: 90f);
+            var direction = Quaternion.Euler(0f, 90f, 0f) * Vector3.forward;
+
+            while (state.DashStateTicks > 0)
+            {
+                Tick(ref state, steer, Floor, "Light");
+                Assert.That(Vector3.Dot(state.Velocity, direction), Is.GreaterThan(1f));
+                Assert.That(Vector3.Cross(state.Velocity, direction).magnitude, Is.LessThan(1e-4f));
+            }
+        }
+
         [Test]
         public void Stun_IgnoresInputAndStillBrakes()
         {

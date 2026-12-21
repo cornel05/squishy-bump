@@ -21,8 +21,11 @@ namespace SquishyBump.Net.Sync
     public readonly struct FighterSnapshot
     {
         public FighterSnapshot(ushort id, byte fruit, Vector3 position, Vector3 velocity, byte lives,
-            FighterFlags flags, uint lastInput, ushort dashCooldownTicks = 0, byte dashCharge = 0, byte dashCharges = 0)
+            FighterFlags flags, uint lastInput, ushort dashCooldownTicks = 0, byte dashCharge = 0, byte dashCharges = 0,
+            ushort markTarget = NoMark, ushort markTicks = 0)
         {
+            MarkTarget = markTarget;
+            MarkTicks = markTicks;
             Id = id;
             Fruit = fruit;
             Position = position;
@@ -34,6 +37,8 @@ namespace SquishyBump.Net.Sync
             DashCharge = dashCharge;
             DashCharges = dashCharges;
         }
+
+        public const ushort NoMark = ushort.MaxValue;
 
         /// <summary>Fighter id = owner's NGO client id (host 0) or a bot slot id.</summary>
         public ushort Id { get; }
@@ -51,6 +56,10 @@ namespace SquishyBump.Net.Sync
         public byte DashCharge { get; }
         /// <summary>Available dash charges, unreliable at 30 Hz.</summary>
         public byte DashCharges { get; }
+        /// <summary>Fighter this one holds a dash bonus against, or <see cref="NoMark"/>; unreliable at 30 Hz.</summary>
+        public ushort MarkTarget { get; }
+        /// <summary>Light ×2 ticks left; 0 for Normal Repay (no timer).</summary>
+        public ushort MarkTicks { get; }
     }
 
     public sealed class WorldSnapshot
@@ -79,7 +88,7 @@ namespace SquishyBump.Net.Sync
         public const int MaxFighters = 8;
         const int CommandBytes = 4 + 4 + 4 + 1 + 4;
         const int SnapshotHeader = 4 + 4 + 1;
-        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 4 + 2 + 1 + 1;
+        const int FighterBytes = 2 + 1 + 12 + 12 + 1 + 1 + 4 + 2 + 1 + 1 + 2 + 2;
 
         public static byte[] WriteInput(IReadOnlyList<InputCommand> commands)
         {
@@ -141,6 +150,8 @@ namespace SquishyBump.Net.Sync
                 w.Write(f.DashCooldownTicks);
                 w.Write(f.DashCharge);
                 w.Write(f.DashCharges);
+                w.Write(f.MarkTarget);
+                w.Write(f.MarkTicks);
             }
             return stream.ToArray();
         }
@@ -158,7 +169,8 @@ namespace SquishyBump.Net.Sync
             var fighters = new FighterSnapshot[count];
             for (var i = 0; i < count; i++)
                 fighters[i] = new FighterSnapshot(r.ReadUInt16(), r.ReadByte(), Read(r), Read(r),
-                    r.ReadByte(), (FighterFlags)r.ReadByte(), r.ReadUInt32(), r.ReadUInt16(), r.ReadByte(), r.ReadByte());
+                    r.ReadByte(), (FighterFlags)r.ReadByte(), r.ReadUInt32(), r.ReadUInt16(), r.ReadByte(), r.ReadByte(),
+                    r.ReadUInt16(), r.ReadUInt16());
             snapshot = new WorldSnapshot(tick, go, fighters);
             return true;
         }

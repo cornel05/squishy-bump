@@ -110,7 +110,45 @@ namespace SquishyBump.Physics
             });
         }
 
-        public void Unregister(ulong fighterId) => fighters.RemoveAll(f => f.Id == fighterId);
+        public void Unregister(ulong fighterId)
+        {
+            if (fighters.RemoveAll(f => f.Id == fighterId) == 0) return;
+            // Leaving play ends every bonus aimed at this fighter (D123).
+            foreach (var f in fighters)
+            {
+                if (f.LastDashTarget == fighterId) f.LastHitDash = 0;
+                if (f.Motor != null) f.Motor.ForgetDashSource(fighterId);
+            }
+        }
+
+        /// <summary>
+        /// The dash bonus the holder still has: the marked fighter, and the Light ×2 ticks left
+        /// (0 for Normal Repay, which has no timer).
+        /// </summary>
+        public bool TryGetMark(ulong holderId, float fixedDeltaTime, out ulong targetId, out int ticksLeft)
+        {
+            targetId = 0;
+            ticksLeft = 0;
+            var holder = fighters.Find(f => f.Id == holderId);
+            if (holder == null || holder.Motor == null) return false;
+            var motor = holder.Motor;
+            var profile = motor.FighterClass;
+            if (profile.RepeatDashImpactScale > 1f)
+            {
+                // Alive until the next dash has ended without a new hit, or the window has passed.
+                var sequence = motor.DashSequence;
+                if (holder.LastHitDash == 0 || sequence != holder.LastHitDash &&
+                    !(sequence == holder.LastHitDash + 1 && motor.IsDashing)) return false;
+                ticksLeft = Mathf.RoundToInt(profile.RepeatDashWindowSeconds / fixedDeltaTime) - (tick - holder.LastDashHitTick);
+                if (ticksLeft <= 0) return false;
+                targetId = holder.LastDashTarget;
+            }
+            else if (motor.StoredDashImpulse > 0f) targetId = motor.StoredDashSource;
+            else if (motor.ActiveRepayImpulse > 0f && motor.IsDashing) targetId = motor.ActiveRepaySource;
+            else return false;
+            var target = targetId;
+            return fighters.Exists(f => f.Id == target);
+        }
 
         public void Step(float fixedDeltaTime)
         {
