@@ -79,18 +79,12 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
             command = default;
             yield return WaitFor(() => session.DashTarget.transform.position.z > targetStart + 0.15f);
-            Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.LightDash));
             var tutorialPanel = Object.FindFirstObjectByType<SquishyBump.UI.TutorialPanel>();
-            Assert.That(tutorialPanel.FeedbackText, Does.Contain("Combo:"));
-            command = default;
-            yield return WaitFor(() => session.Player.DashReady);
-            command = new InputCommand(5, Vector2.zero, false, true, 0);
-            yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
-            command = default;
+            // One landed charged hit completes the Light exercise: Light has no repeat-hit special any more (D138).
             // Heavy has no dash (D129): the Heavy practice step is skipped, so Cat follows Chick.
             yield return WaitFor(() => session.Flow.Step == TutorialStep.NormalDash);
             Assert.That(session.Player.name, Does.StartWith("Cat"));
-            Assert.That(tutorialPanel.PromptText, Does.StartWith("5/5").And.Contain("no dash").And.Contain("+30%"));
+            Assert.That(tutorialPanel.PromptText, Does.StartWith("5/5").And.Contain("4 s").And.Contain("Repay").And.Contain("no dash").And.Contain("+30%"));
             yield return WaitFor(() => session.Player.IsStunned);
             yield return WaitFor(() => tutorialPanel.FeedbackText.StartsWith("Repay ready"));
             yield return new WaitForFixedUpdate();

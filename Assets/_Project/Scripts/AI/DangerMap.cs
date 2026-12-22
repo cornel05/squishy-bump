@@ -8,7 +8,7 @@ namespace SquishyBump.AI
     /// <summary>Lưới 1 m, GDD A.4. Một lần dựng ở mỗi quyết định từ ảnh chụp cảm nhận.</summary>
     public sealed class DangerMap
     {
-        public const int MaximumSide = 44; // covers the L5 arena radius (19.5 m)
+        public const int MaximumSide = 44; // covers the L5 arena radius (21.3 m)
         private readonly float[] danger;
         private readonly bool[] walkable;
         public int Width { get; }

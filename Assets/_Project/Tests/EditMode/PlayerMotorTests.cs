@@ -237,7 +237,7 @@ namespace SquishyBump.Tests.EditMode
             }
             Assert.That(travel.z, Is.EqualTo(normal.QuickDashDistance).Within(0.001f));
             Assert.That(travel.x, Is.Zero.Within(0.001f));
-            Assert.That(state.Velocity.z, Is.Zero.Within(0.001f));
+            Assert.That(state.Velocity.z, Is.GreaterThan(0.5f * normal.QuickDashDistance), "the end brakes progressively, it does not snap (D138)");
         }
 
         [Test]
@@ -343,17 +343,105 @@ namespace SquishyBump.Tests.EditMode
             }
         }
 
-        [TestCase("Light")]
-        [TestCase("Normal")]
-        public void DashEnd_HoldingForward_DropsToFractionOfRunSpeed(string name)
+        [Test]
+        public void LightDashEnd_HoldingForward_DropsToFractionOfRunSpeed()
         {
             var state = new MotorState();
             var held = Command(Vector2.up);
-            Launch(ref state, Floor, name, Vector2.up);
-            for (var i = 0; i < 120 && state.DashStateTicks == 0; i++) Tick(ref state, held, Floor, name);
-            while (state.DashStateTicks > 0) Tick(ref state, held, Floor, name);
+            Launch(ref state, Floor, "Light", Vector2.up);
+            for (var i = 0; i < 120 && state.DashStateTicks == 0; i++) Tick(ref state, held, Floor, "Light");
+            while (state.DashStateTicks > 0) Tick(ref state, held, Floor, "Light");
 
-            Assert.That(state.Velocity.z, Is.EqualTo(0.45f * Class(name).MaxSpeed).Within(1e-3f));
+            Assert.That(Class("Light").DashBrakeSeconds, Is.Zero);
+            Assert.That(state.Velocity.z, Is.EqualTo(0.45f * Class("Light").MaxSpeed).Within(1e-3f));
+        }
+
+        /// <summary>Runs a Normal dash to its end and returns the state on the first tick after it.</summary>
+        static MotorState NormalDashEnd(Vector2 steer, out float dashSpeed)
+        {
+            var state = new MotorState();
+            Tick(ref state, Command(dash: true), Floor);
+            dashSpeed = state.Velocity.z;
+            while (state.DashStateTicks > 0) Tick(ref state, Command(steer), Floor);
+            return state;
+        }
+
+        [Test]
+        public void NormalDashEnd_NoInput_BrakesInAboutAQuarterSecondAndUnderOneMetreTwentyFive()
+        {
+            var state = NormalDashEnd(Vector2.zero, out var dashSpeed);
+            var slide = 0f;
+            var ticks = 0;
+            var previous = state.Velocity.z;
+            var largestDrop = 0f;
+            Assert.That(previous, Is.GreaterThan(0.8f * dashSpeed), "no snap on the last dash tick");
+            while (state.Velocity.z > 0.01f && ticks < 120)
+            {
+                Tick(ref state, Command(), Floor);
+                slide += state.Velocity.z * Dt;
+                largestDrop = Mathf.Max(largestDrop, previous - state.Velocity.z);
+                previous = state.Velocity.z;
+                ticks++;
+            }
+            Assert.That(ticks * Dt, Is.InRange(0.2f, 0.4f));
+            Assert.That(slide, Is.LessThanOrEqualTo(1.25f));
+            Assert.That(largestDrop, Is.LessThanOrEqualTo(0.1f * dashSpeed), "smooth, no single big step");
+        }
+
+        [Test]
+        public void NormalDashEnd_HoldingForward_BrakesSmoothlyDownToRunSpeed()
+        {
+            var state = NormalDashEnd(Vector2.up, out var dashSpeed);
+            var run = Class("Normal").MaxSpeed;
+            var previous = state.Velocity.z;
+            Assert.That(previous, Is.GreaterThan(run));
+            for (var i = 0; i < 60; i++)
+            {
+                Tick(ref state, Command(Vector2.up), Floor);
+                Assert.That(state.Velocity.z, Is.LessThanOrEqualTo(previous + 1e-4f));
+                Assert.That(state.Velocity.z, Is.GreaterThanOrEqualTo(run - 1e-3f), "never cut below the steering target");
+                previous = state.Velocity.z;
+            }
+            Assert.That(previous, Is.EqualTo(run).Within(1e-3f));
+            Assert.That(dashSpeed, Is.GreaterThan(run));
+        }
+
+        [Test]
+        public void NormalDashEnd_SteeringSideways_BendsTheSlideWithoutCuttingItToZero()
+        {
+            var state = NormalDashEnd(Vector2.zero, out var dashSpeed);
+            for (var i = 0; i < 3; i++) Tick(ref state, Command(Vector2.right), Floor);
+
+            Assert.That(state.Velocity.z, Is.GreaterThan(0.5f * dashSpeed));
+            Assert.That(state.Velocity.x, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void NormalDashEnd_StunOrJump_CancelsTheBrake()
+        {
+            var stunned = NormalDashEnd(Vector2.zero, out _);
+            Assert.That(stunned.DashBrakeTicks, Is.GreaterThan(0));
+            stunned.StunTicks = 5;
+            Tick(ref stunned, Command(), Floor);
+            Assert.That(stunned.DashBrakeTicks, Is.Zero);
+
+            var jumped = NormalDashEnd(Vector2.zero, out _);
+            Tick(ref jumped, Command(jump: true), Floor);
+            Assert.That(jumped.DashBrakeTicks, Is.Zero);
+            Assert.That(jumped.Velocity.y, Is.GreaterThan(0f));
+
+            var falling = NormalDashEnd(Vector2.zero, out _);
+            Tick(ref falling, Command(), Air);
+            Assert.That(falling.DashBrakeTicks, Is.Zero);
+        }
+
+        [Test]
+        public void NormalDashEnd_WallStop_LeavesNothingToBrake()
+        {
+            var state = NormalDashEnd(Vector2.zero, out _);
+            state.Velocity = Vector3.zero;
+            Tick(ref state, Command(), Floor);
+            Assert.That(state.Velocity.magnitude, Is.Zero.Within(1e-4f));
         }
 
         [Test]

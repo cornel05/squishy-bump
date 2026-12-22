@@ -1088,3 +1088,10 @@ Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Train
 - AI-6 sửa test cho giống `MatchHost`: lúc đếm ngược, vòng quay không còn cuốn bot vào hộp.
 - `python tools/check_repo.py`: PASS. Build Linux: PASS.
 - Chưa kiểm: LAN hai máy (đồng bộ phao L1).
+
+**Lượt 2, sau D138–D140** (phanh dần và chiêu 4 s của Normal, Light tụ đầy mạnh hơn, viền L5 ngẫu nhiên):
+
+- EditMode **559/559**. PlayMode 161 ca: 159 đạt, 2 bỏ qua (chạy không màn hình), 0 lỗi. `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 13, D3–D2 13, D4–D3 14 (1 hòa), D5–D4 13. Đo rộng 36–80 trận: 90%, 64%, 69%, 69%, 68%.
+- AI-5: 0,80 ms khi máy rảnh, 0,94 ms khi chạy song song (ngưỡng 1 ms). AI-6 đo rộng: D4 và D5 đều đạt 11/12 seed.
+- Chưa kiểm: chơi tay, LAN hai máy.

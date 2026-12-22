@@ -457,9 +457,11 @@ namespace SquishyBump.AI
                     if (!Navigation.Walkable(Navigation.CellAt(point)) || EdgeClearance(point) < ownClass.Radius)
                         return false;
                 }
+                // A dash that ends in a brake (Normal, D138) keeps sliding about half its speed times the brake time.
+                var reach = ownClass.FixedDashDistance + 0.5f * ownClass.DashBrakeSeconds * balance.DashDeltaV(ownClass) * dashScale;
                 for (var i = 0; i <= 8; i++)
                 {
-                    var probe = point + direction * (ownClass.FixedDashDistance * i / 8f);
+                    var probe = point + direction * (reach * i / 8f);
                     if (!Navigation.Walkable(Navigation.CellAt(probe)) || EdgeClearance(probe) < ownClass.Radius ||
                         KnownHazardDanger(probe, ownClass.Radius) > 0)
                         return false;

@@ -279,7 +279,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(ice.Field.SolidConnected(), Is.True, "Waves only drop tiles from a one-piece floor.");
 
             var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
-            Assert.That(bricks.Length, Is.GreaterThan(204), "84 authored plus a frame out to the wavy rim");
+            Assert.That(bricks.Length, Is.GreaterThan(300), "84 authored plus a frame out to the uneven rim");
             for (var a = 0; a < bricks.Length; a++)
             for (var b = a + 1; b < bricks.Length; b++)
             {
@@ -320,6 +320,54 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator L5_RimIsUnevenAndConnected_AndTheFirstDropTakesTheOuterBumps()
+        {
+            yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
+            yield return null;
+            UnityEngine.Physics.SyncTransforms();
+            var level = UnityEditor.AssetDatabase.LoadAssetAtPath<SquishyBump.Core.LevelDefinition>("Assets/_Project/Data/Levels/L5.asset");
+            var bricks = Object.FindFirstObjectByType<IceTiles>().GetComponentsInChildren<Renderer>()
+                .Where(b => b.name.StartsWith("Brick2x")).ToArray();
+            var rim = new float[24]; // farthest brick centre per 15 degree sector
+            foreach (var brick in bricks)
+            {
+                var c = brick.bounds.center;
+                var sector = Mathf.FloorToInt(Mathf.Repeat(Mathf.Atan2(c.z, c.x) * Mathf.Rad2Deg, 360f) / 15f);
+                rim[sector] = Mathf.Max(rim[sector], new Vector2(c.x, c.z).magnitude);
+            }
+            Debug.Log("L5 rim per 15 degrees: " + string.Join(" ", rim.Select(r => r.ToString("0.0"))));
+            Assert.That(rim.Max() - rim.Min(), Is.GreaterThan(2.4f), "bumps and notches");
+            Assert.That(rim.Min(), Is.GreaterThan(12.5f), "spawns (7.2 m) and the board stay solid");
+            Assert.That(rim.Average(), Is.InRange(17.5f, 20f));
+            Assert.That(Enumerable.Range(0, 12).Count(s => Mathf.Abs(rim[s] - rim[s + 12]) > 1f), Is.GreaterThanOrEqualTo(4),
+                "not symmetric: opposite directions differ");
+            // The outer edge of every brick is inside the ring-out radius; the outermost bumps are in the first drop band.
+            Assert.That(rim.Max() + bricks[0].bounds.extents.x, Is.LessThan(level.ArenaRadiusMeters + 0.1f));
+            var firstBand = level.ArenaRadiusMeters * 0.75f; // radius / 4 wide bands, outside-in
+            Assert.That(rim.Max(), Is.GreaterThan(firstBand + 2f), "bumps reach well into the first band");
+
+            var size = bricks[0].bounds.size.x;
+            int Neighbours(Renderer a) => bricks.Count(b => b != a &&
+                ((Mathf.Abs(a.bounds.center.x - b.bounds.center.x) < 0.3f * size &&
+                  Mathf.Abs(Mathf.Abs(a.bounds.center.z - b.bounds.center.z) - size) < 0.3f * size) ||
+                 (Mathf.Abs(a.bounds.center.z - b.bounds.center.z) < 0.3f * size &&
+                  Mathf.Abs(Mathf.Abs(a.bounds.center.x - b.bounds.center.x) - size) < 0.3f * size)));
+            foreach (var brick in bricks.Where(b => b.name.Contains("frame")))
+                Assert.That(Neighbours(brick), Is.GreaterThanOrEqualTo(2), $"{brick.name} is a spike or isolated");
+            var seen = new System.Collections.Generic.HashSet<Renderer> { bricks[0] };
+            var open = new System.Collections.Generic.Stack<Renderer>(seen);
+            while (open.Count > 0)
+            {
+                var a = open.Pop();
+                foreach (var b in bricks)
+                    if (!seen.Contains(b) && Mathf.Abs(a.bounds.center.x - b.bounds.center.x) + Mathf.Abs(a.bounds.center.z - b.bounds.center.z)
+                        < 1.3f * size && Mathf.Abs(a.bounds.center.x - b.bounds.center.x) * Mathf.Abs(a.bounds.center.z - b.bounds.center.z) < 0.09f * size * size)
+                    { seen.Add(b); open.Push(b); }
+            }
+            Assert.That(seen.Count, Is.EqualTo(bricks.Length), "all bricks form one piece");
+        }
+
+        [UnityTest]
         public IEnumerator L5_WestAirAndEastFire_UseAuthoredCannonMouths()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
@@ -336,16 +384,26 @@ namespace SquishyBump.Tests.PlayMode
             var bricks = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Where(b => b.name.StartsWith("Brick2x")).ToArray();
             Assert.That(bricks, Is.Not.Empty);
+            var walls = Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(m => m.name.StartsWith("375_mod_") && !m.name.Contains("Green") && m.sharedMesh != null)
+                .SelectMany(m => m.sharedMesh.vertices.Select(m.transform.TransformPoint)).ToArray();
+            Assert.That(walls.Length, Is.GreaterThan(1000), "castle meshes found");
             for (var i = 0; i < 4; i++)
             {
                 var muzzle = cannons.Muzzle(i);
                 // The rim is wavy: a muzzle stands one edge gap beyond the outermost brick on its own axis.
                 var direction = new Vector3(muzzle.x, 0f, muzzle.z).normalized;
-                var edge = bricks.Where(b => Mathf.Abs(Vector3.Cross(direction, b.bounds.center).y) < b.bounds.size.x)
+                var edge = bricks.Where(b => Mathf.Abs(Vector3.Cross(direction, b.bounds.center).y) < b.bounds.size.x * 1.1f)
                     .Max(b => Vector3.Dot(direction, b.bounds.center) + b.bounds.extents.x);
                 Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude - edge, Is.InRange(0.5f, 2f), "just outside the board");
                 var model = cannons.Mouth(i).parent.GetComponent<Renderer>();
                 Assert.That(model.bounds.size.y, Is.EqualTo(3f).Within(0.6f));
+                // In the open: no castle vertex stands in the cannon's footprint at or above its base, so neither a
+                // wall nor an overhanging tower covers it (or its warning) from above.
+                var box = model.bounds;
+                var covering = walls.Count(v => v.y >= box.min.y && v.x > box.min.x && v.x < box.max.x &&
+                                                v.z > box.min.z && v.z < box.max.z);
+                Assert.That(covering, Is.Zero, $"cannon {i} {box} is inside or under the castle");
             }
             for (var i = 0; i < cannons.Count; i++)
             {

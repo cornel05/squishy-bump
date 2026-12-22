@@ -93,33 +93,33 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator LightDash_AtFourSeconds_DoublesSecondImpulse() => AssertLightCombo(240, 2f);
+        public IEnumerator NormalDash_AtFourSeconds_RaisesSecondImpulse() => AssertNormalRepeat(240, true);
 
         [UnityTest]
-        public IEnumerator LightDash_AfterFourSeconds_UsesBaseImpulse() => AssertLightCombo(241, 1f);
+        public IEnumerator NormalDash_AfterFourSeconds_UsesBaseImpulse() => AssertNormalRepeat(241, false);
 
-        private IEnumerator AssertLightCombo(int ticksBetweenHits, float multiplier)
+        private IEnumerator AssertNormalRepeat(int ticksBetweenHits, bool raised)
         {
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             spawned.Add(floor);
             floor.transform.localScale = new Vector3(10f, 1f, 10f);
             floor.transform.position = Vector3.down * 0.5f;
-            var light = Spawn(1, "Chick", 0f, 0f);
+            var attacker = Spawn(1, "Cat", 0f, 0f);
             var target = Spawn(2, "Cat", 0.8f, 0f);
-            var motor = light.GetComponent<PlayerMotor>();
+            var motor = attacker.GetComponent<PlayerMotor>();
+            var multiplier = raised ? motor.Class.RepeatDashImpactScale : 1f;
             var impulses = new List<float>();
             resolver.Hit += hit => { if (hit.ReceiverId == 2) impulses.Add(hit.Impulse); };
 
             for (var dash = 0; dash < 2; dash++)
             {
-                light.position = Vector3.up * 0.45f;
+                attacker.position = Vector3.up * 0.45f;
                 target.position = new Vector3(0.8f, 0.45f, 0f);
-                light.linearVelocity = target.linearVelocity = Vector3.zero;
+                attacker.linearVelocity = target.linearVelocity = Vector3.zero;
                 UnityEngine.Physics.SyncTransforms();
                 motor.Step(default, Time.fixedDeltaTime);
                 motor.Step(new InputCommand(0, Vector2.right, false, true, 0f), Time.fixedDeltaTime);
-                motor.Step(new InputCommand(0, Vector2.right, false, false, 0f), Time.fixedDeltaTime);
-                light.linearVelocity = Vector3.right * 7f;
+                attacker.linearVelocity = Vector3.right * 7f;
                 resolver.Step(Time.fixedDeltaTime);
                 if (dash == 0)
                 {
@@ -173,7 +173,8 @@ namespace SquishyBump.Tests.PlayMode
                         while (state.DashWindupTicks > 0)
                             PlayerMotor.Tick(ref state, release, floor, Balance, profile, dt);
                         speeds[i] = state.Velocity.z;
-                        for (var tick = 0; tick < 160 && state.Velocity.z > cruise; tick++)
+                        // The dash itself only: the progressive brake after it (D138) is extra slide.
+                        for (var tick = 0; tick < 160 && state.DashStateTicks > 0 && state.Velocity.z > cruise; tick++)
                         {
                             travel[i] += (state.Velocity.z - cruise) * dt;
                             PlayerMotor.Tick(ref state, release, floor, Balance, profile, dt);

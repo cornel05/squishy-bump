@@ -27,6 +27,10 @@ namespace SquishyBump.Physics
         public ulong StoredDashSource;
         public float ActiveRepayImpulse;
         public ulong ActiveRepaySource;
+        /// <summary>Ticks left of the progressive brake after a dash (D138); 0 when none.</summary>
+        public int DashBrakeTicks;
+        /// <summary>Speed shed per second during that brake.</summary>
+        public float DashBrakeDecel;
     }
 
     /// <summary>The floor under the fighter this tick.</summary>
@@ -338,18 +342,39 @@ namespace SquishyBump.Physics
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
             var target = new Vector3(surface.x, 0f, surface.z) + (fighter.MaxSpeed * speedScale) * steer;
             var horizontal = new Vector3(s.Velocity.x, 0f, s.Velocity.z);
+            // Stun, a jump, a fall or a new dash ends the brake; a wall stop just leaves nothing to brake.
+            if (stunned || jumped || !ground.Grounded || launch) s.DashBrakeTicks = 0;
             if (s.FixedDashDirection == Vector3.zero || s.DashStateTicks <= 1)
             {
+                var snapped = false;
                 // PhysX can change the launch speed during contact. End the forward boost
                 // while preserving lateral motion and knockback that interrupts the dash.
                 if (s.DashStateTicks == 1 && !stunned && Vector3.Dot(horizontal, s.FixedDashDirection) > 0f)
                 {
-                    // The dash ends with a brake, below run speed for classes with an exit scale (D128).
-                    var exit = new Vector3(surface.x, 0f, surface.z)
-                        + (fighter.MaxSpeed * speedScale * fighter.DashExitSpeedScale) * steer;
-                    horizontal += Vector3.Project(exit - horizontal, s.FixedDashDirection);
+                    if (fighter.DashBrakeSeconds > 0f)
+                    {
+                        // Progressive brake (D138): shed the dash speed over DashBrakeSeconds, bending toward the steering target.
+                        s.DashBrakeTicks = Mathf.Max(1, Mathf.RoundToInt(fighter.DashBrakeSeconds / dt));
+                        s.DashBrakeDecel = horizontal.magnitude / (s.DashBrakeTicks * dt);
+                    }
+                    else
+                    {
+                        // The dash ends with a brake, below run speed for classes with an exit scale (D128).
+                        var exit = new Vector3(surface.x, 0f, surface.z)
+                            + (fighter.MaxSpeed * speedScale * fighter.DashExitSpeedScale) * steer;
+                        horizontal += Vector3.Project(exit - horizontal, s.FixedDashDirection);
+                        snapped = true;
+                    }
                 }
-                else horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
+                if (s.DashBrakeTicks > 0)
+                {
+                    // Ice stretches the slide like any other braking: the rate follows the floor's grip.
+                    var braking = s.DashBrakeDecel * ground.Friction / balance.FloorFriction;
+                    horizontal = Traction(horizontal, target, Mathf.Max(maxAcceleration * speedScale, braking) * dt);
+                    s.DashBrakeTicks--;
+                }
+                else if (!snapped)
+                    horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
             }
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 

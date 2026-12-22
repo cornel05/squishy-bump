@@ -40,6 +40,12 @@ namespace SquishyBump.Core
         [SerializeField, Min(0f)] private float chargedDashSpeed;
         [SerializeField, Min(0f)] private float chargedDashImpactImpulse;
         [SerializeField, Range(0f, 1f)] private float dashExitSpeedScale = 1f;
+        [Tooltip("Zero keeps the snap to dashExitSpeedScale. Above zero the dash ends with a brake that sheds its speed over this many seconds (D138).")]
+        [SerializeField, Min(0f)] private float dashBrakeSeconds;
+        [Tooltip("Share of the reaction a landed uncharged dash keeps on the attacker (1 = full, D138).")]
+        [SerializeField, Range(0f, 1f)] private float dashRecoilScale = 1f;
+        [Tooltip("The same for a full charge; the value in between follows the charge (D138).")]
+        [SerializeField, Range(0f, 1f)] private float chargedDashRecoilScale = 1f;
 
         public bool HasDash => hasDash;
         public float PushStackStep => pushStackStep;
@@ -58,6 +64,9 @@ namespace SquishyBump.Core
         public float ChargedDashSpeed => chargedDashSpeed;
         public float ChargedDashImpactImpulse => chargedDashImpactImpulse;
         public float DashExitSpeedScale => dashExitSpeedScale;
+        public float DashBrakeSeconds => dashBrakeSeconds;
+        public float DashRecoilScale => dashRecoilScale;
+        public float ChargedDashRecoilScale => chargedDashRecoilScale;
         public float DashLaunchScale => dashLaunchScale;
         public float DashImpactScale => dashImpactScale;
         public float PushImpactScale => pushImpactScale;

@@ -15,7 +15,7 @@ MonoBehaviour:
   tier: 1
   decisionRateHz: 5
   reactionDelaySeconds: 0.5
-  aimNoiseDegrees: 30
+  aimNoiseDegrees: 33
   chargeAlignmentDegrees: 35
   chargeRangeMeters: 3.5
   targetLeadSeconds: 0

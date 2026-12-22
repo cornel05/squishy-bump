@@ -43,19 +43,18 @@ namespace SquishyBump.Tests.PlayMode
         private static InputCommand Command(bool dash) => new InputCommand(1, Vector2.zero, false, dash, 0f);
 
         [Test]
-        public void LightHit_MarksTheTargetForTheWindow()
+        public void NormalHit_MarksTheTargetForTheWindow()
         {
-            var light = Spawn(0, "Light", 0f);
-            Spawn(1, "Normal", 0.6f);
-            light.Step(Command(true), Dt);
-            light.Step(Command(false), Dt); // Light launches on release (D131)
+            var normal = Spawn(0, "Normal", 0f);
+            Spawn(1, "Light", 0.6f);
+            normal.Step(Command(true), Dt); // Normal dashes at once (D131)
             resolver.Step(Dt);
-            var window = Mathf.RoundToInt(light.Class.RepeatDashWindowSeconds / Dt);
+            var window = Mathf.RoundToInt(normal.Class.RepeatDashWindowSeconds / Dt);
 
             Assert.That(resolver.TryGetMark(0, Dt, out var target, out var ticks), Is.True);
             Assert.That((target, ticks), Is.EqualTo((1UL, window)));
 
-            light.transform.position = light.GetComponent<Rigidbody>().position = new Vector3(20f, 50f, 0f);
+            normal.transform.position = normal.GetComponent<Rigidbody>().position = new Vector3(20f, 50f, 0f);
             for (var i = 0; i < window - 1; i++) resolver.Step(Dt);
             Assert.That(resolver.TryGetMark(0, Dt, out _, out _), Is.True, "last tick of the window");
             resolver.Step(Dt);
@@ -63,13 +62,25 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [Test]
-        public void TargetLeavingPlay_EndsTheMarkForGood()
+        public void LightHit_ShowsNoMark()
         {
             var light = Spawn(0, "Light", 0f);
-            var other = Spawn(1, "Normal", 0.6f);
+            Spawn(1, "Normal", 0.6f);
             light.Step(Command(true), Dt);
             light.Step(Command(false), Dt); // Light launches on release (D131)
             resolver.Step(Dt);
+
+            Assert.That(resolver.TryGetMark(0, Dt, out _, out _), Is.False, "Light has no repeat-hit special (D138)");
+        }
+
+        [Test]
+        public void TargetLeavingPlay_EndsTheMarkForGood()
+        {
+            var normal = Spawn(0, "Normal", 0f);
+            var other = Spawn(1, "Light", 0.6f);
+            normal.Step(Command(true), Dt);
+            resolver.Step(Dt);
+            Assert.That(resolver.TryGetMark(0, Dt, out _, out _), Is.True);
 
             resolver.Unregister(1);
             resolver.Register(1, other);

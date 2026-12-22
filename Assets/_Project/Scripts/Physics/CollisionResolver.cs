@@ -126,8 +126,8 @@ namespace SquishyBump.Physics
         }
 
         /// <summary>
-        /// The dash bonus the holder still has: the marked fighter, and the Light ×2 ticks left
-        /// (0 for Normal Repay, which has no timer).
+        /// The dash bonus the holder still has: the marked fighter, and the ticks left of the repeat-dash window
+        /// (0 for Repay, which has no timer). The countdown wins while it runs; Repay shows once it is gone (D138).
         /// </summary>
         public bool TryGetMark(ulong holderId, float fixedDeltaTime, out ulong targetId, out int ticksLeft)
         {
@@ -137,21 +137,29 @@ namespace SquishyBump.Physics
             if (holder == null || holder.Motor == null) return false;
             var motor = holder.Motor;
             var profile = motor.FighterClass;
-            if (profile.RepeatDashImpactScale > 1f)
-            {
-                // Alive until the next dash has ended without a new hit, or the window has passed.
-                var sequence = motor.DashSequence;
-                if (holder.LastHitDash == 0 || sequence != holder.LastHitDash &&
-                    !(sequence == holder.LastHitDash + 1 && motor.IsDashing)) return false;
-                ticksLeft = Mathf.RoundToInt(profile.RepeatDashWindowSeconds / fixedDeltaTime) - (tick - holder.LastDashHitTick);
-                if (ticksLeft <= 0) return false;
-                targetId = holder.LastDashTarget;
-            }
-            else if (motor.StoredDashImpulse > 0f) targetId = motor.StoredDashSource;
+            if (profile.RepeatDashImpactScale > 1f && RepeatMark(holder, profile, fixedDeltaTime, out targetId, out ticksLeft)
+                && fighters.Exists(f => f.Id == holder.LastDashTarget)) return true;
+            targetId = 0;
+            ticksLeft = 0;
+            if (motor.StoredDashImpulse > 0f) targetId = motor.StoredDashSource;
             else if (motor.ActiveRepayImpulse > 0f && motor.IsDashing) targetId = motor.ActiveRepaySource;
             else return false;
             var target = targetId;
             return fighters.Exists(f => f.Id == target);
+        }
+
+        // Alive until the next dash has ended without a new hit, or the window has passed.
+        private bool RepeatMark(Entry holder, ClassProfile profile, float fixedDeltaTime, out ulong targetId, out int ticksLeft)
+        {
+            targetId = 0;
+            ticksLeft = 0;
+            var sequence = holder.Motor.DashSequence;
+            if (holder.LastHitDash == 0 || sequence != holder.LastHitDash &&
+                !(sequence == holder.LastHitDash + 1 && holder.Motor.IsDashing)) return false;
+            ticksLeft = Mathf.RoundToInt(profile.RepeatDashWindowSeconds / fixedDeltaTime) - (tick - holder.LastDashHitTick);
+            if (ticksLeft <= 0) return false;
+            targetId = holder.LastDashTarget;
+            return true;
         }
 
         public void Step(float fixedDeltaTime)
@@ -235,8 +243,8 @@ namespace SquishyBump.Physics
                     bodies[b].PushStackBonus = entries[b].Stack.Bonus(bodies[b].Class, entries[a].Id, tick, fixedDeltaTime);
                 }
                 if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB, forceScale, dashHitScale)) continue;
-                if (impulseA >= balance.HitThreshold) hits.Add(new BodyHit(a, b, impulseA, KnockbackMass(bodies[b], bodies[a], balance)));
-                if (impulseB >= balance.HitThreshold) hits.Add(new BodyHit(b, a, impulseB, KnockbackMass(bodies[a], bodies[b], balance)));
+                if (impulseA >= balance.HitThreshold) hits.Add(new BodyHit(a, b, impulseA, bodies[a].Mass));
+                if (impulseB >= balance.HitThreshold) hits.Add(new BodyHit(b, a, impulseB, bodies[b].Mass));
                 if (entries != null)
                 {
                     if (impulseA >= balance.HitThreshold && bodies[b].Dashing) RecordDashHit(entries[b], entries[a].Id, tick);
@@ -272,27 +280,30 @@ namespace SquishyBump.Physics
         {
             if (!attacker.Dashing)
                 return impulse * (attacker.Class != null ? attacker.Class.PushImpactScale : 1f) * (1f + attacker.PushStackBonus) * forceScale;
+            var repeat = Mathf.Max(1f, attacker.RepeatDashImpactScale);
+            var quick = impulse * balance.DashBonus * (attacker.Class != null ? attacker.Class.DashImpactScale : 1f) * dashHitScale;
+            var repayHit = 0f;
             if (attacker.RepayImpulse > 0f && attacker.Class != null)
             {
                 var repay = attacker.RepayImpulse;
                 attacker.RepayImpulse = 0f;
-                return targetId == attacker.RepaySource ? repay * attacker.Class.DashRepaySameTargetScale : repay;
+                repayHit = targetId == attacker.RepaySource ? repay * attacker.Class.DashRepaySameTargetScale : repay;
+                // Repay and the repeat-dash window never multiply: the larger of the two counts (D138).
+                return repeat > 1f ? Mathf.Max(repayHit, quick * repeat * forceScale) : repayHit;
             }
-            var quick = impulse * balance.DashBonus * (attacker.Class != null ? attacker.Class.DashImpactScale : 1f) * dashHitScale;
             if (attacker.Class != null && attacker.Class.ChargedDashImpactImpulse > 0f)
             {
                 var maximum = attacker.Class.ChargedDashImpactImpulse;
                 var fullCharge = maximum * Mathf.Min(forceScale, 1f);
-                // Heavy's repeat scale is 1, so only Light's combo (D131) changes: its charged hit still doubles inside the window.
-                return Mathf.Lerp(Mathf.Min(quick * forceScale, fullCharge), fullCharge, attacker.DashCharge)
-                    * Mathf.Max(1f, attacker.RepeatDashImpactScale);
+                return Mathf.Lerp(Mathf.Min(quick * forceScale, fullCharge), fullCharge, attacker.DashCharge) * repeat;
             }
-            return quick * Mathf.Max(1f, attacker.RepeatDashImpactScale) * forceScale;
+            return quick * repeat * forceScale;
         }
 
-        private static float KnockbackMass(FighterBody attacker, FighterBody receiver, BalanceProfile balance) =>
-            attacker.Dashing && attacker.RepeatDashImpactScale > 1f && balance.RepeatDashTargetClass != null
-                ? balance.RepeatDashTargetClass.Mass : receiver.Mass;
+        /// <summary>What a dashing fighter keeps of the reaction when its hit lands on a fighter that is not dashing (D138).</summary>
+        private static float Recoil(in FighterBody dasher, in FighterBody hitter) =>
+            dasher.Dashing && !hitter.Dashing && dasher.Class != null
+                ? Mathf.Lerp(dasher.Class.DashRecoilScale, dasher.Class.ChargedDashRecoilScale, dasher.DashCharge) : 1f;
 
         /// <summary>
         /// One pair (v1.6): j = −(1 + e)(v_rel · n) / (1/m_A + 1/m_B), each side receives
@@ -318,14 +329,11 @@ namespace SquishyBump.Physics
             if (approach < 0f)
             {
                 var closingImpulse = -(1f + balance.Restitution) * approach;
-                var knockbackInverseA = 1f / KnockbackMass(b, a, balance);
-                var knockbackInverseB = 1f / KnockbackMass(a, b, balance);
-                var baseA = closingImpulse / (knockbackInverseA + inverseB);
-                var baseB = closingImpulse / (inverseA + knockbackInverseB);
-                impulseA = ImpactImpulse(ref b, a.Id, balance, baseA, forceScale, dashHitScale);
-                impulseB = ImpactImpulse(ref a, b.Id, balance, baseB, forceScale, dashHitScale);
-                a.Velocity -= impulseA * knockbackInverseA * normal;
-                b.Velocity += impulseB * knockbackInverseB * normal;
+                var baseImpulse = closingImpulse / inverseSum;
+                impulseA = ImpactImpulse(ref b, a.Id, balance, baseImpulse, forceScale, dashHitScale) * Recoil(a, b);
+                impulseB = ImpactImpulse(ref a, b.Id, balance, baseImpulse, forceScale, dashHitScale) * Recoil(b, a);
+                a.Velocity -= impulseA * inverseA * normal;
+                b.Velocity += impulseB * inverseB * normal;
             }
 
             var correction = Mathf.Max(penetration - balance.PenetrationSlopMeters, 0f)

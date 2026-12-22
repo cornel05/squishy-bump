@@ -41,7 +41,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(cannons.Count, Is.EqualTo(6));
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
-            // Cannons stand just outside the wavy rim on the west-east axis, which is symmetric.
+            // Cannons stand just outside the uneven rim on the west-east axis, so the two sides differ a little.
             Assert.That(cannons.Muzzle(0).x, Is.LessThan(-13.5f));
             Assert.That(cannons.Muzzle(1).x, Is.EqualTo(-cannons.Muzzle(0).x).Within(2f));
             Assert.That(cannons.Muzzle(0).z, Is.EqualTo(0f).Within(0.001f));

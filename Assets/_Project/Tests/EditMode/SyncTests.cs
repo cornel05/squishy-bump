@@ -169,6 +169,18 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void Inbox_FloodDropsADashTap_NextCommandStillCarriesThePress()
+        {
+            var inbox = new InputInbox();
+            var burst = new List<InputCommand>();
+            for (uint i = 1; i <= 20; i++) burst.Add(new InputCommand(i, Vector2.zero, false, i == 3, 0f));
+            inbox.Offer(burst);
+
+            Assert.That(inbox.Take().Dash, Is.True, "the tap of command 3 was dropped but not lost");
+            Assert.That(inbox.Take().Dash, Is.False, "and it is not repeated");
+        }
+
+        [Test]
         public void Inbox_Starved_RepeatsButtonsWithoutSteering()
         {
             var inbox = new InputInbox();

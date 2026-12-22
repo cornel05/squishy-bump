@@ -12,7 +12,7 @@ namespace SquishyBump.Tests.EditMode
         [TestCase(2, "Moving Ground", 6.5f, 5.25f, 150f, LevelEndTrigger.TimeLimit, "2,3,7")]
         [TestCase(3, "Cannon Court", 12f, 7.333333f, 150f, LevelEndTrigger.TimeLimit, "4,5")]
         [TestCase(4, "Frost Ring", 9f, 6f, 150f, LevelEndTrigger.TimeLimit, "6")]
-        [TestCase(5, "Chaos Core", 19.5f, 7.2f, 150f, LevelEndTrigger.TimeLimit, "4,5,6")]
+        [TestCase(5, "Chaos Core", 21.3f, 7.2f, 150f, LevelEndTrigger.TimeLimit, "4,5,6")]
         public void LevelAsset_MatchesArenaConfiguration(int number, string arena, float radius,
             float spawnRadius, float seconds, LevelEndTrigger trigger, string hazardIds)
         {
@@ -44,7 +44,7 @@ namespace SquishyBump.Tests.EditMode
             }
         }
 
-        [TestCase(1, 5f, .50f, 30f, 35f, 0f, .5f, .85f, 3, BotIceHandling.None, 1f, BotClassTactics.None)]
+        [TestCase(1, 5f, .50f, 33f, 35f, 0f, .5f, .85f, 3, BotIceHandling.None, 1f, BotClassTactics.None)]
         [TestCase(2, 5f, .40f, 18f, 30f, 0f, 1f, .90f, 63, BotIceHandling.None, 1f, BotClassTactics.None)]
         [TestCase(3, 6f, .30f, 12f, 25f, .2f, 1.5f, .95f, 127, BotIceHandling.WiderMargin, 1.5f, BotClassTactics.AvoidHeavier)]
         [TestCase(4, 8f, .20f, 7f, 20f, .35f, 2f, 1f, 1023, BotIceHandling.BrakeEarly, 1.5f, BotClassTactics.PositionByClass)]

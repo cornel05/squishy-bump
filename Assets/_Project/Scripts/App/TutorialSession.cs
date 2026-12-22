@@ -32,8 +32,8 @@ namespace SquishyBump.App
         private float playerRadius;
         private readonly float forceScale, speedScale;
         private float dashImpactPreview;
-        private float demonstrationLead, lightComboSeconds;
-        private bool lightFirstHitPending, incomingDashStarted, incomingDashHit, repayReady;
+        private float demonstrationLead;
+        private bool incomingDashStarted, incomingDashHit, repayReady;
         private SquishyBump.Presentation.AudioDirector sounds;
         private bool touchedToy, hitDashTarget, disposed, waitForDashRelease;
         public TutorialFlow Flow { get; }
@@ -99,7 +99,7 @@ namespace SquishyBump.App
             var waitingForRepay = Flow.Step == TutorialStep.NormalDash && !repayReady;
             if (waitingForRepay)
                 command = new InputCommand(command.Sequence, Vector2.zero, false, false, command.YawDegrees);
-            else if (!dashLesson || waitForDashRelease || hitDashTarget || lightFirstHitPending)
+            else if (!dashLesson || waitForDashRelease || hitDashTarget)
                 command = new InputCommand(command.Sequence, command.Move, command.Jump, false, command.YawDegrees);
             app.TrySimulate(player, command);
             if (toy.gameObject.activeSelf)
@@ -115,8 +115,7 @@ namespace SquishyBump.App
             var fell = Outside(player.transform.position);
             if (sounds != null && !beforeDash && player.IsDashing) sounds.Play(SquishyBump.Presentation.Sfx.Dash, player.transform.position);
             var dashEnded = beforeDash && !player.IsDashing;
-            if (hitDashTarget || lightFirstHitPending || incomingDashHit) dashImpactPreview -= Time.fixedDeltaTime;
-            if (lightComboSeconds > 0f) lightComboSeconds -= Time.fixedDeltaTime;
+            if (hitDashTarget || incomingDashHit) dashImpactPreview -= Time.fixedDeltaTime;
             var completedDash = dashLesson && !fell && !player.IsDashing && hitDashTarget && dashImpactPreview <= 0f;
             if (fell)
             {
@@ -127,15 +126,9 @@ namespace SquishyBump.App
             }
             if (dashLesson && !completedDash)
             {
-                if (fell || !hitDashTarget && !lightFirstHitPending && dashEnded ||
-                    waitingForRepay && targetWasDashing && !dashTarget.IsDashing && !incomingDashHit ||
-                    lightComboSeconds <= 0f && lightFirstHitPending)
+                if (fell || !hitDashTarget && dashEnded ||
+                    waitingForRepay && targetWasDashing && !dashTarget.IsDashing && !incomingDashHit)
                     ResetDashPractice();
-                else if (lightFirstHitPending && !player.IsDashing && dashImpactPreview <= 0f)
-                {
-                    lightFirstHitPending = false;
-                    RepositionForDash();
-                }
                 else if (waitingForRepay && incomingDashHit && !dashTarget.IsDashing && dashImpactPreview <= 0f)
                 {
                     repayReady = true;
@@ -153,7 +146,7 @@ namespace SquishyBump.App
                 toyOut && touchedToy);
             if (!sampledDash) waitForDashRelease = false;
             if (!disposed) panel.Show(Flow.Step, player.DashReady, player.DashCooldownTicks * Time.fixedDeltaTime,
-                player.DashChargeProgress, player.IsPreparingDash, Mathf.Max(0f, lightComboSeconds), repayReady);
+                player.DashChargeProgress, player.IsPreparingDash, repayReady);
         }
         private bool Outside(Vector3 p)
         {
@@ -189,8 +182,6 @@ namespace SquishyBump.App
         private void ResetDashPractice()
         {
             hitDashTarget = false;
-            lightFirstHitPending = false;
-            lightComboSeconds = 0f;
             incomingDashStarted = incomingDashHit = repayReady = false;
             demonstrationLead = DemonstrationLeadSeconds;
             ResetPlayer();
@@ -228,17 +219,12 @@ namespace SquishyBump.App
                 dashImpactPreview = DashImpactPreviewSeconds;
                 return;
             }
-            if (hitDashTarget || lightFirstHitPending || hit.ReceiverId != DashTargetId ||
+            if (hitDashTarget || hit.ReceiverId != DashTargetId ||
                 hit.OtherId != PlayerId || !player.IsDashing ||
                 Flow.Step == TutorialStep.HeavyDash && player.LaunchedDashCharge < 1f ||
                 Flow.Step == TutorialStep.NormalDash && !repayReady)
                 return;
-            if (Flow.Step == TutorialStep.LightDash && lightComboSeconds <= 0f)
-            {
-                lightFirstHitPending = true;
-                lightComboSeconds = player.Class.RepeatDashWindowSeconds;
-            }
-            else hitDashTarget = true;
+            hitDashTarget = true;
             dashImpactPreview = DashImpactPreviewSeconds;
         }
         private void OnStep(TutorialStep step)
