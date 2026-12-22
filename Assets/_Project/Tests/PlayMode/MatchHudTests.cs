@@ -45,6 +45,33 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Board_MarksLocalRowAndFitsItsText()
+        {
+            root = new GameObject("HUD board fit test");
+            var hud = root.AddComponent<MatchHud>();
+            hud.Init(Balance(), 2);
+            var rows = new[] { new MatchStanding(1, 1, 0, 3), new MatchStanding(2, 2, 0, 3) };
+            foreach (var rule in new[] { MatchRule.Rank, MatchRule.Survival })
+            {
+                hud.SetStandings(rows, id => id == 2 ? "Penguin" : "Cat", _ => Color.white, rule, 2, 5, localId: 2);
+                yield return null;
+                yield return null; // the board refits in LateUpdate once the canvas scale settles
+                var names = root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Single(t => t.name == "Board");
+                var lines = names.text.Split((char)10);
+                Assert.That(lines[0], Does.Not.Contain("(YOU)"));
+                Assert.That(lines[1], Does.Contain("PENGUIN").And.EndWith("(YOU)"));
+                var board = (RectTransform)names.transform.parent;
+                Assert.That(names.rectTransform.rect.width, Is.GreaterThanOrEqualTo(names.preferredWidth));
+                Assert.That(names.rectTransform.rect.height, Is.GreaterThanOrEqualTo(names.preferredHeight));
+                var values = root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Single(t => t.name == "Board Values");
+                var valuesWidth = values.text.Trim().Length > 0 ? values.preferredWidth : 0f;
+                // Width is the two columns plus the fixed insets and column gap, nothing more.
+                Assert.That(board.rect.width - names.preferredWidth - valuesWidth, Is.InRange(36f, 61f));
+                Assert.That(board.rect.height, Is.LessThan(120f));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Hud_ClockAndDynamicDashFollowConfirmedValues()
         {
             root = new GameObject("HUD test");

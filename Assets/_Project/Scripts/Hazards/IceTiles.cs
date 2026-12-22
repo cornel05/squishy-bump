@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using SquishyBump.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SquishyBump.Hazards
 {
@@ -30,6 +31,12 @@ namespace SquishyBump.Hazards
         private List<(IceStage Stage, float At)>[] clientTransitions;
         private MaterialPropertyBlock tint;
         private int playingTick;
+        private RingDrop ringDrop;
+        // Second at which each tile's ring drops (+∞ for the centre that never drops), and the cells the art left empty.
+        private float[] ringDropAt;
+        private bool[] artHoles;
+        /// <summary>L4 is ice; Chaos Core (L5) has the normal floor grip.</summary>
+        public bool IsIce => !chaos;
         public IceField Field => field;
         public int TileCount => floors?.Length ?? 0;
         public float TilePitch => transform.TransformVector(Vector3.right * profile.FlatToFlat).magnitude;
@@ -38,9 +45,41 @@ namespace SquishyBump.Hazards
         public void MarkPermanentHole(int index)
         {
             field.MarkPermanentHole(index);
+            artHoles[index] = true;
             renderers[index].enabled = false;
             cracks[index].enabled = false;
         }
+        /// <summary>
+        /// H01 on top of the falling tiles. Bands are circles about <paramref name="center"/>, <paramref name="radius"/>/4 wide
+        /// like L1 and L3; a tile belongs to the band holding its centre (the outermost band also takes every tile
+        /// beyond <paramref name="radius"/>), so a bumpy rim still drops outside-in. Tiles near the centre never drop.
+        /// </summary>
+        public RingDrop CreateRingDrop(Scene scene, Vector3 center, float radius, IReadOnlyList<float> dropSeconds)
+        {
+            var go = new GameObject("Ice Ring Drop");
+            go.SetActive(false);
+            SceneManager.MoveGameObjectToScene(go, scene);
+            go.transform.position = center;
+            var width = radius / balance.RingDropSeconds.Count;
+            ringDrop = go.AddComponent<RingDrop>();
+            ringDrop.Configure(balance, hazards, radius, width, dropSeconds);
+            go.SetActive(true);
+            // Like L3: the last two drops of the schedule are fought without cannon fire.
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var cannons in root.GetComponentsInChildren<Cannons>())
+                    cannons.StopAt(ringDrop.DropSeconds(ringDrop.BandCount - 2));
+            ringDropAt = new float[TileCount];
+            for (var i = 0; i < TileCount; i++)
+            {
+                var offset = TileCenter(i) - center;
+                var band = Mathf.Max(0, Mathf.FloorToInt((radius - new Vector2(offset.x, offset.z).magnitude) / width));
+                ringDropAt[i] = band < dropSeconds.Count ? dropSeconds[band] : float.PositiveInfinity;
+            }
+            return ringDrop;
+        }
+
+        private bool RingFell(int index, float seconds) => ringDropAt != null && seconds >= ringDropAt[index];
+
         public Vector3 TileCenter(int index)
         {
             var h = field.Cells[index];
@@ -59,8 +98,9 @@ namespace SquishyBump.Hazards
             field = new IceField(IceRules.FromProfile(profile, Time.fixedDeltaTime, chaos), 0);
             field.Changed += OnChanged;
             mesh = HexPrism(profile.FlatToFlat, profile.Thickness);
-            friction = new PhysicsMaterial("H06 μ ice") { dynamicFriction = balance.IceFriction,
-                staticFriction = balance.IceFriction, frictionCombine = PhysicsMaterialCombine.Minimum };
+            var mu = IsIce ? balance.IceFriction : balance.FloorFriction;
+            friction = new PhysicsMaterial("H06 tile μ") { dynamicFriction = mu,
+                staticFriction = mu, frictionCombine = PhysicsMaterialCombine.Minimum };
             material = tileMaterial != null ? new Material(tileMaterial) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
             material.SetFloat("_Surface", 1f);
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
@@ -69,7 +109,7 @@ namespace SquishyBump.Hazards
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             // URP/Unlit is stripped from the player (Shader.Find → null aborted Awake: no floor); Sprites/Default ships, like RingDrop.
             lineMaterial = new Material(Shader.Find("Sprites/Default"));
-            floors = new MeshCollider[field.Count]; visuals = new Transform[field.Count];
+            artHoles = new bool[field.Count]; floors = new MeshCollider[field.Count]; visuals = new Transform[field.Count];
             renderers = new Renderer[field.Count]; cracks = new LineRenderer[field.Count];
             visibleStages = new IceStage[field.Count]; started = new float[field.Count];
             clientTransitions = new List<(IceStage Stage, float At)>[field.Count];
@@ -130,6 +170,17 @@ namespace SquishyBump.Hazards
             if (fighters == null) return;
             playingTick = ticks; currentHostTick = hostTick;
             field.Step(ticks, StandingCount, Overlaps);
+            if (ringDropAt != null)
+            {
+                var dropped = false;
+                for (var i = 0; i < TileCount; i++)
+                    if (RingFell(i, ticks * dt) && field.Stage(i) != IceStage.PermanentHole)
+                    {
+                        field.MarkRingDropped(i);
+                        dropped = true;
+                    }
+                if (dropped) field.RestoreAfterRing(Overlaps);
+            }
             RenderAt(ticks * dt);
         }
         private void OnChanged(int index, IceStage stage, int tick)
@@ -191,7 +242,7 @@ namespace SquishyBump.Hazards
                     if (seconds >= transition.At) { stage = transition.Stage; at = transition.At; }
                 visibleStages[i] = stage; started[i] = at;
                 // Client không mô phỏng vật lý, nhưng collider vẫn phản ánh đúng sàn để query trình bày.
-                floors[i].enabled = stage == IceStage.Solid || stage == IceStage.Cracking;
+                floors[i].enabled = (stage == IceStage.Solid || stage == IceStage.Cracking) && !RingFell(i, seconds);
             }
             RenderAt(seconds);
         }
@@ -199,8 +250,11 @@ namespace SquishyBump.Hazards
         {
             for (var i = 0; i < TileCount; i++)
             {
-                if (IsPermanentHole(i)) continue;
-                var stage = visibleStages[i]; var age = Mathf.Max(0, seconds - started[i]);
+                if (artHoles[i] || IsPermanentHole(i) && !RingFell(i, seconds)) continue;
+                var stage = visibleStages[i]; var begun = started[i];
+                // A tile whose ring has dropped falls like any fallen tile and never comes back.
+                if (RingFell(i, seconds)) { stage = IceStage.Fallen; begun = ringDropAt[i]; }
+                var age = Mathf.Max(0, seconds - begun);
                 var fallingY = -0.5f * balance.Gravity * age * age;
                 renderers[i].enabled = stage != IceStage.Fallen || fallingY > balance.KillPlaneY;
                 cracks[i].enabled = stage == IceStage.Cracking;

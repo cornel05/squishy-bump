@@ -29,14 +29,29 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void Grid_OneMeterAndMaximum26By26()
+        public void ObstacleBox_ClearanceMarksTheCellsABodyWouldTouch()
         {
-            var map = new World(26, 26).Map();
-            Assert.That(map.Count, Is.EqualTo(676));
+            var world = new World(9, 9);
+            world.Threats.Add(new BotHazardWarning(BotAwareness.ObstacleBoxes, BotHazardShape.Box,
+                new Vector2(4, 4), new Vector2(0.6f, 0.5f), 0, 0));
+
+            var points = new DangerMap(world, 2, BotAwareness.ObstacleBoxes);
+            var bodies = new DangerMap(world, 2, BotAwareness.ObstacleBoxes, boxClearance: 0.75f);
+
+            Assert.That(points[points.Index(5, 4)], Is.Zero, "precondition: the cell centre is outside the box");
+            Assert.That(bodies[bodies.Index(5, 4)], Is.EqualTo(1f));
+            Assert.That(bodies[bodies.Index(6, 4)], Is.Zero);
+        }
+
+        [Test]
+        public void Grid_OneMeterAndMaximum44By44()
+        {
+            var map = new World(44, 44).Map();
+            Assert.That(map.Count, Is.EqualTo(1936));
             Assert.That(map.Position(1) - map.Position(0), Is.EqualTo(Vector3.right));
-            Assert.That(map.CellAt(new Vector3(25, 0, 25)), Is.EqualTo(675));
-            Assert.That(map.CellAt(new Vector3(26, 0, 0)), Is.EqualTo(-1));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new World(27, 26).Map());
+            Assert.That(map.CellAt(new Vector3(43, 0, 43)), Is.EqualTo(1935));
+            Assert.That(map.CellAt(new Vector3(44, 0, 0)), Is.EqualTo(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new World(45, 44).Map());
         }
 
         [Test]

@@ -90,9 +90,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(-Balance.Gravity, Is.EqualTo(UnityEngine.Physics.gravity.y).Within(1e-4f));
         }
 
-        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 3.5f / 0.35f)]
-        [TestCase("Normal", 10f, 0.50f, 6.0f, 1.0f, 12f, 6.0f, 5f)]
-        [TestCase("Light", 7f, 0.45f, 7.5f, 1.2f, 14.4f, 7.2f, 7.1f)]
+        [TestCase("Heavy", 15f, 0.60f, 4.5f, 0.8f, 9.6f, 4.8f, 50f / 15f)]
+        [TestCase("Normal", 10f, 0.50f, 6.0f, 1.0f, 12f, 6.0f, 10f)]
+        [TestCase("Light", 7f, 0.45f, 7.5f, 1.2f, 14.4f, 7.2f, 14f)]
         public void ClassAsset_MatchesGddTable(string name, float mass, float radius, float maxSpeed, float traction,
             float floorAccel, float iceAccel, float dashDeltaV)
         {
@@ -107,9 +107,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(Balance.DashDeltaV(c), Is.EqualTo(dashDeltaV).Within(0.05f));
         }
 
-        [TestCase("Heavy", 4f)]
+        [TestCase("Heavy", 2.5f)]
         [TestCase("Normal", 2.5f)]
-        [TestCase("Light", 1.5f)]
+        [TestCase("Light", 2f)]
         public void DashCooldown_UsesClassBalance(string name, float seconds)
         {
             Assert.That(Balance.DashCooldownFor(Class(name)), Is.EqualTo(seconds));

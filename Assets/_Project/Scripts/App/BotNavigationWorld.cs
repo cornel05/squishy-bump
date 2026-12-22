@@ -39,7 +39,6 @@ namespace SquishyBump.App
         }
         public IBotNavigationSnapshot Capture(float radius, int playingTicks, float dt)
         {
-            // shortcut: the bot grid is 26 m wide, so bots ignore floor past 13 m (L5 corners); widen DangerMap if they must use it.
             radius = Mathf.Min(radius, DangerMap.MaximumSide * 0.5f);
             var side = Mathf.CeilToInt(radius * 2f);
             if (side < 1 || side > DangerMap.MaximumSide) throw new ArgumentOutOfRangeException(nameof(radius));
@@ -59,8 +58,11 @@ namespace SquishyBump.App
                 {
                     grounded[i] = true;
                     if (!floors.TryGetValue(hit.collider, out var floor))
-                        floors[hit.collider] = floor = (hit.collider.GetComponentInParent<IceTiles>() != null,
+                    {
+                        var tiles = hit.collider.GetComponentInParent<IceTiles>();
+                        floors[hit.collider] = floor = (tiles != null && tiles.IsIce,
                             hit.collider.GetComponentInParent<ISurfaceMotion>());
+                    }
                     ice[i] = floor.Ice;
                     var motion = floor.Motion;
                     var velocity = motion != null ? motion.VelocityAt(point) :
@@ -72,6 +74,29 @@ namespace SquishyBump.App
             // The nearest gap to a floor cell always borders the floor, so the other gaps never set an edge distance.
             gaps.RemoveAll(gap => !BordersFloor(gap, side, grounded));
             var cells = new BotTerrainCell[count];
+            // Lỗ là ô vuông của lưới 1 m. Dùng khoảng cách tới biên ô, không tới tâm lỗ. The cost is separable in x
+            // and z, so one sweep per column plus one scan per row replaces a loop over every gap for every cell.
+            const int None = int.MaxValue;
+            var isGap = new bool[count];
+            foreach (var gap in gaps) isGap[gap] = true;
+            var rowsToGap = new int[count]; // per column: rows to the nearest gap, None when the column has none
+            for (var x = 0; x < side; x++)
+            {
+                var near = None;
+                for (var z = 0; z < side; z++)
+                {
+                    var i = z * side + x;
+                    near = isGap[i] ? 0 : near == None ? None : near + 1;
+                    rowsToGap[i] = near;
+                }
+                near = None;
+                for (var z = side - 1; z >= 0; z--)
+                {
+                    var i = z * side + x;
+                    near = isGap[i] ? 0 : near == None ? None : near + 1;
+                    if (near < rowsToGap[i]) rowsToGap[i] = near;
+                }
+            }
             for (var i = 0; i < count; i++)
             {
                 if (!grounded[i]) { cells[i] = new BotTerrainCell(false, ice[i], 0); continue; }
@@ -79,12 +104,14 @@ namespace SquishyBump.App
                 var offset = new Vector2(origin.x + x - center.x, origin.y + z - center.z);
                 var circleEdge = Mathf.Max(0, radius - offset.magnitude);
                 var nearestSquared = circleEdge * circleEdge;
-                // Lỗ là ô vuông của lưới 1 m. Dùng khoảng cách tới biên ô, không tới tâm lỗ.
-                foreach (var gap in gaps)
+                for (var gx = 0; gx < side; gx++)
                 {
-                    var dx = Mathf.Max(0, Mathf.Abs(x - gap % side) - 0.5f);
-                    var dz = Mathf.Max(0, Mathf.Abs(z - gap / side) - 0.5f);
-                    nearestSquared = Mathf.Min(nearestSquared, dx * dx + dz * dz);
+                    var rows = rowsToGap[z * side + gx];
+                    if (rows == None) continue;
+                    var dx = Mathf.Max(0, Mathf.Abs(x - gx) - 0.5f);
+                    var dz = Mathf.Max(0, rows - 0.5f);
+                    var squared = dx * dx + dz * dz;
+                    if (squared < nearestSquared) nearestSquared = squared;
                 }
                 cells[i] = new BotTerrainCell(true, ice[i], Mathf.Sqrt(nearestSquared), surfaceVelocity[i]);
             }

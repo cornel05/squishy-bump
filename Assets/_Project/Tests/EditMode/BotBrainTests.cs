@@ -32,6 +32,18 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void Revival_ForgetsTheMovementFromBeforeTheKnockout()
+        {
+            var bot = new BotBrain(D1, 1001, 19);
+            for (var i = 0; i < 60; i++) Tick(bot, Vector3.zero);
+            Assert.That(Tick(bot, Vector3.zero).Move, Is.Not.EqualTo(Vector2.zero), "precondition");
+
+            Tick(bot, Vector3.zero, alive: false);
+
+            Assert.That(Tick(bot, Vector3.zero).Move, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
         public void D1_ReactionDelayRetargetCadenceAndSeed_AreRespected()
         {
             var a = new BotBrain(D1, 1001, 19);

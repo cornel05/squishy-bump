@@ -11,7 +11,7 @@ namespace SquishyBump.Tests.EditMode
 {
     public sealed class BotDifficultyTests
     {
-        [TestCase(1, 4)] [TestCase(2, 5)] [TestCase(3, 6)] [TestCase(4, 8)] [TestCase(5, 10)]
+        [TestCase(1, 5)] [TestCase(2, 5)] [TestCase(3, 6)] [TestCase(4, 8)] [TestCase(5, 10)]
         public void Fixed60HzClock_MaintainsConfiguredAverageDecisionRate(int tier, int rate)
         {
             var profile = AssetDatabase.LoadAssetAtPath<BotProfile>($"Assets/_Project/Data/Bots/D{tier}.asset");
@@ -180,8 +180,9 @@ namespace SquishyBump.Tests.EditMode
                 "Edge danger masks a new warning: a zero-length plan must not count as an escape for TTI.");
         }
 
-        [TestCase(3, false)] [TestCase(4, true)]
-        public void Heavy_D4HoldsCenterInsteadOfFollowingDistantTarget(int tier, bool holds)
+        // D129: Heavy has no dash to wait for, so even D4 follows a distant target to push it.
+        [TestCase(3, false)] [TestCase(4, false)]
+        public void Heavy_FollowsDistantTargetInsteadOfHoldingCenter(int tier, bool holds)
         {
             var own = Load<ClassProfile>("Classes/Heavy");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
@@ -258,7 +259,7 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [TestCase(4, true)] [TestCase(5, false)]
-        public void DashNearRim_D5IncludesWindupDriftInSafetyCheck(int tier, bool attacks)
+        public void DashNearRim_D5ChecksTheWholeDashDistance(int tier, bool attacks)
         {
             var own = Load<ClassProfile>("Classes/Normal");
             var brain = new BotBrain(Load<BotProfile>($"Bots/D{tier}"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
@@ -366,7 +367,8 @@ namespace SquishyBump.Tests.EditMode
             var position = Vector3.forward;
             var brain = new BotBrain(Load<BotProfile>("Bots/D5"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
             var fighters = new[] { new BotFighter(1000, position, Vector3.forward * 3, true, own.Mass),
-                new BotFighter(1001, position + Vector3.right * 2, Vector3.left * 6, true, own.Mass) };
+                // The aim lead is capped at the 10 m/s dash's arrival time (D131), so only a fast mover is predicted to cross the bot.
+                new BotFighter(1001, position + Vector3.right * 1.5f, Vector3.left * 12, true, own.Mass) };
             var dashed = false;
             for (var i = 0; i < 90; i++)
                 dashed |= brain.Step(true, true, true, false, true, position, 90,
@@ -376,8 +378,9 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(end.z, Is.GreaterThan(position.z + 1));
         }
 
-        // D111: a Normal dash covers 2 m, so with two 0.5 m radii it reaches 3 m; the 3.5 m Heavy dash keeps the A.2 range.
-        [TestCase(2, "Normal", true)] [TestCase(3, "Normal", false)] [TestCase(3, "Heavy", true)]
+        // D111/D131: Normal now dashes 3.2 m (reach 4.2 m with two 0.5 m radii) and Light's full charge 4.5 m, both past the A.2 range.
+        // Heavy has no dash (D129): its bot never dashes however close the target is.
+        [TestCase(2, "Normal", true)] [TestCase(3, "Normal", true)] [TestCase(3, "Light", true)] [TestCase(3, "Heavy", false)]
         public void TargetBeyondDashReach_D3AndAboveHoldTheDash(int tier, string fruitClass, bool expectedDash)
         {
             var own = Load<ClassProfile>($"Classes/{fruitClass}");
@@ -497,6 +500,48 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(DangerMap.Contains(warning, point), Is.False);
             Assert.That(DangerMap.ContainsExpanded(warning, point, 0.5f), Is.True,
                 "Tâm quả ngoài vùng nhưng bán kính 0,5 m vẫn cắt biên cảnh báo.");
+        }
+        [Test]
+        public void LightBot_HoldsTheChargeThenReleasesToLaunch()
+        {
+            var own = Load<ClassProfile>("Classes/Light");
+            var brain = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            var fighters = new[] { new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, Vector3.forward * 3f, Vector3.zero, true, own.Mass) };
+            var pressed = 0;
+            var released = false;
+            for (var i = 0; i < 240 && !released; i++)
+            {
+                var command = brain.Step(true, true, true, false, true, Vector3.zero, 0,
+                    Vector3.zero, 9, fighters, 1f / 60, new Floor());
+                if (command.Dash) pressed++;
+                else if (pressed > 0) released = true;
+            }
+            Assert.That(released, Is.True, "a charged dash must end with a release");
+            Assert.That(pressed, Is.GreaterThanOrEqualTo(Mathf.CeilToInt(own.DashChargeSeconds * 60f)),
+                "the bot holds the key for the full charge");
+        }
+
+        [Test]
+        public void HeavyBot_StaysOnItsTargetWhileAnotherIsCloser()
+        {
+            var own = Load<ClassProfile>("Classes/Heavy");
+            var brain = new BotBrain(Load<BotProfile>("Bots/D3"), 1000, 18, own, Load<BalanceProfile>("Balance/BalanceProfile"));
+            BotFighter[] Field(float firstZ, float secondZ) => new[]
+            {
+                new BotFighter(1000, Vector3.zero, Vector3.zero, true, own.Mass),
+                new BotFighter(1001, new Vector3(0f, 0f, firstZ), Vector3.zero, true, 10),
+                new BotFighter(1002, new Vector3(2f, 0f, secondZ), Vector3.zero, true, 10),
+            };
+            // Both phases stay under the 2 s stuck timer, which would reset the target by itself.
+            for (var i = 0; i < 45; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
+                Vector3.zero, 9, Field(2f, 5f), 1f / 60, new Floor());
+            var first = brain.Target;
+            for (var i = 0; i < 45; i++) brain.Step(true, true, true, false, false, Vector3.zero, 0,
+                Vector3.zero, 9, Field(5f, 2f), 1f / 60, new Floor());
+
+            Assert.That(first, Is.Not.Null);
+            Assert.That(brain.Target, Is.EqualTo(first));
         }
     }
 }

@@ -21,6 +21,8 @@ namespace SquishyBump.UI
         private Texture2D ringTexture;
         private BalanceProfile balance;
         private int level;
+        // Corner board layout in reference pixels; the panel itself follows the text.
+        private const float BoardPadX = 18f, BoardPadY = 12f, BoardGap = 24f;
 
         public string ClockText => clock.text;
         public Color ClockColor => clock.color;
@@ -41,7 +43,7 @@ namespace SquishyBump.UI
 
         /// <summary>Hiển thị hạng/điểm/mạng đã được host xác nhận; client không tự xếp lại.</summary>
         public void SetStandings(IReadOnlyList<MatchStanding> rows, System.Func<ulong, string> label,
-            System.Func<ulong, Color> color, MatchRule rule, int currentLevel, int finalLevel)
+            System.Func<ulong, Color> color, MatchRule rule, int currentLevel, int finalLevel, ulong? localId = null)
         {
             if (scoreboard == null)
             {
@@ -67,12 +69,37 @@ namespace SquishyBump.UI
             BoardText = string.Join("\n", rows.Select(row => $"{row.Rank} {label(row.FighterId)} - {Value(row)}"));
             scoreboardRows.text = string.Join("\n", rows.Select(row =>
                 $"{row.Rank}. {label(row.FighterId).ToUpperInvariant()} - {Value(row)}{(rule == MatchRule.Rank && row.Lives == 0 ? " - OUT" : "")}"));
-            boardRanks.fontSize = boardValues.fontSize = 22;
-            boardRanks.rectTransform.anchorMax = new Vector2(0.65f, 1);
-            boardValues.rectTransform.anchorMin = new Vector2(0.65f, 0);
-            boardRanks.text = string.Join("\n", rows.Select(row => $"{row.Rank} <color=#{ColorUtility.ToHtmlStringRGB(color(row.FighterId))}>{label(row.FighterId).ToUpperInvariant()}</color>"));
+            boardRanks.text = string.Join("\n", rows.Select(row => $"{row.Rank} <color=#{ColorUtility.ToHtmlStringRGB(color(row.FighterId))}>{label(row.FighterId).ToUpperInvariant()}</color>{(row.FighterId == localId ? " (YOU)" : "")}"));
             boardValues.text = string.Join("\n", rows.Select(row => rule == MatchRule.Rank ? $"{row.Points}p {row.Lives}L" : row.Lives > 0 ? "" : "OUT"));
             board.gameObject.SetActive(rows.Count > 0);
+            FitBoard();
+        }
+
+        private void LateUpdate()
+        {
+            // Text width follows the canvas scale, which settles after the first frame or a window resize.
+            if (board != null && board.gameObject.activeSelf) FitBoard();
+        }
+
+        private void FitBoard()
+        {
+            var values = boardValues.text.Trim().Length > 0 ? BoardGap + boardValues.preferredWidth : 0f;
+            board.rectTransform.sizeDelta = new Vector2(
+                Mathf.Ceil(boardRanks.preferredWidth + values) + 2 * BoardPadX,
+                Mathf.Ceil(boardRanks.preferredHeight) + 2 * BoardPadY);
+        }
+
+        private Text BoardColumn(string name, TextAnchor alignment)
+        {
+            var text = InArt(board, name, Vector2.zero, Vector2.one, 22);
+            text.rectTransform.offsetMin = new Vector2(BoardPadX, BoardPadY);
+            text.rectTransform.offsetMax = new Vector2(-BoardPadX, -BoardPadY);
+            text.alignment = alignment;
+            text.color = Color.white;
+            // Never wrap or cut a row: the board is sized from these texts.
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            return text;
         }
 
         public void Init(BalanceProfile profile, int levelNumber)
@@ -94,12 +121,8 @@ namespace SquishyBump.UI
             board = UiFactory.Place(canvas.transform, "hud_board", Vector2.one, new Vector2(-30, -30), new Vector2(383, 236));
             board.preserveAspect = false;
             UiFactory.Slice(board, "hud_board", 1f);
-            boardRanks = InArt(board, "Board", new Vector2(0.05f, 0.04f), new Vector2(0.8f, 0.96f), 30);
-            boardRanks.alignment = TextAnchor.UpperLeft;
-            boardRanks.color = Color.white;
-            boardValues = InArt(board, "Board Values", new Vector2(0.75f, 0.04f), new Vector2(0.95f, 0.96f), 30);
-            boardValues.alignment = TextAnchor.UpperRight;
-            boardValues.color = Color.white;
+            boardRanks = BoardColumn("Board", TextAnchor.UpperLeft);
+            boardValues = BoardColumn("Board Values", TextAnchor.UpperRight);
             board.gameObject.SetActive(false);
             badgeBackground = UiFactory.Place(canvas.transform, "hud_weight", Vector2.zero, new Vector2(24, 24), new Vector2(280, 140));
             avatar = UiFactory.Place(badgeBackground.transform, "avatar_0", new Vector2(0, 0.5f), new Vector2(14, 8), new Vector2(100, 100));
@@ -183,6 +206,7 @@ namespace SquishyBump.UI
                 $"{i + 1}  <color=#{ColorUtility.ToHtmlStringRGB(r.Color)}>{r.Name.ToUpperInvariant()}</color>"));
             boardValues.text = string.Join("\n", sorted.Select(r => r.Value.ToString()));
             BoardText = string.Join("\n", sorted.Select((r, i) => $"{i + 1} {r.Name} {r.Value}"));
+            FitBoard();
         }
 
         public void SetClock(float elapsedSeconds)
@@ -226,8 +250,12 @@ namespace SquishyBump.UI
         }
 
         public void SetDash(float seconds, float charge = -1f, float? cooldownSeconds = null,
-            int charges = 0, int capacity = 1)
+            int charges = 0, int capacity = 1, bool available = true)
         {
+            // A class without a dash (Heavy, D129) shows no dash bar.
+            dash.gameObject.SetActive(available);
+            dashRing.gameObject.SetActive(available);
+            if (!available) return;
             if (charge >= 0f)
             {
                 dash.text = charge >= 1f ? "Dash FULL - release" : $"Dash {charge:P0}";

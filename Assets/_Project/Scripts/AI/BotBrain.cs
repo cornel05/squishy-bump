@@ -34,6 +34,14 @@ namespace SquishyBump.AI
         private const float WaypointArrivalMeters = 0.1f;
         // D4+ obstacle-box sweep: look-ahead past the sensed age, and the sample spacing (box moves < 0.2 m per step).
         private const float BoxSweepSeconds = 1f, BoxSweepStepSeconds = 0.1f;
+        // D3+: an opponent this close with its dash ready is a threat, however low it scores on utility (D137).
+        private const float ThreatBaseMeters = 5f;
+        // The opponent closes at about the own top speed while this bot still sees an old snapshot.
+        private float ThreatMeters => ThreatBaseMeters + MaxSpeed * profile.ReactionDelaySeconds;
+        private readonly Dictionary<ushort, float> dashSeenAt = new();
+        private readonly HashSet<ushort> dashingNow = new();
+        // Half a cell of grid error on top of the body: a path planned through 1 m cells must still clear a solid box.
+        private const float BoxClearanceScale = 1.5f;
         private const float MinimumSideSpeed = 0.1f; // m/s: bỏ nhiễu khi chọn hướng né, độc lập khoảng tới waypoint.
         private sealed class Sense
         {
@@ -84,9 +92,9 @@ namespace SquishyBump.AI
         private readonly float speedScale;
         private readonly float dashScale;
         private float MaxSpeed => ownClass.MaxSpeed * speedScale;
-        // D111: D3+ do not start a dash that cannot reach; the A.2 range stays the upper bound.
-        private float ChargeRange => profile.Tier >= 3 && ownClass != null && ownClass.FixedDashDistance > 0 ?
-            Mathf.Min(ChargeDistance, ownClass.FixedDashDistance + 2 * ownClass.Radius) : ChargeDistance;
+        // D111: never start a dash that cannot reach; a higher tier judges its reach better, so it strikes from further (D137).
+        private float ChargeRange => ownClass != null && ownClass.FixedDashDistance > 0 ?
+            Mathf.Min(profile.ChargeRangeMeters, ownClass.FixedDashDistance + 2 * ownClass.Radius) : profile.ChargeRangeMeters;
         private float MaxAcceleration(float friction) => balance.MaxAcceleration(ownClass, friction) * speedScale;
         public BotBrain(BotProfile profile, ushort id, uint seed, ClassProfile ownClass = null, BalanceProfile balance = null,
             float speedScale = 1f, float dashScale = 1f)
@@ -113,6 +121,8 @@ namespace SquishyBump.AI
             float endgameWindowSeconds = 0, float playingSeconds = float.NaN)
         {
             if (!host) return default;
+            // A class without a dash (Heavy, D129) never starts one, whatever the motor reports.
+            if (ownClass != null && !ownClass.HasDash) dashReady = false;
             jump = false;
             dash = false;
             actPosition = position;
@@ -123,6 +133,8 @@ namespace SquishyBump.AI
             if (State == BotState.Countdown || State == BotState.Eliminated)
             {
                 senses.Clear(); sensed = null;
+                // Nothing planned before the knockout may steer the new life.
+                move = Vector2.zero; target = null; urgentEscape = false; chargeObserved = false; recoverUntil = 0f;
                 goal = center; stuckAt = time; goalDistance = FlatDistance(position, goal);
                 nextDecision = time; nextTarget = time;
                 Change(BotState.Roam);
@@ -140,6 +152,7 @@ namespace SquishyBump.AI
                 SecondsRemaining = secondsRemaining, EndgameWindow = endgameWindowSeconds });
             while (senses.Count > 0 && senses.Peek().Time <= time - profile.ReactionDelaySeconds + dt * 0.01f)
                 sensed = senses.Dequeue();
+            if (sensed != null && profile.Tier >= 3) ObserveDashes();
             if (State == BotState.Charge)
             {
                 chargeObserved |= isDashing;
@@ -174,7 +187,8 @@ namespace SquishyBump.AI
             hazardView = sensed.Navigation == null ? null : profile.Tier >= 4 ? SweepObstacleBoxes() : sensed.Navigation;
             if (sensed.Navigation != null)
                 Navigation = new DangerMap(hazardView, profile.EdgeMarginMeters, profile.Awareness,
-                    profile.Tier >= 3 ? profile.IceEdgeMarginMultiplier : 1f, warningAge);
+                    profile.Tier >= 3 ? profile.IceEdgeMarginMultiplier : 1f, warningAge,
+                    profile.Tier >= 4 && ownClass != null ? ownClass.Radius * BoxClearanceScale : 0f);
             jump = ShouldJumpObstacle();
             BotFighter? self = null;
             foreach (var fighter in sensed.Fighters) if (fighter.Id == id) self = fighter;
@@ -275,7 +289,7 @@ namespace SquishyBump.AI
                         FlatDistance(actPosition, f.Position), sensed.Navigation.Cell(cell).EdgeDistance,
                         f.Mass, ownMass, path.MeanDanger)));
                 }
-                var selected = UtilityTargeting.Select(candidates, target, random);
+                var selected = UtilityTargeting.Select(candidates, target, random, ownClass != null && ownClass.PushStackStep > 0f);
                 if (selected != target) TargetSelections++;
                 target = selected; avoidStuckGoal = false;
             }
@@ -283,11 +297,17 @@ namespace SquishyBump.AI
             {
                 var candidates = new List<ushort>();
                 foreach (var f in sensed.Fighters) if (f.Id != id && f.Alive) candidates.Add(f.Id);
-                target = candidates.Count == 0 ? null : candidates[random.Next(candidates.Count)];
+                // A stacking pusher keeps its target while it lives (D129).
+                var keep = ownClass != null && ownClass.PushStackStep > 0f && target.HasValue && candidates.Contains(target.Value);
+                if (!keep) target = candidates.Count == 0 ? null : candidates[random.Next(candidates.Count)];
                 TargetSelections++;
                 avoidStuckGoal = false;
                 nextTarget = time + RetargetSeconds;
             }
+            if (target == null && profile.Tier >= 3 && ownClass != null && balance != null && ownClass.Category == FruitWeightClass.Normal)
+                foreach (var f in sensed.Fighters)
+                    if (f.Id != id && f.Alive && FlatDistance(actPosition, f.Position) <= ThreatMeters && OpponentDashReady(f.Id))
+                    { target = f.Id; TargetSelections++; break; }
             var contestingCenter = (profile.ContestCenterInEndgame || profile.ClassTactics == BotClassTactics.Predictive)
                 && sensed.EndgameWindow > 0 && sensed.SecondsRemaining <= sensed.EndgameWindow;
             if (contestingCenter && FlatDistance(actPosition, sensed.Center) > 2.2f)
@@ -335,23 +355,20 @@ namespace SquishyBump.AI
                 var flank = Vector3.Cross(Vector3.up, inward) * (id % 2 == 0 ? 1 : -1);
                 goal = targetPoint + flank * (ChargeDistance * 0.75f) + inward * (ChargeDistance * 0.5f);
             }
-            if (profile.ClassTactics >= BotClassTactics.PositionByClass && ownClass != null &&
-                ownClass.Category == FruitWeightClass.Heavy && FlatDistance(targetPoint, sensed.Center) > ChargeDistance)
-            {
-                goal = RoamGoal(); Change(BotState.Roam); Steer(goal); return;
-            }
             if (profile.ClassTactics == BotClassTactics.Predictive && self.HasValue &&
                 victim.Value.Mass > self.Value.Mass && TryBaitGoal(targetPoint, out var bait))
             {
                 goal = bait; Steer(goal); return;
             }
-            chaseAim = targetPoint + victim.Value.Velocity * profile.TargetLeadSeconds;
+            chaseAim = targetPoint + victim.Value.Velocity * LeadSeconds(FlatDistance(own, targetPoint));
             if (profile.ClassTactics == BotClassTactics.Predictive &&
                 Vector3.Dot(chaseAim - own, targetPoint - own) <= 0)
             {
                 Dodge(victim.Value, dashReady);
                 return;
             }
+            // No dash to wait for (Heavy): run into the target, and keep on it so the push stack (D129) builds.
+            if (ownClass != null && !ownClass.HasDash) { goal = chaseAim; Steer(goal); return; }
             var direction = chaseAim - own;
             var aim = Facing(direction);
             var behind = Navigation == null || Vector3.Dot(own - targetPoint, inward) >= 0;
@@ -367,6 +384,20 @@ namespace SquishyBump.AI
             else Steer(goal);
         }
 
+        /// <summary>Records when each sensed opponent last started a dash (its dash is then on cooldown).</summary>
+        private void ObserveDashes()
+        {
+            foreach (var f in sensed.Fighters)
+            {
+                if (f.Id == id) continue;
+                if (!f.IsDashing) { dashingNow.Remove(f.Id); continue; }
+                if (dashingNow.Add(f.Id)) dashSeenAt[f.Id] = time;
+            }
+        }
+
+        private bool OpponentDashReady(ushort opponent) =>
+            !dashSeenAt.TryGetValue(opponent, out var at) || time - at > balance.DashCooldownFor(ownClass);
+
         private void Dodge(BotFighter opponent, bool dashReady)
         {
             var side = Vector3.Cross(Vector3.up, opponent.Velocity); side.y = 0; side.Normalize();
@@ -379,6 +410,19 @@ namespace SquishyBump.AI
             // Walk only: the dash windup stops steering. SafeDash still picks the side that has floor room.
             if (dashReady && !SafeDash(Facing(goal - actPosition)) && SafeDash(Facing(other - actPosition))) goal = other;
             Steer(goal);
+        }
+
+        /// <summary>
+        /// How far ahead of a moving target to aim: the tier's lead, but never longer than the own dash needs to arrive
+        /// (charge + windup + flight). The quick 10 m/s Normal dash lands in about 0.3 s, so the old 0.5 s D5 lead overshot (D131).
+        /// </summary>
+        private float LeadSeconds(float distance)
+        {
+            if (ownClass == null || balance == null || !ownClass.HasDash) return profile.TargetLeadSeconds;
+            var speed = Mathf.Max(0.01f, balance.DashDeltaV(ownClass) * dashScale);
+            var arrival = ownClass.DashChargeSeconds + ownClass.DashWindupSeconds +
+                Mathf.Min(distance, ownClass.FixedDashDistance) / speed;
+            return Mathf.Min(profile.TargetLeadSeconds, arrival);
         }
 
         private void BeginDash(float angle)
@@ -409,15 +453,17 @@ namespace SquishyBump.AI
                 var windupTicks = Mathf.RoundToInt(ownClass.DashWindupSeconds / step);
                 for (var i = 0; i < windupTicks; i++)
                 {
-                    drift = Vector3.MoveTowards(drift, Vector3.zero, minimumAcceleration * step);
                     point += drift * step;
                     if (!Navigation.Walkable(Navigation.CellAt(point)) || EdgeClearance(point) < ownClass.Radius)
                         return false;
                 }
+                // A dash that ends in a brake (Normal, D138) keeps sliding about half its speed times the brake time.
+                var reach = ownClass.FixedDashDistance + 0.5f * ownClass.DashBrakeSeconds * balance.DashDeltaV(ownClass) * dashScale;
                 for (var i = 0; i <= 8; i++)
                 {
-                    var probe = point + direction * (ownClass.FixedDashDistance * i / 8f);
-                    if (!Navigation.Walkable(Navigation.CellAt(probe)) || EdgeClearance(probe) < ownClass.Radius)
+                    var probe = point + direction * (reach * i / 8f);
+                    if (!Navigation.Walkable(Navigation.CellAt(probe)) || EdgeClearance(probe) < ownClass.Radius ||
+                        KnownHazardDanger(probe, ownClass.Radius) > 0)
                         return false;
                 }
                 return true;

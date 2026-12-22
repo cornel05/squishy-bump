@@ -68,6 +68,30 @@ namespace SquishyBump.Hazards
         public event Action<int, IceStage, int> Changed;
         public IceStage Stage(int index) => stages[index];
         public void MarkPermanentHole(int index) => Set(index, IceStage.PermanentHole, lastTick);
+        // H01 on the ice: a dropped ring removes its cells for good and the solid floor the rules keep shrinks with it.
+        private int ringBase, ringRemoved;
+        public void MarkRingDropped(int index)
+        {
+            if (stages[index] == IceStage.PermanentHole) return;
+            if (ringRemoved == 0) ringBase = stages.Count(s => s != IceStage.PermanentHole);
+            ringRemoved++;
+            Set(index, IceStage.PermanentHole, lastTick);
+        }
+        // A drop leaves the remaining floor whole: tiles still fallen or cracking come back at once (a tile
+        // with a fighter in it only fades, and returns when it is free), so no island is left cut off.
+        public void RestoreAfterRing(Func<int, bool> overlaps)
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                var stage = stages[i];
+                if (stage == IceStage.Solid || stage == IceStage.PermanentHole) continue;
+                if (overlaps(i)) { if (stage != IceStage.Fading) Set(i, IceStage.Fading, lastTick); }
+                else Set(i, IceStage.Solid, lastTick);
+            }
+        }
+
+        private int ScaledMinimum(int minimumSolid) => ringRemoved == 0 ? minimumSolid
+            : Math.Max(1, (int)Math.Ceiling(minimumSolid * (double)(ringBase - ringRemoved) / ringBase));
         public int ChangedAt(int index) => changedAt[index];
         public int SolidCount => stages.Count(s => s == IceStage.Solid || s == IceStage.Cracking);
         // Ô nứt đã được dự trữ để cả nhóm rụng không làm mất liên thông.
@@ -102,7 +126,7 @@ namespace SquishyBump.Hazards
                 nextWave = Math.Min(nextWave, tick + rules.OverdriveWaveTicks);
             if (tick < nextWave) return;
             nextWave = tick + rules.WaveIntervalAt(tick);
-            var minSolid = rules.MinSolidAt(tick);
+            var minSolid = ScaledMinimum(rules.MinSolidAt(tick));
             var candidates = Enumerable.Range(0, Count).Where(i => stages[i] == IceStage.Solid).ToList();
             var picked = 0;
             while (picked < rules.WaveCount(tick) && candidates.Count > 0 && ReservedSolidCount > minSolid)
@@ -120,7 +144,7 @@ namespace SquishyBump.Hazards
         // Toàn bộ sàn được giữ liên thông từ trạng thái ban đầu, mạnh hơn kiểm tra từng ô riêng lẻ.
         public bool CanRemove(int index)
         {
-            if (stages[index] != IceStage.Solid || ReservedSolidCount <= rules.MinSolidAt(lastTick)) return false;
+            if (stages[index] != IceStage.Solid || ReservedSolidCount <= ScaledMinimum(rules.MinSolidAt(lastTick))) return false;
             return Connected(i => i != index && stages[i] == IceStage.Solid);
         }
         public bool SolidConnected(bool reserveCracks = false) => Connected(i => stages[i] == IceStage.Solid ||

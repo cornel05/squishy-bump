@@ -32,6 +32,7 @@ namespace SquishyBump.Core
         [SerializeField] private float reactionDelaySeconds;
         [SerializeField] private float aimNoiseDegrees;
         [SerializeField] private float chargeAlignmentDegrees;
+        [SerializeField] private float chargeRangeMeters = 3.5f;
         [SerializeField] private float targetLeadSeconds;
         [SerializeField] private float edgeMarginMeters;
         [SerializeField] private float speedFactor;
@@ -47,6 +48,7 @@ namespace SquishyBump.Core
         public float ReactionDelaySeconds => reactionDelaySeconds;
         public float AimNoiseDegrees => aimNoiseDegrees;
         public float ChargeAlignmentDegrees => chargeAlignmentDegrees;
+        public float ChargeRangeMeters => chargeRangeMeters;
         public float TargetLeadSeconds => targetLeadSeconds;
         public float EdgeMarginMeters => edgeMarginMeters;
         public float SpeedFactor => speedFactor;

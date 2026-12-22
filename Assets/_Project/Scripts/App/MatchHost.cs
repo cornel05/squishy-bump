@@ -54,6 +54,7 @@ namespace SquishyBump.App
         private int snapshotEveryTicks;
         private PauseMenu pause;
         private readonly List<IHazard> hazardList = new();
+        private readonly List<FloatBob> floats = new();
         private FighterPhysicsAdapter fighterPhysics;
         private uint goTick;
         private MatchOverlay overlay;
@@ -322,9 +323,13 @@ namespace SquishyBump.App
             Hud = gameObject.AddComponent<MatchHud>();
             Hud.Init(balance, level);
             bootstrap.Sync.SnapshotReceived += RefreshClientHud;
+            bootstrap.Sync.FloatsReceived += FollowFloats;
             // Every hazard of this level scene (H01 floor, moving ground, cannons…).
             foreach (var root in gameObject.scene.GetRootGameObjects())
                 hazardList.AddRange(root.GetComponentsInChildren<IHazard>(true));
+            // L1 floats: scene order is the same on every peer, so the index identifies a float.
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                floats.AddRange(root.GetComponentsInChildren<FloatBob>(true));
             if (ringDrop != null && !hazardList.Contains(ringDrop)) hazardList.Add(ringDrop);
             if (ringDrop == null) ringDrop = hazardList.OfType<RingDrop>().FirstOrDefault();
             ApplySettings(bootstrap.Settings);
@@ -638,7 +643,7 @@ namespace SquishyBump.App
                     input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
                 f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
-                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing, f.Motor.Class.DashChargeSeconds > 0f);
+                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
             }
             resolver.Step(dt);
             if (playing)
@@ -666,9 +671,19 @@ namespace SquishyBump.App
             Hud.SetRemaining(Director.AliveFighters.Count, fighters.Count);
             var localMotor = fighters[0].Motor;
             Hud.SetDash(localMotor.DashCooldownTicks * dt, localMotor.DashChargeProgress,
-                balance.DashCooldownFor(localMotor.Class), localMotor.DashCharges, localMotor.Class.DashCapacity);
+                balance.DashCooldownFor(localMotor.Class), localMotor.DashCharges, localMotor.Class.DashCapacity,
+                localMotor.Class.HasDash);
 
-            if (tick % snapshotEveryTicks == 0) bootstrap.Sync.BroadcastSnapshot(Snapshot(tick));
+            if (tick % snapshotEveryTicks == 0)
+            {
+                bootstrap.Sync.BroadcastSnapshot(Snapshot(tick));
+                if (floats.Count > 0) bootstrap.Sync.BroadcastFloats(floats.Select(f => f.Pose).ToArray());
+            }
+        }
+
+        private void FollowFloats(IReadOnlyList<Vector3> poses)
+        {
+            for (var i = 0; i < Mathf.Min(poses.Count, floats.Count); i++) floats[i].Follow(poses[i]);
         }
 
         private void StepSinglePlayerResult(float dt)
@@ -807,7 +822,8 @@ namespace SquishyBump.App
                         ? fighterPrefabs[f.Fruit].GetComponent<PlayerMotor>().Class : null;
                     Hud.SetDash(f.DashCooldownTicks / balance.FixedStepHz,
                         f.DashCharge == 0 ? -1f : (f.DashCharge - 1) / 254f,
-                        balance.DashCooldownFor(fighterClass), f.DashCharges, fighterClass?.DashCapacity ?? 1);
+                        balance.DashCooldownFor(fighterClass), f.DashCharges, fighterClass?.DashCapacity ?? 1,
+                        fighterClass?.HasDash ?? true);
                     overlay?.ShowHud(f.Lives, rule == MatchRule.Rank && !lanSurvival ? balance.Lives : 1);
                 }
             }
@@ -954,7 +970,7 @@ namespace SquishyBump.App
         {
             if (confirmedBoard.Count == 0) return;
             Hud.SetStandings(confirmedBoard, FighterLabel, id => FruitColor(FighterFruit(id)), ActiveRule, level,
-                bootstrap.LobbySelection?.FinalLevel ?? SinglePlayerRun.FinalLevel);
+                bootstrap.LobbySelection?.FinalLevel ?? SinglePlayerRun.FinalLevel, networkManager.LocalClientId);
         }
 
         private Color FruitColor(int fruit)
@@ -1101,6 +1117,7 @@ namespace SquishyBump.App
                 bootstrap.Sync.InputReceived -= OnRemoteInput;
                 bootstrap.Session.PeerLeft -= OnPeerLeft;
                 bootstrap.Sync.SnapshotReceived -= RefreshClientHud;
+                bootstrap.Sync.FloatsReceived -= FollowFloats;
             }
             if (pausesGame) Time.timeScale = 1f;
             clientView?.Dispose();

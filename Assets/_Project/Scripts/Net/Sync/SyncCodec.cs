@@ -58,7 +58,7 @@ namespace SquishyBump.Net.Sync
         public byte DashCharges { get; }
         /// <summary>Fighter this one holds a dash bonus against, or <see cref="NoMark"/>; unreliable at 30 Hz.</summary>
         public ushort MarkTarget { get; }
-        /// <summary>Light ×2 ticks left; 0 for Normal Repay (no timer).</summary>
+        /// <summary>Ticks left of the repeat-dash window on that fighter.</summary>
         public ushort MarkTicks { get; }
     }
 
@@ -271,6 +271,33 @@ namespace SquishyBump.Net.Sync
             gameEvent = new HazardEvent(id, tick, kind, r.ReadInt32(), Read(r), r.ReadSByte());
             return true;
         }
+
+        /// <summary>Decorative float poses (x, z, yaw), one count byte then 12 bytes each.</summary>
+        public static byte[] WriteFloats(IReadOnlyList<Vector3> poses)
+        {
+            var count = Math.Min(poses.Count, MaxFloats);
+            using var stream = new MemoryStream(1 + count * 12);
+            using var w = new BinaryWriter(stream);
+            w.Write((byte)count);
+            for (var i = 0; i < count; i++) Write(w, poses[i]);
+            return stream.ToArray();
+        }
+
+        public static bool TryReadFloats(byte[] data, List<Vector3> into)
+        {
+            into.Clear();
+            if (data == null || data.Length < 1 || data[0] > MaxFloats || data.Length != 1 + data[0] * 12) return false;
+            using var r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1));
+            for (var i = 0; i < data[0]; i++)
+            {
+                var pose = Read(r);
+                if (!float.IsFinite(pose.x) || !float.IsFinite(pose.y) || !float.IsFinite(pose.z)) return false;
+                into.Add(pose);
+            }
+            return true;
+        }
+
+        public const int MaxFloats = 16;
 
         static void Write(BinaryWriter w, Vector3 v)
         {

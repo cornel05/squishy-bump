@@ -17,10 +17,16 @@ MonoBehaviour:
   radius: 0.45
   maxSpeed: 7.5
   traction: 1.2
-  dashLaunchScale: 1
+  dashLaunchScale: 1.6
   dashImpactScale: 1.08
   pushImpactScale: 1.22
-  dashCooldownOverrideSeconds: 1.5
+  dashCooldownOverrideSeconds: 2
   dashTravelMeters: 2.2
-  repeatDashImpactScale: 2
-  repeatDashWindowSeconds: 4
+  repeatDashImpactScale: 1
+  repeatDashWindowSeconds: 0
+  dashExitSpeedScale: 0.45
+  dashChargeSeconds: 0.6
+  chargedDashDistance: 4.5
+  chargedDashSpeed: 14
+  chargedDashImpactImpulse: 150
+  chargedDashRecoilScale: 0.55

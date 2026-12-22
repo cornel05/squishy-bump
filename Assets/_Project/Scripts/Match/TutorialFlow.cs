@@ -24,7 +24,8 @@ namespace SquishyBump.Match
                     if (leftFloor && grounded) Set(TutorialStep.Push);
                     break;
                 case TutorialStep.Push: if (toyPushedOut) Set(TutorialStep.LightDash); break;
-                case TutorialStep.LightDash: if (dashCompleted) Set(TutorialStep.HeavyDash); break;
+                // Heavy has no dash (D129): its practice step is skipped, the enum value stays for saved flows.
+                case TutorialStep.LightDash: if (dashCompleted) Set(TutorialStep.NormalDash); break;
                 case TutorialStep.HeavyDash: if (dashCompleted) Set(TutorialStep.NormalDash); break;
                 case TutorialStep.NormalDash: if (dashCompleted) Set(TutorialStep.Completed); break;
             }

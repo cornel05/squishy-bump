@@ -23,7 +23,7 @@ namespace SquishyBump.AI
                 0.40f * (1f - Mathf.Clamp01(targetEdgeDistance / 6f)) +
                 0.15f * vulnerability - 0.5f * Mathf.Clamp01(pathDanger);
         }
-        public static ushort? Select(IReadOnlyList<Candidate> candidates, ushort? current, System.Random random)
+        public static ushort? Select(IReadOnlyList<Candidate> candidates, ushort? current, System.Random random, bool keepCurrent = false)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
             Candidate? best = null, previous = null;
@@ -36,6 +36,8 @@ namespace SquishyBump.AI
                 else if (c.Utility == best.Value.Utility && random.Next(++ties) == 0) best = c;
             }
             if (!best.HasValue) return null;
+            // A stacking pusher stays on its target while it is still worth engaging (D129).
+            if (keepCurrent && previous.HasValue) return previous.Value.Id;
             if (previous.HasValue && best.Value.Id != current)
             {
                 var improvement = best.Value.Utility - previous.Value.Utility;

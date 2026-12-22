@@ -68,17 +68,17 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator HeavyDashEnd_RollsVisualUprightWithoutMovingCollider()
+        public IEnumerator DashEnd_RollsVisualUprightWithoutMovingCollider([Values("Chick", "Cat")] string fruit)
         {
-            SpawnFighter(new Vector3(0f, 1f, 0f), "Bear");
+            SpawnFighter(new Vector3(0f, 1f, 0f), fruit);
             var rigidbody = fighter.GetComponent<Rigidbody>();
             rigidbody.isKinematic = true;
             var visual = fighter.GetComponentInChildren<RollVisual>();
             var startPosition = fighter.transform.position;
             var standing = visual.Body.rotation;
-            visual.SetDashing(true, true);
+            visual.SetDashing(true);
             visual.Body.rotation = Quaternion.AngleAxis(110f, Vector3.right) * standing;
-            visual.SetDashing(false, true);
+            visual.SetDashing(false);
 
             yield return new WaitForSeconds(0.3f);
 

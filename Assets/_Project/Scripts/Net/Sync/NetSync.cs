@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SquishyBump.Core;
 using Unity.Collections;
 using Unity.Netcode;
+using UnityEngine;
 
 namespace SquishyBump.Net.Sync
 {
@@ -23,6 +24,7 @@ namespace SquishyBump.Net.Sync
         public const string SnapshotMessage = "SB.Snapshot";
         public const string HazardMessage = "SB.Hazard";
         public const string MatchMessage = "SB.Match";
+        public const string FloatsMessage = "SB.Floats";
 
         // Largest legal payload is a full snapshot (9 + 8 × 34 bytes); anything bigger is rejected unread.
         private const int MaxPayloadBytes = 512;
@@ -41,6 +43,9 @@ namespace SquishyBump.Net.Sync
         public event Action<HazardEvent> HazardReceived;
         /// <summary>Client: sự kiện trận từ host, reliable sequenced; EventHub bỏ ID trùng.</summary>
         public event Action<MatchEvent> MatchReceived;
+        /// <summary>Client: poses of the decorative floats, in scene order.</summary>
+        public event Action<IReadOnlyList<Vector3>> FloatsReceived;
+        private readonly List<Vector3> parsedFloats = new();
         public int RejectedPackets { get; private set; }
 
         public void Poll()
@@ -53,6 +58,7 @@ namespace SquishyBump.Net.Sync
             messaging.RegisterNamedMessageHandler(SnapshotMessage, OnSnapshot);
             messaging.RegisterNamedMessageHandler(HazardMessage, OnHazard);
             messaging.RegisterNamedMessageHandler(MatchMessage, OnMatch);
+            messaging.RegisterNamedMessageHandler(FloatsMessage, OnFloats);
             registeredOn = messaging;
         }
 
@@ -79,6 +85,22 @@ namespace SquishyBump.Net.Sync
             if (remote.Count == 0) return;
             Send(SyncCodec.WriteHazard(gameEvent), w =>
                 manager.CustomMessagingManager.SendNamedMessage(HazardMessage, remote, w, NetworkDelivery.ReliableSequenced));
+        }
+
+        /// <summary>Host: float poses, unreliable at the snapshot rate (a lost packet is replaced by the next).</summary>
+        public void BroadcastFloats(IReadOnlyList<Vector3> poses)
+        {
+            var remote = RemoteClients();
+            if (remote.Count == 0) return;
+            Send(SyncCodec.WriteFloats(poses), w =>
+                manager.CustomMessagingManager.SendNamedMessage(FloatsMessage, remote, w, NetworkDelivery.Unreliable));
+        }
+
+        private void OnFloats(ulong sender, FastBufferReader reader)
+        {
+            if (manager.IsServer || sender != NetworkManager.ServerClientId) return;
+            if (SyncCodec.TryReadFloats(Receive(reader), parsedFloats)) FloatsReceived?.Invoke(parsedFloats);
+            else RejectedPackets++;
         }
 
         private List<ulong> RemoteClients()
@@ -152,6 +174,7 @@ namespace SquishyBump.Net.Sync
             registeredOn.UnregisterNamedMessageHandler(SnapshotMessage);
             registeredOn.UnregisterNamedMessageHandler(HazardMessage);
             registeredOn.UnregisterNamedMessageHandler(MatchMessage);
+            registeredOn.UnregisterNamedMessageHandler(FloatsMessage);
             registeredOn = null;
         }
 

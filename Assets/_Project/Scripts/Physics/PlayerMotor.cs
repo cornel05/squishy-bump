@@ -23,10 +23,10 @@ namespace SquishyBump.Physics
         public int DashWindupTicks;
         public int DashChargeTicks;
         public float LaunchedDashCharge;
-        public float StoredDashImpulse;
-        public ulong StoredDashSource;
-        public float ActiveRepayImpulse;
-        public ulong ActiveRepaySource;
+        /// <summary>Ticks left of the progressive brake after a dash (D138); 0 when none.</summary>
+        public int DashBrakeTicks;
+        /// <summary>Speed shed per second during that brake.</summary>
+        public float DashBrakeDecel;
     }
 
     /// <summary>The floor under the fighter this tick.</summary>
@@ -72,7 +72,7 @@ namespace SquishyBump.Physics
 
         public bool IsDashing => state.DashStateTicks > 0;
         public bool IsStunned => state.StunTicks > 0;
-        public bool DashReady => DashCharges > 0 && !IsPreparingDash;
+        public bool DashReady => fighterClass.HasDash && DashCharges > 0 && !IsPreparingDash;
         public bool IsPreparingDash => state.DashWindupTicks > 0;
         public int DashCharges => fighterClass.DashCapacity > 1
             ? fighterClass.DashCapacity - state.SpentDashCharges : state.DashCooldownTicks == 0 ? 1 : 0;
@@ -81,10 +81,6 @@ namespace SquishyBump.Physics
         public float DashChargeProgress => state.DashPending
             ? Mathf.Clamp01(state.DashChargeTicks * Time.fixedDeltaTime / fighterClass.DashChargeSeconds) : -1f;
         public float LaunchedDashCharge => state.LaunchedDashCharge;
-        internal float StoredDashImpulse => state.StoredDashImpulse;
-        internal ulong StoredDashSource => state.StoredDashSource;
-        internal float ActiveRepayImpulse => state.ActiveRepayImpulse;
-        internal ulong ActiveRepaySource => state.ActiveRepaySource;
         public bool Grounded => ProbeGround().Grounded;
         public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
@@ -128,6 +124,14 @@ namespace SquishyBump.Physics
             };
         }
 
+        // A Rigidbody keeps its velocity across deactivation and ignores writes while off: drop it on return.
+        private void OnEnable()
+        {
+            if (body.isKinematic) return;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+
         public void Configure(BalanceProfile balanceProfile, ClassProfile classProfile)
         {
             balance = balanceProfile;
@@ -139,22 +143,6 @@ namespace SquishyBump.Physics
         {
             state.StunTicks = Mathf.Max(state.StunTicks, Mathf.RoundToInt(seconds / Time.fixedDeltaTime));
             if (state.StunTicks > 0) state.DashPending = false;
-        }
-
-        internal void StoreDashHit(ulong source, float impulse)
-        {
-            if (fighterClass.DashRepaySameTargetScale <= 0f) return;
-            state.StoredDashSource = source;
-            state.StoredDashImpulse = impulse;
-        }
-
-        internal void ConsumeActiveRepay() => state.ActiveRepayImpulse = 0f;
-
-        /// <summary>A knocked-out attacker loses the ×1.5 mark; the stored hit stays usable at ×1 (D123).</summary>
-        internal void ForgetDashSource(ulong id)
-        {
-            if (state.StoredDashSource == id) state.StoredDashSource = ulong.MaxValue;
-            if (state.ActiveRepaySource == id) state.ActiveRepaySource = ulong.MaxValue;
         }
 
         public void Step(InputCommand command, float fixedDeltaTime)
@@ -228,7 +216,9 @@ namespace SquishyBump.Physics
             var chargeDash = fighter.DashChargeSeconds > 0f;
             var charge = 0f;
             var windup = fighter.DashWindupSeconds > 0f;
-            if (pressedDash && !chargeDash) s.DashBufferTicks = pressLife;
+            // A dash press stays valid for the buffer window, so one that lands just before the cooldown, stun or landing
+            // ends still counts (D131). The jump keeps its own one-tick press.
+            if (pressedDash) s.DashBufferTicks = Mathf.Max(1, Mathf.RoundToInt(balance.StunInputBufferSeconds / dt));
             s.JumpHeld = command.Jump;
             s.DashHeld = command.Dash;
             if (ground.Grounded) s.AirDashUsed = false;
@@ -245,17 +235,19 @@ namespace SquishyBump.Physics
 
             var hasDash = fighter.DashCapacity > 1
                 ? s.SpentDashCharges < fighter.DashCapacity : s.DashCooldownTicks == 0;
-            var canDash = !stunned && hasDash && (ground.Grounded || !s.AirDashUsed);
+            var canDash = fighter.HasDash && !stunned && hasDash && (ground.Grounded || !s.AirDashUsed);
             var launch = canDash && s.DashBufferTicks > 0;
             if (chargeDash)
             {
                 var requiredTicks = Mathf.CeilToInt(fighter.DashChargeSeconds / dt);
-                if (!canDash || !ground.Grounded || jumped)
-                    s.DashPending = false;
-                else if (pressedDash)
+                // A charge may start in the air too (the once-per-airtime rule is in canDash) and survives a lost ground
+                // contact, so a release is never thrown away (D131).
+                if (s.DashPending && (!canDash || jumped)) s.DashPending = false;
+                if (!s.DashPending && s.DashBufferTicks > 0 && canDash && !jumped)
                 {
                     s.DashPending = true;
                     s.DashChargeTicks = 0;
+                    s.DashBufferTicks = 0;
                 }
                 else if (s.DashPending && command.Dash)
                     s.DashChargeTicks = Mathf.Min(s.DashChargeTicks + 1, requiredTicks);
@@ -285,9 +277,6 @@ namespace SquishyBump.Physics
 
             if (launch)
             {
-                s.ActiveRepayImpulse = s.StoredDashImpulse;
-                s.ActiveRepaySource = s.StoredDashSource;
-                s.StoredDashImpulse = 0f;
                 s.LaunchedDashCharge = charge;
                 s.DashSequence++;
                 if (fighter.DashCapacity > 1) s.SpentDashCharges++;
@@ -314,7 +303,8 @@ namespace SquishyBump.Physics
                 s.DashBufferTicks = 0;
             }
 
-            if (s.DashPending || s.DashWindupTicks > 0) steer = Vector3.zero;
+            // Only a held charge plants the fighter; the short Normal windup keeps its run so the dash does not stutter (D126).
+            if (s.DashPending) steer = Vector3.zero;
             // A dash is committed: steering elsewhere must not cancel its momentum on the last tick.
             else if (s.DashStateTicks > 0 && s.FixedDashDirection != Vector3.zero && steer != Vector3.zero)
                 steer = s.FixedDashDirection;
@@ -325,13 +315,39 @@ namespace SquishyBump.Physics
             var surface = ground.Grounded ? ground.SurfaceVelocity : Vector3.zero;
             var target = new Vector3(surface.x, 0f, surface.z) + (fighter.MaxSpeed * speedScale) * steer;
             var horizontal = new Vector3(s.Velocity.x, 0f, s.Velocity.z);
+            // Stun, a jump, a fall or a new dash ends the brake; a wall stop just leaves nothing to brake.
+            if (stunned || jumped || !ground.Grounded || launch) s.DashBrakeTicks = 0;
             if (s.FixedDashDirection == Vector3.zero || s.DashStateTicks <= 1)
             {
+                var snapped = false;
                 // PhysX can change the launch speed during contact. End the forward boost
                 // while preserving lateral motion and knockback that interrupts the dash.
                 if (s.DashStateTicks == 1 && !stunned && Vector3.Dot(horizontal, s.FixedDashDirection) > 0f)
-                    horizontal += Vector3.Project(target - horizontal, s.FixedDashDirection);
-                else horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
+                {
+                    if (fighter.DashBrakeSeconds > 0f)
+                    {
+                        // Progressive brake (D138): shed the dash speed over DashBrakeSeconds, bending toward the steering target.
+                        s.DashBrakeTicks = Mathf.Max(1, Mathf.RoundToInt(fighter.DashBrakeSeconds / dt));
+                        s.DashBrakeDecel = horizontal.magnitude / (s.DashBrakeTicks * dt);
+                    }
+                    else
+                    {
+                        // The dash ends with a brake, below run speed for classes with an exit scale (D128).
+                        var exit = new Vector3(surface.x, 0f, surface.z)
+                            + (fighter.MaxSpeed * speedScale * fighter.DashExitSpeedScale) * steer;
+                        horizontal += Vector3.Project(exit - horizontal, s.FixedDashDirection);
+                        snapped = true;
+                    }
+                }
+                if (s.DashBrakeTicks > 0)
+                {
+                    // Ice stretches the slide like any other braking: the rate follows the floor's grip.
+                    var braking = s.DashBrakeDecel * ground.Friction / balance.FloorFriction;
+                    horizontal = Traction(horizontal, target, Mathf.Max(maxAcceleration * speedScale, braking) * dt);
+                    s.DashBrakeTicks--;
+                }
+                else if (!snapped)
+                    horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
             }
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);
 
@@ -341,7 +357,7 @@ namespace SquishyBump.Physics
                 if (s.SpentDashCharges > 0)
                     s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(fighter) / dt);
             }
-            if (s.DashStateTicks > 0 && --s.DashStateTicks == 0) s.ActiveRepayImpulse = 0f;
+            if (s.DashStateTicks > 0) s.DashStateTicks--;
             if (s.StunTicks > 0) s.StunTicks--;
             if (s.JumpBufferTicks > 0) s.JumpBufferTicks--;
             if (s.DashBufferTicks > 0) s.DashBufferTicks--;

@@ -14,7 +14,7 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void SixSteps_MoveJumpPushThenDashEachClass()
+        public void FiveSteps_MoveJumpPushThenDashLightAndNormal()
         {
             var flow = new TutorialFlow(() => true);
             var steps = new System.Collections.Generic.List<TutorialStep>();
@@ -25,10 +25,10 @@ namespace SquishyBump.Tests.EditMode
             flow.Observe(false, false, true, true, false);
             Assert.That(flow.Step, Is.EqualTo(TutorialStep.Push));
             flow.Observe(false, false, true, false, true);
-            for (var i = 0; i < 3; i++) flow.Observe(false, false, true, true, false);
+            for (var i = 0; i < 2; i++) flow.Observe(false, false, true, true, false);
             flow.Skip();
             Assert.That(steps, Is.EqualTo(new[] { TutorialStep.Jump, TutorialStep.Push, TutorialStep.LightDash,
-                TutorialStep.HeavyDash, TutorialStep.NormalDash, TutorialStep.Completed }));
+                TutorialStep.NormalDash, TutorialStep.Completed }));
         }
 
         [Test]
@@ -48,7 +48,7 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(flow.Step, Is.EqualTo(TutorialStep.Push));
         }
 
-        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)]
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
         public void SkipAtEveryStep_FinishesExactlyOnce(int target)
         {
             var flow = new TutorialFlow(() => true);

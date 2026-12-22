@@ -1077,3 +1077,27 @@ Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Train
 - PlayMode L1 lọc qua `LevelArtTests` (`L1_GardenPool_KeepsWaterFloatsAndPalmAnimationInBounds` và `Level_WithCreativeArt_SpawnsFightersAndBindsVisuals(1)`): đạt **2/2**, 0 lỗi, 0 cảnh báo `SquishyBump.*`.
 - Windows x64 (`tools/build-windows.ps1`): `BUILD: PASS` -> `Builds/Windows/SquishyBump.exe` (0 lỗi, 4501 MB, 02:27). `python tools/check_repo.py`: `PASS (0 problems)`.
 - Ảnh trước/sau: [match trước](testing/sb90/before-match.jpg), [match sau](testing/sb90/after-match.jpg), [mặt đất trước](testing/sb90/before-ground.jpg), [mặt đất sau](testing/sb90/after-ground.jpg), [intro trước](testing/sb90/before-intro.jpg), [intro sau](testing/sb90/after-intro.jpg), [toàn cảnh trước](testing/sb90/before-wide.jpg), [toàn cảnh sau](testing/sb90/after-wide.jpg).
+
+### SB-107 · Dash theo hạng cân, rụng vành L2/L4/L5, sân L5, HUD và bot · 22/12/2026
+
+- Máy Linux không có pwsh nên không chạy `tools/verify.ps1`; thay bằng `unity test` và Unity batchmode, chia bốn nhóm chạy song song.
+- EditMode: **541/541**. PlayMode: 159 ca, không còn lỗi ngoài ca bên dưới; 2 ca bị bỏ qua khi chạy không màn hình. Hai ca spectator và AI-5 chạy lại riêng sau khi sửa: đạt.
+- `ResultsSpectatorTests.WindowsPlayer_ResultAndScoreboardLayoutsAtFourResolutions` lỗi khi chạy có màn hình trên máy này: cửa sổ chỉ nhận 640×480.
+- AI-3, AI-4 (thắng trên 20 trận, seed 18–37): D5–D1 20, D2–D1 12, D3–D2 11, D4–D3 14, D5–D4 13. Đo rộng 60–80 seed: 98%, 61%, 54%, 70%, 74%. D3–D2 sát ngưỡng dưới 55%.
+- AI-5: trung bình 0,68 ms (ngưỡng 1 ms). AI-6: D4 và D5 đạt ở seed của test; đo rộng D5 đạt 17/20 seed, 3/20 seed có lượt đứng yên quá 3 s.
+- AI-6 sửa test cho giống `MatchHost`: lúc đếm ngược, vòng quay không còn cuốn bot vào hộp.
+- `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- Chưa kiểm: LAN hai máy (đồng bộ phao L1).
+
+**Lượt 2, sau D138–D140** (phanh dần và chiêu 4 s của Normal, Light tụ đầy mạnh hơn, viền L5 ngẫu nhiên):
+
+- EditMode **559/559**. PlayMode 161 ca: 159 đạt, 2 bỏ qua (chạy không màn hình), 0 lỗi. `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 13, D3–D2 13, D4–D3 14 (1 hòa), D5–D4 13. Đo rộng 36–80 trận: 90%, 64%, 69%, 69%, 68%.
+- AI-5: 0,80 ms khi máy rảnh, 0,94 ms khi chạy song song (ngưỡng 1 ms). AI-6 đo rộng: D4 và D5 đều đạt 11/12 seed.
+- Chưa kiểm: chơi tay, LAN hai máy.
+
+**Lượt 3, sau D141** (bỏ Repay, thân Normal lướt về dáng đứng khi hết dash):
+
+- EditMode **553/553**. PlayMode 161 ca: 159 đạt, 2 bỏ qua, 0 lỗi. `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 14, D3–D2 15 (sát trần 15), D4–D3 13, D5–D4 14. Đo rộng: D2–D1 khoảng 75%, D3–D2 khoảng 80%.
+- Chưa kiểm: chơi tay, LAN hai máy.

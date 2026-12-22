@@ -28,7 +28,6 @@ namespace SquishyBump.Core
         [SerializeField] private float dashBonus = 1f;
 
         [Header("Collision")]
-        [SerializeField] private ClassProfile repeatDashTargetClass;
         [SerializeField] private float restitution = 1f;
         [SerializeField] private float hitThreshold = 30f;
         [Tooltip("Share of the overlap beyond the slop that is removed per tick (GDD 6.3).")]
@@ -76,7 +75,6 @@ namespace SquishyBump.Core
         public float JumpApexMeters => jumpApexMeters;
         public float DashImpulse => dashImpulse;
         public float DashCooldownSeconds => dashCooldownSeconds;
-        public ClassProfile RepeatDashTargetClass => repeatDashTargetClass;
         public float DashCooldownFor(ClassProfile fighter) =>
             fighter != null && fighter.DashCooldownOverrideSeconds > 0f
                 ? fighter.DashCooldownOverrideSeconds : dashCooldownSeconds;

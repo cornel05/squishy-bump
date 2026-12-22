@@ -32,19 +32,19 @@ namespace SquishyBump.Tests.EditMode
         static void AssertWithinPercent(float actual, float expected) =>
             Assert.That(actual, Is.EqualTo(expected).Within(Mathf.Abs(expected) * Tolerance));
 
-        [TestCase(6f, 1f, 175f)]
-        [TestCase(20f, 1f, 175f)]
-        [TestCase(6f, 1.15f, 175f)]
-        [TestCase(6f, 0.8f, 140f)]
-        public void HeavyChargedDash_InterpolatesFromQuickImpactUpToFullCharge(float closingSpeed, float forceScale, float fullImpact)
+        [TestCase(6f, 1f, 150f)]
+        [TestCase(20f, 1f, 150f)]
+        [TestCase(6f, 1.15f, 150f)]
+        [TestCase(6f, 0.8f, 120f)]
+        public void LightChargedDash_InterpolatesFromQuickImpactUpToFullCharge(float closingSpeed, float forceScale, float fullImpact)
         {
-            var heavy = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Heavy.asset");
-            var attacker = Body("Heavy", 0f, closingSpeed, true);
-            attacker.Class = heavy;
+            var light = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Light.asset");
+            var attacker = Body("Light", 0f, closingSpeed, true);
+            attacker.Class = light;
             var receiver = Body("Normal", 1f, 0f);
-            receiver.Position = attacker.Position + Vector3.right;
+            receiver.Position = attacker.Position + Vector3.right * 0.9f;
             var collisionImpulse = (1f + Balance.Restitution) * closingSpeed / (1f / attacker.Mass + 1f / receiver.Mass);
-            var quickImpact = Mathf.Min(collisionImpulse * heavy.DashImpactScale * Balance.DashBonus * forceScale, fullImpact);
+            var quickImpact = Mathf.Min(collisionImpulse * light.DashImpactScale * Balance.DashBonus * forceScale, fullImpact);
             foreach (var charge in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
                 var dash = attacker;
@@ -55,47 +55,126 @@ namespace SquishyBump.Tests.EditMode
             }
         }
 
-        [TestCase(2ul, 120f)]
-        [TestCase(3ul, 80f)]
-        public void NormalRepay_UsesRecordedImpulseOnce(ulong targetId, float expected)
+        static ClassProfile Profile(string name) => AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/{name}.asset");
+
+        /// <summary>Metres a fighter slides on the normal floor with its input locked (stun), from a speed.</summary>
+        static float Slide(string fighter, float speed)
         {
-            var normal = Body("Normal", 0f, 5f, true);
-            normal.Class = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Normal.asset");
-            normal.RepayImpulse = 80f;
-            normal.RepaySource = 2;
-            var target = Body("Normal", 0.9f, 0f);
-            target.Id = targetId;
-            var startingTarget = target;
+            var c = Profile(fighter);
+            return speed * speed / (2f * Balance.MaxAcceleration(c, Balance.FloorFriction));
+        }
 
-            CollisionResolver.Resolve(ref normal, ref target, Balance, out _, out var repay);
-            Assert.That(repay, Is.EqualTo(expected).Within(0.001f));
-            Assert.That(normal.RepayImpulse, Is.Zero);
+        /// <summary>A resting target just touching a dasher moving along +x at the class's dash speed for a charge.</summary>
+        static void Hit(string dasher, float charge, string target, out FighterBody attacker, out FighterBody victim,
+            out float attackerImpulse, out float victimImpulse)
+        {
+            var c = Profile(dasher);
+            var speed = Mathf.Lerp(Balance.QuickDashSpeed(c), Balance.DashDeltaV(c), charge);
+            attacker = Body(dasher, 0f, speed, true);
+            attacker.Class = c;
+            attacker.DashCharge = charge;
+            victim = Body(target, 0f, 0f);
+            victim.Class = Profile(target);
+            victim.Position = attacker.Position + Vector3.right * 0.8f;
+            CollisionResolver.Resolve(ref attacker, ref victim, Balance, out attackerImpulse, out victimImpulse);
+        }
 
-            normal.Position = Vector3.up * 0.5f;
-            normal.Velocity = Vector3.right * 5f;
-            CollisionResolver.Resolve(ref normal, ref startingTarget, Balance, out _, out var regular);
-            Assert.That(regular, Is.EqualTo(55f).Within(0.001f));
+        [TestCase("Normal", 6f)]
+        [TestCase("Heavy", 3.5f)]
+        public void LightFullCharge_PushesTheTargetFar(string target, float minimumMetres)
+        {
+            Hit("Light", 1f, target, out _, out var victim, out _, out _);
+
+            Assert.That(Slide(target, victim.Velocity.x), Is.GreaterThanOrEqualTo(minimumMetres));
+        }
+
+        [TestCase("Normal")]
+        [TestCase("Heavy")]
+        [TestCase("Light")]
+        public void LightFullCharge_EndsWithinAMetreAndNeverFliesBackwards(string target)
+        {
+            Hit("Light", 1f, target, out var light, out _, out _, out _);
+
+            Assert.That(light.Velocity.x, Is.GreaterThanOrEqualTo(0f), "no bounce back");
+            Assert.That(Slide("Light", light.Velocity.x), Is.LessThanOrEqualTo(1.05f));
+        }
+
+        [TestCase("Normal")]
+        [TestCase("Heavy")]
+        public void LightQuickTap_PushesClearlyLessThanAFullCharge(string target)
+        {
+            Hit("Light", 0f, target, out _, out var tapped, out _, out _);
+            Hit("Light", 1f, target, out _, out var charged, out _, out _);
+
+            Assert.That(Slide(target, tapped.Velocity.x), Is.LessThan(0.75f * Slide(target, charged.Velocity.x)));
+            Assert.That(tapped.Velocity.x, Is.GreaterThan(0f));
         }
 
         [Test]
-        public void LightRepeatDash_UsesNormalKnockbackForEveryTargetClass()
+        public void LightChargedDash_VersusDash_KnocksBothBack()
         {
-            var baselineAttacker = Body("Light", 0f, 7f, dashing: true);
-            var normal = Body("Normal", 0.8f, 0f);
-            normal.Position.y = baselineAttacker.Position.y;
-            CollisionResolver.Resolve(ref baselineAttacker, ref normal, Balance, out _, out var baseImpulse);
+            var light = Profile("Light");
+            var a = Body("Light", 0f, 14f, true);
+            a.Class = light;
+            a.DashCharge = 1f;
+            var b = Body("Light", 0.8f, -14f, true);
+            b.Class = light;
+            b.DashCharge = 1f;
 
+            CollisionResolver.Resolve(ref a, ref b, Balance, out var impulseA, out var impulseB);
+
+            Assert.That(impulseA, Is.GreaterThanOrEqualTo(Balance.HitThreshold));
+            Assert.That(impulseB, Is.GreaterThanOrEqualTo(Balance.HitThreshold));
+            Assert.That(a.Velocity.x, Is.LessThan(0f));
+            Assert.That(b.Velocity.x, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void NormalDash_IntoHeavy_IsNotThrownBackHard()
+        {
+            Hit("Normal", 0f, "Heavy", out var normal, out var heavy, out _, out _);
+
+            Assert.That(normal.Velocity.x, Is.GreaterThan(-1f));
+            Assert.That(heavy.Velocity.x, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void NormalRepeatDash_ScalesTheHitOnEveryTargetClassWithoutChangingMass()
+        {
+            var normal = Profile("Normal");
+            Assert.That(normal.RepeatDashImpactScale, Is.GreaterThan(1f));
             foreach (var weight in new[] { "Heavy", "Normal", "Light" })
             {
-                var attacker = Body("Light", 0f, 7f, dashing: true);
-                attacker.RepeatDashImpactScale = 2f;
+                var plain = Body("Normal", 0f, 7f, dashing: true);
+                plain.Class = normal;
+                var plainTarget = Body(weight, 0.8f, 0f);
+                plainTarget.Position.y = plain.Position.y;
+                CollisionResolver.Resolve(ref plain, ref plainTarget, Balance, out _, out var baseImpulse);
+
+                var attacker = Body("Normal", 0f, 7f, dashing: true);
+                attacker.Class = normal;
+                attacker.RepeatDashImpactScale = normal.RepeatDashImpactScale;
                 var target = Body(weight, 0.8f, 0f);
                 target.Position.y = attacker.Position.y;
                 CollisionResolver.Resolve(ref attacker, ref target, Balance, out _, out var impulse);
 
-                Assert.That(impulse, Is.EqualTo(2f * baseImpulse).Within(0.001f), weight);
-                Assert.That(target.Velocity.x, Is.EqualTo(2f * normal.Velocity.x).Within(0.001f), weight);
+                Assert.That(impulse, Is.EqualTo(normal.RepeatDashImpactScale * baseImpulse).Within(0.001f), weight);
+                Assert.That(target.Velocity.x, Is.EqualTo(normal.RepeatDashImpactScale * plainTarget.Velocity.x).Within(0.001f), weight);
             }
+        }
+
+        [Test]
+        public void NormalRepeatDash_FromTheCentreOfATwelveMetreArena_DoesNotKillANormalTarget()
+        {
+            var normal = Profile("Normal");
+            var attacker = Body("Normal", 0f, Balance.QuickDashSpeed(normal), true);
+            attacker.Class = normal;
+            attacker.RepeatDashImpactScale = normal.RepeatDashImpactScale;
+            var target = Body("Normal", 0.9f, 0f);
+
+            CollisionResolver.Resolve(ref attacker, ref target, Balance, out _, out _);
+
+            Assert.That(Slide("Normal", target.Velocity.x), Is.LessThan(12f));
         }
 
         [Test]

@@ -301,6 +301,33 @@ namespace SquishyBump.Editor
         }
 
         private const float FishModelScale = 0.7f;
+        // L5 rim (D139): frame bricks stop at an uneven radius, L5RimBase plus a fixed table of smooth bumps (+) and
+        // notches (-). Entries are {centre degrees, half width degrees, metres}. Fixed data, so every rebuild and peer
+        // gets the same board. Half widths of 10 degrees and up are 3 m wide or more, so bumps are not one-brick spikes.
+        private const float L5RimBase = 18.3f;
+        private const float L5RimMaxRadius = 21f; // scan limit only; the table keeps the rim under 20.5 m
+        // The west and east axes are notched deep: the cannons there (3.3 m long, 1.2 m beyond the edge) must stand
+        // fully between the rim and the castle (west tower overhang from x = -19.8 m, east wall from x = 21.5 m).
+        private static readonly float[,] L5RimBumps =
+        {
+            { 0f, 18f, -2.5f }, { 180f, 20f, -4.2f }, { 40f, 15f, 1.9f }, { 90f, 11f, -1.8f }, { 125f, 14f, 1.8f },
+            { 152f, 10f, -1.6f }, { 212f, 12f, 1.9f }, { 245f, 12f, -2.3f }, { 268f, 14f, 1.2f },
+            { 300f, 12f, -1.7f }, { 328f, 18f, 2.0f },
+        };
+        private const float L5KnightClearance = 0.4f;
+
+        private static float L5RimAt(float degrees)
+        {
+            var radius = L5RimBase;
+            for (var i = 0; i < L5RimBumps.GetLength(0); i++)
+            {
+                var d = Mathf.DeltaAngle(L5RimBumps[i, 0], degrees);
+                if (Mathf.Abs(d) >= L5RimBumps[i, 1]) continue;
+                var window = Mathf.Cos(Mathf.PI * 0.5f * d / L5RimBumps[i, 1]);
+                radius += L5RimBumps[i, 2] * window * window;
+            }
+            return radius;
+        }
         private const float L5CannonHeight = 3f;
         private const float L5CannonEdgeGap = 1.2f;
         private const float L5NozzleScale = 0.45f; // a coloured ring on the snout, not a barrel over the head
@@ -498,11 +525,14 @@ namespace SquishyBump.Editor
             FitArt(root, BoundsOf(board), iceBounds, coverDepth: true);
             UnityEngine.Physics.SyncTransforms();
             // Art is fitted to the authored four-ring size; the Chaos field is wider and the extra cells are carriers.
-            var allBricks = board.Concat(AddBrickFrame(board)).ToArray();
+            // The black knight stands on the east rim: no floor under his feet.
+            var knight = root.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.name == "375_mod_Color_382_0").Select(r => r.bounds).ToArray();
+            var allBricks = board.Concat(AddBrickFrame(board, knight, out var boardColours)).ToArray();
             var entries = allBricks.Select(brick => new LevelArtBinder.IceBrickEntry
             {
                 Renderer = brick,
-                Color = ReadArtColor(brick.sharedMaterial),
+                Color = boardColours.TryGetValue(brick, out var fixedColour) ? fixedColour : ReadArtColor(brick.sharedMaterial),
             }).ToArray();
             UnityEngine.Physics.SyncTransforms();
 
@@ -533,7 +563,7 @@ namespace SquishyBump.Editor
                 // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
                 renderer.transform.localScale *= L5CannonHeight / heights[index];
                 // Just outside the board edge on each side.
-                var half = angle % 180f == 0f ? field.extents.z : field.extents.x;
+                var half = RimHalfExtent(allBricks, Vector3.zero, Cannons.Compass(angle));
                 var muzzle = Cannons.Compass(angle) * (half + L5CannonEdgeGap) +
                     Vector3.up * hazardProfile.CannonMuzzleHeight;
                 renderer.transform.position += muzzle - mouth.position;
@@ -557,9 +587,19 @@ namespace SquishyBump.Editor
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
         }
 
-        // One more ring of bricks on the art's own square grid, so new floor never overlaps the authored bricks.
-        // Authored notches along the old edge are filled too; only the inner ones stay as small pits.
-        private static List<Renderer> AddBrickFrame(Renderer[] board)
+        // How far the uneven rim reaches from the centre along one compass direction (where a cannon stands):
+        // each side has its own reach, so a cannon never floats behind a notch or stands on a bump.
+        private static float RimHalfExtent(Renderer[] bricks, Vector3 centre, Vector3 direction) =>
+            bricks.Select(b => (Offset: b.bounds.center - centre, b.bounds.extents))
+                .Where(b => Mathf.Abs(Vector3.Cross(direction, b.Offset).y) < b.extents.x * 2.2f) // the next column over also stands in a cannon's footprint
+                .Max(b => Vector3.Dot(direction, b.Offset) + b.extents.x);
+
+        // Bricks on the art's own square grid out to the uneven L5 rim, so new floor never overlaps the authored bricks.
+        // Every gap the art left inside is filled too: only falling tiles open holes (D136). Frame cells overlapping a
+        // scenery figure (keepClear, world bounds) are left out, then cells with fewer than two side neighbours are
+        // pruned until none are left, so the rim has no one-brick spikes or isolated bricks.
+        private static List<Renderer> AddBrickFrame(Renderer[] board, Bounds[] keepClear,
+            out Dictionary<Renderer, Color> boardColours)
         {
             var minX = board.Min(b => b.bounds.center.x);
             var minZ = board.Min(b => b.bounds.center.z);
@@ -572,17 +612,58 @@ namespace SquishyBump.Editor
             var pitch = new Vector2(width / columns, depth / rows);
             (int I, int J) Cell(Renderer b) => (Mathf.RoundToInt((b.bounds.center.x - minX) / pitch.x),
                 Mathf.RoundToInt((b.bounds.center.z - minZ) / pitch.y));
+            Vector2 Target(int i, int j) => new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
+
+            // The art breaks its own checker pattern (two middle rows alike): dark when i + j is even, light otherwise.
+            bool IsDark(Renderer b) => ReadArtColor(b.sharedMaterial).grayscale < 0.5f;
+            bool NeedsDark(int i, int j) => ((i + j) & 1) == 0;
+            var dark = ReadArtColor(board.First(IsDark).sharedMaterial);
+            var light = ReadArtColor(board.First(b => !IsDark(b)).sharedMaterial);
+            var recolour = board.Where(b => IsDark(b) != NeedsDark(Cell(b).I, Cell(b).J))
+                .ToDictionary(b => b, b => NeedsDark(Cell(b).I, Cell(b).J) ? dark : light);
+            boardColours = recolour;
+
+            var centre = new Vector2(minX + width * 0.5f, minZ + depth * 0.5f);
+            var layers = Mathf.CeilToInt(L5RimMaxRadius / footprint);
+            var taken = new HashSet<(int, int)>(board.Select(Cell));
+            var wanted = new HashSet<(int, int)>();
+            for (var i = -layers; i <= columns + layers; i++)
+            for (var j = -layers; j <= rows + layers; j++)
+            {
+                if (taken.Contains((i, j))) continue;
+                var target = Target(i, j);
+                var beyondBoard = i < 0 || i > columns || j < 0 || j > rows;
+                var offset = target - centre;
+                if (beyondBoard)
+                {
+                    var degrees = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
+                    if (offset.magnitude > L5RimAt(degrees)) continue;
+                    var half = footprint * 0.5f + L5KnightClearance;
+                    if (keepClear.Any(k => Mathf.Abs(target.x - k.center.x) < k.extents.x + half &&
+                                           Mathf.Abs(target.y - k.center.z) < k.extents.z + half)) continue;
+                }
+                wanted.Add((i, j));
+            }
+            bool Solid((int I, int J) c) => taken.Contains(c) || wanted.Contains(c);
+            int SideNeighbours(int i, int j) => (Solid((i + 1, j)) ? 1 : 0) + (Solid((i - 1, j)) ? 1 : 0) +
+                                                (Solid((i, j + 1)) ? 1 : 0) + (Solid((i, j - 1)) ? 1 : 0);
+            int pruned;
+            do
+            {
+                var weak = wanted.Where(c => (c.Item1 < 0 || c.Item1 > columns || c.Item2 < 0 || c.Item2 > rows) &&
+                                             SideNeighbours(c.Item1, c.Item2) < 2).ToArray();
+                foreach (var c in weak) wanted.Remove(c);
+                pruned = weak.Length;
+            } while (pruned > 0);
 
             var frame = new List<Renderer>();
-            var taken = new HashSet<(int, int)>(board.Select(Cell));
-            for (var i = -1; i <= columns + 1; i++)
-            for (var j = -1; j <= rows + 1; j++)
+            for (var i = -layers; i <= columns + layers; i++)
+            for (var j = -layers; j <= rows + layers; j++)
             {
-                var oldEdgeOrFrame = i <= 0 || i >= columns || j <= 0 || j >= rows;
-                if (!oldEdgeOrFrame || taken.Contains((i, j))) continue;
-                var target = new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
-                // Same checker parity keeps the colour and height pattern.
-                var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0)
+                if (!wanted.Contains((i, j))) continue;
+                var target = Target(i, j);
+                // Same checker parity, and a brick the art got right, keep the colour and height pattern.
+                var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0 && !recolour.ContainsKey(b))
                     .OrderBy(b => Vector2.Distance(new Vector2(b.bounds.center.x, b.bounds.center.z), target))
                     .ThenBy(b => b.name, StringComparer.Ordinal).First();
                 var clone = CloneRenderer(source, $"Brick2x_frame_{frame.Count}");

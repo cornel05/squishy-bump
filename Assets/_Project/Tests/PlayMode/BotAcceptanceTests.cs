@@ -156,11 +156,14 @@ namespace SquishyBump.Tests.PlayMode
             }
             UnityEngine.Physics.SyncTransforms();
             // Production countdown settles the bodies before GO; keep hazards at t=0.
+            // Like MatchHost, ignore the still-stationary ring's v_surface, or it carries bots into a box before GO.
+            foreach (var motor in motors) motor.UseSurfaceVelocity = false;
             for (var settle = 0; settle < 180; settle++)
             {
                 foreach (var motor in motors) motor.Step(default, Dt);
                 resolver.Step(Dt); UnityEngine.Physics.Simulate(Dt);
             }
+            foreach (var motor in motors) motor.UseSurfaceVelocity = true;
             try
             {
                 for (var tick = 1; tick <= seconds * 60; tick++)

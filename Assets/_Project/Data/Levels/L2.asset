@@ -24,6 +24,10 @@ MonoBehaviour:
   - {x: -4.54663, y: 0, z: -2.625}
   - {x: -4.54663, y: 0, z: 2.625}
   hazards: 020000000300000007000000
+  crumbleSeconds:
+  - 60
+  - 90
+  - 120
   endTrigger: 0
   endTriggerSeconds: 150
   supportsOverdrive: 1
