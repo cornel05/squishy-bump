@@ -37,8 +37,14 @@ namespace SquishyBump.Presentation
         private Quaternion recoveryTarget;
         private float recoveryElapsed = RecoverySeconds;
         private float dashYaw;
+        private float movedYaw, aimYaw;
 
         public Transform Body => body;
+        /// <summary>Dash charge from 0 to 1; negative while not charging.</summary>
+        public float Charge { get; private set; } = -1f;
+        /// <summary>Where the charged dash will go.</summary>
+        public Vector3 Aim => Quaternion.Euler(0f, aimYaw, 0f) * Vector3.forward;
+        public float Radius => radius * visualScale;
         /// <summary>Visual jump detection, on every peer (for the jump sound).</summary>
         public event System.Action<RollVisual> TookOff;
         public event System.Action<RollVisual> Landed;
@@ -54,6 +60,7 @@ namespace SquishyBump.Presentation
         // A knocked-out fighter is deactivated; nothing of its dash or squash may resume at respawn.
         private void OnDisable()
         {
+            Charge = -1f;
             if (!initialized) return;
             wasDashing = settleAfterDash = false;
             squashElapsed = stretchElapsed = float.PositiveInfinity;
@@ -77,7 +84,7 @@ namespace SquishyBump.Presentation
             lastPosition = transform.parent != null ? transform.parent.position : transform.position;
             if (body != null)
             {
-                yaw = body.eulerAngles.y;
+                yaw = movedYaw = body.eulerAngles.y;
                 standingPose = Quaternion.Inverse(Quaternion.Euler(0f, yaw, 0f)) * body.rotation;
                 bodyBaseScale = body.localScale;
             }
@@ -119,6 +126,13 @@ namespace SquishyBump.Presentation
             wasDashing = dashing;
         }
 
+        /// <summary>Dash charge each tick or frame, negative for none. Without a known aim the last movement direction stands in.</summary>
+        public void SetCharging(float charge, float? aim = null)
+        {
+            Charge = charge;
+            aimYaw = aim ?? movedYaw;
+        }
+
         private void LateUpdate()
         {
             var dt = Time.deltaTime;
@@ -127,6 +141,8 @@ namespace SquishyBump.Presentation
             var position = transform.parent != null ? transform.parent.position : transform.position;
             var velocity = (position - lastPosition) / dt;
             lastPosition = position;
+
+            movedYaw = FacingYaw(movedYaw, new Vector3(velocity.x, 0f, velocity.z), profile.FaceMinSpeed, 180f);
 
             var effectiveRadius = radius * visualScale;
             if (body != null && profile.Upright)

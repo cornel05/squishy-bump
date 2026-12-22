@@ -101,6 +101,10 @@ namespace SquishyBump.App
                     if (alive && visuals.TryGetValue(f.Id, out var visual) && visual != null)
                     {
                         visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0);
+                        // Newest, not interpolated: a warning must not wait for the buffer. Another fighter's aim is not
+                        // sent, so its last movement stands in.
+                        visual.SetCharging(f.DashCharge == 0 || bootstrap.MatchState.HasResult ? -1f : (f.DashCharge - 1) / 254f,
+                            f.Id == own && recent.Count > 0 ? recent[^1].AimYaw : null);
                     }
                 }
                 view.SetActive(alive);

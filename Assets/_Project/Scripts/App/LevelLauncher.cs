@@ -520,7 +520,7 @@ namespace SquishyBump.App
             tutorialInput = new LocalPlayerInput(tutorialCamera, bootstrap.Saved.Bindings);
             Tutorial = new TutorialSession(bootstrap, setup.Tutorial, setup.Balance, bounds, normal, light, heavy, target,
                 tutorialCamera, tutorialCamera.transform, tutorialInput.Sample, FinishTutorial,
-                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale, Audio);
+                level.PhysicsForceScale, level.MoveSpeedScale, level.DashHitScale, Audio, setup.Presentation);
         }
 
         // Mouse stays in the window while practising; Esc frees it for the Skip button, a click elsewhere takes it back.

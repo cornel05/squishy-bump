@@ -47,7 +47,8 @@ namespace SquishyBump.Tests.PlayMode
             var command = new InputCommand(1, Vector2.up, false, false, 0);
             var finished = false;
             session = new TutorialSession(app, profile, balance, bounds, Prefab("Cat"), Prefab("Chick"), Prefab("Bear"), Prefab("Penguin"),
-                null, app.transform, () => command, skipped => { Assert.That(skipped, Is.False); finished = true; });
+                null, app.transform, () => command, skipped => { Assert.That(skipped, Is.False); finished = true; },
+                presentation: AssetDatabase.LoadAssetAtPath<SquishyBump.Presentation.PresentationProfile>(Root + "/Data/Presentation/PresentationProfile.asset"));
             Time.timeScale = 4;
 
             yield return WaitFor(() => session.Flow.Step == TutorialStep.Jump);
@@ -77,6 +78,9 @@ namespace SquishyBump.Tests.PlayMode
             // Light now charges like Heavy did (D131): press starts the charge, release launches.
             command = new InputCommand(4, Vector2.zero, false, true, 0);
             yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
+            Assert.That(session.Player.GetComponentInChildren<SquishyBump.Presentation.RollVisual>().Charge, Is.GreaterThanOrEqualTo(0f));
+            var smoke = Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Single(p => p.name == "Charge smoke");
+            yield return WaitFor(() => smoke.particleCount > 0);
             command = default;
             yield return WaitFor(() => session.DashTarget.transform.position.z > targetStart + 0.15f);
             var tutorialPanel = Object.FindFirstObjectByType<SquishyBump.UI.TutorialPanel>();

@@ -46,7 +46,7 @@ namespace SquishyBump.UI
                 TutorialStep.Move => "1/5 - MOVE\nWASD: roll to the glowing marker.",
                 TutorialStep.Jump => "2/5 - JUMP\nSpace: jump, then land.",
                 TutorialStep.Push => "3/5 - PUSH\nRoll into the orange toy to push it off the mat.",
-                TutorialStep.LightDash => "4/5 - LIGHT (CHICK): fast, light.\nHold Shift to charge, release to dash into Penguin.\nLonger hold = farther and harder. Full charge shoves heavier fighters.",
+                TutorialStep.LightDash => "4/5 - LIGHT (CHICK): fast, light.\nHold Shift to charge, release to dash into Penguin.\nLonger hold = farther and harder. Full charge shoves heavier fighters.\nSmoke = a Light is charging: jump!",
                 TutorialStep.NormalDash => "5/5 - NORMAL (CAT): balanced. Shift: instant dash. Hit Penguin.\nDash the same fighter again within 4 s: 1.4x harder.\nHEAVY (BEAR) has no dash: its pushes stack +5% per hit on the same target within 4 s (max +30%).",
                 _ => ""
             };
