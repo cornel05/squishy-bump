@@ -301,6 +301,10 @@ namespace SquishyBump.Editor
         }
 
         private const float FishModelScale = 0.7f;
+        // L5 rim (D131): frame bricks stop at a wavy radius, R0 + A·cos(lobes·θ) about the board centre.
+        private const float L5RimRadius = 16f;
+        private const float L5RimAmplitude = 2.5f;
+        private const int L5RimLobes = 8;
         private const float L5CannonHeight = 3f;
         private const float L5CannonEdgeGap = 1.2f;
         private const float L5NozzleScale = 0.45f; // a coloured ring on the snout, not a barrel over the head
@@ -533,7 +537,7 @@ namespace SquishyBump.Editor
                 // Fit the two authored models to the playable rim and keep the existing muzzle coordinates.
                 renderer.transform.localScale *= L5CannonHeight / heights[index];
                 // Just outside the board edge on each side.
-                var half = angle % 180f == 0f ? field.extents.z : field.extents.x;
+                var half = RimHalfExtent(allBricks, field.center, angle % 180f == 0f);
                 var muzzle = Cannons.Compass(angle) * (half + L5CannonEdgeGap) +
                     Vector3.up * hazardProfile.CannonMuzzleHeight;
                 renderer.transform.position += muzzle - mouth.position;
@@ -557,8 +561,15 @@ namespace SquishyBump.Editor
             Debug.Log($"[LevelArtSceneBuilder] Built {level.ScenePath}");
         }
 
-        // One more ring of bricks on the art's own square grid, so new floor never overlaps the authored bricks.
-        // Authored notches along the old edge are filled too; only the inner ones stay as small pits.
+        // How far the bumpy rim reaches along one axis through the centre (where a cannon stands).
+        private static float RimHalfExtent(Renderer[] bricks, Vector3 centre, bool alongZ) =>
+            bricks.Where(b => Mathf.Abs(alongZ ? b.bounds.center.x - centre.x : b.bounds.center.z - centre.z)
+                    < b.bounds.size.x)
+                .Max(b => alongZ ? Mathf.Max(b.bounds.max.z - centre.z, centre.z - b.bounds.min.z)
+                    : Mathf.Max(b.bounds.max.x - centre.x, centre.x - b.bounds.min.x));
+
+        // Bricks on the art's own square grid out to the wavy L5 rim, so new floor never overlaps the authored bricks.
+        // Every gap the art left inside is filled too: only falling tiles open holes (D136).
         private static List<Renderer> AddBrickFrame(Renderer[] board)
         {
             var minX = board.Min(b => b.bounds.center.x);
@@ -573,14 +584,19 @@ namespace SquishyBump.Editor
             (int I, int J) Cell(Renderer b) => (Mathf.RoundToInt((b.bounds.center.x - minX) / pitch.x),
                 Mathf.RoundToInt((b.bounds.center.z - minZ) / pitch.y));
 
+            var centre = new Vector2(minX + width * 0.5f, minZ + depth * 0.5f);
+            var layers = Mathf.CeilToInt((L5RimRadius + L5RimAmplitude) / footprint);
             var frame = new List<Renderer>();
             var taken = new HashSet<(int, int)>(board.Select(Cell));
-            for (var i = -1; i <= columns + 1; i++)
-            for (var j = -1; j <= rows + 1; j++)
+            for (var i = -layers; i <= columns + layers; i++)
+            for (var j = -layers; j <= rows + layers; j++)
             {
-                var oldEdgeOrFrame = i <= 0 || i >= columns || j <= 0 || j >= rows;
-                if (!oldEdgeOrFrame || taken.Contains((i, j))) continue;
+                if (taken.Contains((i, j))) continue;
                 var target = new Vector2(minX + i * pitch.x, minZ + j * pitch.y);
+                var beyondBoard = i < 0 || i > columns || j < 0 || j > rows;
+                var offset = target - centre;
+                if (beyondBoard && offset.magnitude > L5RimRadius +
+                    L5RimAmplitude * Mathf.Cos(L5RimLobes * Mathf.Atan2(offset.y, offset.x))) continue;
                 // Same checker parity keeps the colour and height pattern.
                 var source = board.Where(b => ((Cell(b).I + Cell(b).J - i - j) & 1) == 0)
                     .OrderBy(b => Vector2.Distance(new Vector2(b.bounds.center.x, b.bounds.center.z), target))

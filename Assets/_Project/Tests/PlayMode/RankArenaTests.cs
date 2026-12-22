@@ -77,7 +77,8 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(victim.Motor.transform.position.y, Is.GreaterThan(bounds.KillPlaneY),
                 $"Transform hồi sinh còn ở điểm rơi: body={b.position}, transform={victim.Motor.transform.position}");
             Assert.That(host.Director.IsInvulnerable(victim.Id), Is.True);
-            Assert.That(victim.Motor.DashReady, Is.True);
+            // The roster victim is Bear (no dash, D129), so ask for a fresh dash state, not DashReady.
+            Assert.That(victim.Motor.DashCharges, Is.GreaterThan(0));
             Assert.That(victim.Motor.IsStunned, Is.False);
             Assert.That(new Vector2(b.position.x, b.position.z).magnitude,
                 Is.LessThanOrEqualTo(bounds.OuterRadius - balance.RespawnEdgeMarginMeters));

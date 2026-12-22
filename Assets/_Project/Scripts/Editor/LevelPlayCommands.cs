@@ -46,15 +46,24 @@ namespace SquishyBump.Editor
             return $"Loaded L{level}.";
         }
 
-        // Ring drop preview: watch every drop of one level without playing up to it. L2, L4 and L5 have no ring drop.
+        // Ring drop preview: watch every drop of one level without playing up to it.
         private const string PreviewKey = "SquishyBump.PreviewRingDrop";
         private const float SkipSpeed = 20f, LeadSeconds = 4f, WatchSeconds = 8f;
 
         [MenuItem("Squishy Bump/Preview Ring Drop/L1")]
         private static void PreviewL1() => PreviewRingDrop(1);
 
+        [MenuItem("Squishy Bump/Preview Ring Drop/L2")]
+        private static void PreviewL2() => PreviewRingDrop(2);
+
         [MenuItem("Squishy Bump/Preview Ring Drop/L3")]
         private static void PreviewL3() => PreviewRingDrop(3);
+
+        [MenuItem("Squishy Bump/Preview Ring Drop/L4")]
+        private static void PreviewL4() => PreviewRingDrop(4);
+
+        [MenuItem("Squishy Bump/Preview Ring Drop/L5")]
+        private static void PreviewL5() => PreviewRingDrop(5);
 
         public static void PreviewRingDrop(int level)
         {
@@ -136,7 +145,8 @@ namespace SquishyBump.Editor
             var camera = Camera.main;
             if (camera == null) return;
             if (camera.GetComponent("CinemachineBrain") is Behaviour brain) brain.enabled = false;
-            camera.transform.position = new Vector3(0f, radius * 1.3f, -radius * 2.1f);
+            // Steep enough to stay inside the L5 castle walls.
+            camera.transform.position = new Vector3(0f, radius * 2.4f, -radius * 0.8f);
             camera.transform.LookAt(Vector3.zero);
             camera.fieldOfView = 50f;
         }

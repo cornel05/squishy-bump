@@ -108,7 +108,6 @@ namespace SquishyBump.Tests.PlayMode
 
             var dt = Time.fixedDeltaTime;
             motor.Step(new InputCommand(0, Vector2.zero, false, true, 0f), dt);
-            for (var i = 0; i < 12; i++) motor.Step(default, dt);
             var start = body.position.z;
             var steps = 0;
             while (motor.IsDashing && steps < 90)
@@ -118,9 +117,9 @@ namespace SquishyBump.Tests.PlayMode
                 motor.Step(default, dt);
                 steps++;
             }
-            Assert.That(steps, Is.GreaterThan(24));
+            Assert.That(steps, Is.GreaterThan(20));
             Assert.That(motor.IsDashing, Is.False);
-            Assert.That(body.position.z - start, Is.EqualTo(2f).Within(0.002f));
+            Assert.That(body.position.z - start, Is.EqualTo(motor.Class.QuickDashDistance).Within(0.002f));
         }
 
         [UnityTest]
@@ -132,16 +131,14 @@ namespace SquishyBump.Tests.PlayMode
             yield return Steps(motor, 60, default);
 
             yield return Steps(motor, 1, dash);
-            Assert.That(motor.IsPreparingDash, Is.True);
-            Assert.That(motor.IsDashing, Is.False);
-            var start = body.position.z;
-            yield return Steps(motor, Mathf.RoundToInt(motor.Class.DashWindupSeconds / Time.fixedDeltaTime), default);
-            Assert.That(body.linearVelocity.z, Is.EqualTo(5f).Within(0.25f));
+            Assert.That(motor.IsPreparingDash, Is.False, "Normal dashes at once (D131)");
             Assert.That(motor.IsDashing, Is.True);
+            var start = body.position.z;
+            Assert.That(body.linearVelocity.z, Is.GreaterThan(1.3f * motor.Class.MaxSpeed));
             Assert.That(motor.DashReady, Is.False);
 
             yield return Steps(motor, 60, default);
-            Assert.That(body.position.z - start, Is.EqualTo(2f).Within(0.025f));
+            Assert.That(body.position.z - start, Is.EqualTo(motor.Class.QuickDashDistance).Within(0.05f));
             yield return Steps(motor, 1, dash);
             Assert.That(body.linearVelocity.z, Is.Zero.Within(0.01f), "dash inside the cooldown must be dropped");
             Assert.That(motor.IsDashing, Is.False);

@@ -43,6 +43,7 @@ namespace SquishyBump.Hazards
         private readonly Collider[] overlaps = new Collider[16];
         private IGameEventSink sink;
         private IFighterPhysics fighters;
+        private RingDrop ringDrop;
 
         public int Count => blocks.Count;
         public Vector3 BlockPosition(int i) => blocks[i].Body.position;
@@ -131,8 +132,22 @@ namespace SquishyBump.Hazards
             return renderer;
         }
 
-        private void Place(Block b, float x, float z) =>
-            b.Body.MovePosition(transform.TransformPoint(new Vector3(x, hazards.PusherSize.y * 0.5f, z)));
+        private void Place(Block b, float x, float z, float drop = 0f) =>
+            b.Body.MovePosition(transform.TransformPoint(new Vector3(x, hazards.PusherSize.y * 0.5f - drop, z)));
+
+        /// <summary>
+        /// H01 on this floor: no pass may still be on the ring when the first band drops. Docked blocks are
+        /// out of the ring (dock beyond the rim) and fall with that first drop.
+        /// </summary>
+        public void SetRingDrop(RingDrop drop) => ringDrop = drop;
+
+        private bool PassEndsBeforeFirstDrop(int departTick, float dt)
+        {
+            if (ringDrop == null) return true;
+            var overdrive = departTick * dt >= OverdriveStartSeconds;
+            return departTick + Mathf.CeilToInt(PassSeconds(hazards, overdrive) / dt)
+                <= Mathf.RoundToInt(ringDrop.DropSeconds(0) / dt);
+        }
 
         public void Bind(IGameEventSink eventSink, IFighterPhysics fighterPhysics)
         {
@@ -177,7 +192,7 @@ namespace SquishyBump.Hazards
                     var depart = playingTicks + lead;
                     var earliest = Mathf.Max(Mathf.RoundToInt(hazards.PusherFirstDepartureSeconds / dt),
                         b.DockedAtTick + Mathf.RoundToInt(hazards.PusherDockWaitSeconds / dt));
-                    if (depart >= earliest && PassIsClear(i, depart * dt))
+                    if (depart >= earliest && PassEndsBeforeFirstDrop(depart, dt) && PassIsClear(i, depart * dt))
                     {
                         b.DepartTick = depart;
                         sink?.Publish(new HazardEvent(sink.NextEventId(), hostTick + (uint)lead,
@@ -223,7 +238,12 @@ namespace SquishyBump.Hazards
                 var overdrive = b.DepartTick * dt >= OverdriveStartSeconds;
                 x = PassX(t - b.DepartTick * dt, b.Side, hazards, overdrive);
             }
-            Place(b, x, z);
+            var fall = ringDrop == null ? 0f : t - ringDrop.DropSeconds(0);
+            var drop = fall > 0f ? 0.5f * balance.Gravity * fall * fall : 0f;
+            b.Collider.enabled = fall <= 0f;
+            var gone = fall > 0f && hazards.PusherSize.y * 0.5f - drop < balance.KillPlaneY;
+            b.Body.gameObject.SetActive(!gone);
+            if (!gone) Place(b, x, z, drop);
             var warning = b.DepartTick >= 0 && t < b.DepartTick * dt;
             for (var s = 0; s < 2; s++)
                 b.Lights[s].enabled = warning && (s == 0 ? -1 : 1) == b.Side;

@@ -27,6 +27,13 @@ namespace SquishyBump.Tests.EditMode
         static void Tick(ref MotorState state, InputCommand command, GroundInfo ground, string fighter = "Normal") =>
             PlayerMotor.Tick(ref state, command, ground, Balance, Class(fighter), Dt);
 
+        /// <summary>Starts a dash and, for charge classes, taps the key so it launches at zero charge.</summary>
+        static void Launch(ref MotorState state, GroundInfo ground, string fighter, Vector2 move = default, float yaw = 0f)
+        {
+            Tick(ref state, Command(move, dash: true, yaw: yaw), ground, fighter);
+            if (Class(fighter).DashChargeSeconds > 0f) Tick(ref state, Command(move, yaw: yaw), ground, fighter);
+        }
+
         [TestCase("Heavy", 9.6f)]
         [TestCase("Normal", 12f)]
         [TestCase("Light", 14.4f)]
@@ -130,78 +137,73 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void LightDash_TravelsTwoPointTwoMetersInAir()
+        public void NormalDash_TravelsItsFullDistanceInAir()
         {
             var state = new MotorState();
+            var normal = Class("Normal");
 
-            Tick(ref state, Command(dash: true), Air, "Light");
-            Assert.That(state.DashStateTicks, Is.EqualTo(18));
+            Tick(ref state, Command(dash: true), Air);
+            var ticks = Mathf.RoundToInt(normal.QuickDashDistance / (Balance.QuickDashSpeed(normal) * Dt));
+            Assert.That(state.DashStateTicks, Is.EqualTo(ticks));
             var travel = 0f;
             while (state.DashStateTicks > 0)
             {
                 travel += state.Velocity.z * Dt;
-                Tick(ref state, Command(), Air, "Light");
+                Tick(ref state, Command(), Air);
             }
-            Assert.That(travel, Is.EqualTo(2.2f).Within(0.001f));
+            Assert.That(travel, Is.EqualTo(normal.QuickDashDistance).Within(0.001f));
         }
 
         [Test]
-        public void HeavyDash_HoldsAtFullChargeUntilReleaseThenStartsCooldown()
+        public void HeavyDash_DoesNothing()
         {
             var state = new MotorState();
-            for (var tick = 0; tick < 90; tick++)
-                Tick(ref state, Command(move: Vector2.up, dash: true), Floor, "Heavy");
-            Assert.That(state.Velocity.z, Is.Zero);
-            Assert.That(state.DashStateTicks, Is.Zero);
-            Assert.That(state.DashCooldownTicks, Is.Zero);
-            Tick(ref state, Command(), Floor, "Heavy");
-            Assert.That(state.LaunchedDashCharge, Is.EqualTo(1f));
-            Assert.That(state.Velocity.z, Is.EqualTo(3.5f / 0.35f).Within(0.001f));
-            Assert.That(state.DashCooldownTicks, Is.EqualTo(239));
-            Tick(ref state, Command(dash: true), Floor, "Heavy");
-            Assert.That(state.DashPending, Is.False);
-        }
+            for (var i = 0; i < 90; i++) Tick(ref state, Command(move: Vector2.up, dash: i < 45), Floor, "Heavy");
 
-        [TestCase(1, 0f)]
-        [TestCase(31, 0.5f)]
-        public void HeavyDash_PartialChargeTravelsProportionalDistance(int heldTicks, float expectedCharge)
-        {
-            var state = new MotorState();
-            for (var i = 0; i < heldTicks; i++) Tick(ref state, Command(dash: true), Floor, "Heavy");
-            Tick(ref state, Command(), Floor, "Heavy");
-            Assert.That(state.LaunchedDashCharge, Is.EqualTo(expectedCharge).Within(0.01f));
-            Assert.That(state.DashCooldownTicks, Is.EqualTo(239));
-            var heavy = Class("Heavy");
-            var travel = 0f;
-            while (state.DashStateTicks > 0)
-            {
-                travel += state.Velocity.z * Dt;
-                Tick(ref state, Command(), Floor, "Heavy");
-            }
-            var expected = Mathf.Lerp(heavy.QuickDashDistance, heavy.ChargedDashDistance, state.LaunchedDashCharge);
-            Assert.That(travel, Is.EqualTo(expected).Within(0.001f));
+            Assert.That(state.DashSequence, Is.Zero);
+            Assert.That(state.DashCooldownTicks, Is.Zero);
+            Assert.That(state.DashPending, Is.False);
+            Assert.That(state.Velocity.z, Is.EqualTo(Class("Heavy").MaxSpeed).Within(1e-3f));
         }
 
         [TestCase(true)]
         [TestCase(false)]
-        public void HeavyDash_InterruptionsCancelUntilNewPress(bool stun)
+        public void LightDash_StunOrJumpCancelsChargeUntilNewPress(bool stun)
         {
             var state = new MotorState();
-            Tick(ref state, Command(dash: true), Floor, "Heavy");
+            Tick(ref state, Command(dash: true), Floor, "Light");
             if (stun) state.StunTicks = 1;
-            Tick(ref state, Command(dash: true), stun ? Floor : Air, "Heavy");
-            Tick(ref state, Command(), Floor, "Heavy");
+            Tick(ref state, Command(jump: !stun, dash: true), Floor, "Light");
+            Tick(ref state, Command(), Floor, "Light");
             Assert.That(state.DashStateTicks, Is.Zero);
             Assert.That(state.DashCooldownTicks, Is.Zero);
         }
 
         [Test]
-        public void Dash_DuringCooldown_IsRejectedUntilTwoPointFiveSeconds()
+        public void LightDash_PartialChargeTravelsProportionalDistance()
+        {
+            var light = Class("Light");
+            var state = new MotorState();
+            var half = Mathf.CeilToInt(light.DashChargeSeconds / Dt) / 2 + 1;
+            for (var i = 0; i < half; i++) Tick(ref state, Command(dash: true), Floor, "Light");
+            Tick(ref state, Command(), Floor, "Light");
+            Assert.That(state.LaunchedDashCharge, Is.EqualTo(0.5f).Within(0.05f));
+            var travel = 0f;
+            while (state.DashStateTicks > 0)
+            {
+                travel += state.Velocity.z * Dt;
+                Tick(ref state, Command(), Floor, "Light");
+            }
+            Assert.That(travel, Is.EqualTo(Mathf.Lerp(light.QuickDashDistance, light.ChargedDashDistance, state.LaunchedDashCharge))
+                .Within(0.001f));
+        }
+
+        [Test]
+        public void NormalDash_DuringCooldown_IsRejectedUntilTwoPointFiveSeconds()
         {
             var state = new MotorState();
             var cooldownTicks = Mathf.RoundToInt(Balance.DashCooldownSeconds / Dt);
             Tick(ref state, Command(dash: true), Floor);
-            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
 
             // A client spamming presses on every other tick gains nothing.
             for (var i = 1; i < cooldownTicks; i++)
@@ -214,30 +216,40 @@ namespace SquishyBump.Tests.EditMode
             Tick(ref state, Command(), Floor);
             Tick(ref state, Command(dash: true), Floor);
             for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
+            Assert.That(state.DashSequence, Is.EqualTo(2ul));
             Assert.That(state.Velocity.z, Is.GreaterThan(0f));
         }
 
         [Test]
-        public void NormalDash_WarnsForPointTwoSecondsThenTravelsTwoMeters()
+        public void NormalDash_LaunchesAtOnceAndTravelsItsFullDistance()
         {
             var state = new MotorState();
+            var normal = Class("Normal");
             Tick(ref state, Command(Vector2.up, dash: true), Ice);
-            for (var i = 0; i < 12; i++)
-            {
-                Assert.That(state.DashWindupTicks, Is.EqualTo(12 - i));
-                Assert.That(state.DashStateTicks, Is.Zero);
-                Assert.That(state.DashCooldownTicks, Is.Zero);
-                Tick(ref state, Command(Vector2.right), Ice);
-            }
+            Assert.That(state.DashWindupTicks, Is.Zero);
+            Assert.That(state.DashStateTicks, Is.GreaterThan(0));
+            Assert.That(state.DashCooldownTicks, Is.GreaterThan(0));
             var travel = Vector3.zero;
-            while (state.DashStateTicks > 0)
+            for (var i = 0; state.DashStateTicks > 0; i++)
             {
                 travel += state.Velocity * Dt;
-                Tick(ref state, Command(), Ice);
+                Tick(ref state, i < 5 ? Command(Vector2.right) : Command(), Ice);
             }
-            Assert.That(travel.z, Is.EqualTo(2f).Within(0.001f));
+            Assert.That(travel.z, Is.EqualTo(normal.QuickDashDistance).Within(0.001f));
             Assert.That(travel.x, Is.Zero.Within(0.001f));
             Assert.That(state.Velocity.z, Is.Zero.Within(0.001f));
+        }
+
+        [Test]
+        public void NormalDash_WhileRunning_NeverSlowsBeforeOrDuringTheDash()
+        {
+            var state = new MotorState { Velocity = new Vector3(0f, 0f, 6f) };
+            Tick(ref state, Command(Vector2.up, dash: true), Floor);
+            for (var i = 0; i < 200 && state.DashStateTicks > 1; i++)
+            {
+                Assert.That(state.Velocity.z, Is.GreaterThanOrEqualTo(6f - 0.001f), $"tick {i}");
+                Tick(ref state, Command(Vector2.up), Floor);
+            }
         }
 
         [Test]
@@ -245,8 +257,6 @@ namespace SquishyBump.Tests.EditMode
         {
             var state = new MotorState { StoredDashImpulse = 80f, StoredDashSource = 2 };
             Tick(ref state, Command(dash: true), Floor);
-            Assert.That(state.StoredDashImpulse, Is.EqualTo(80f));
-            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor);
             Assert.That(state.StoredDashImpulse, Is.Zero);
             Assert.That(state.ActiveRepayImpulse, Is.EqualTo(80f));
             Assert.That(state.ActiveRepaySource, Is.EqualTo(2ul));
@@ -258,13 +268,13 @@ namespace SquishyBump.Tests.EditMode
         public void LightDash_RequiresCooldownBeforeNextUse()
         {
             var state = new MotorState();
-            Tick(ref state, Command(dash: true), Floor, "Light");
-            Tick(ref state, Command(), Floor, "Light");
-            Tick(ref state, Command(dash: true), Floor, "Light");
+            Launch(ref state, Floor, "Light");
             Assert.That(state.DashSequence, Is.EqualTo(1ul));
-            Assert.That(state.DashCooldownTicks, Is.EqualTo(87));
-            for (var i = 0; i < 87; i++) Tick(ref state, Command(), Floor, "Light");
-            Tick(ref state, Command(dash: true), Floor, "Light");
+            Assert.That(state.DashCooldownTicks, Is.EqualTo(Mathf.RoundToInt(Class("Light").DashCooldownOverrideSeconds / Dt) - 1));
+            Launch(ref state, Floor, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+            while (state.DashCooldownTicks > 0) Tick(ref state, Command(), Floor, "Light");
+            Launch(ref state, Floor, "Light");
             Assert.That(state.DashSequence, Is.EqualTo(2ul));
         }
 
@@ -272,30 +282,46 @@ namespace SquishyBump.Tests.EditMode
         public void Dash_InAir_IsAllowedOncePerAirtime()
         {
             var state = new MotorState();
-            Tick(ref state, Command(dash: true), Air, "Light");
+            Tick(ref state, Command(dash: true), Air);
             state.DashCooldownTicks = 0;
-            Tick(ref state, Command(), Air, "Light");
+            Tick(ref state, Command(), Air);
             state.Velocity = Vector3.zero;
 
-            Tick(ref state, Command(dash: true), Air, "Light");
+            Tick(ref state, Command(dash: true), Air);
             Assert.That(state.Velocity, Is.EqualTo(Vector3.zero));
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
 
-            Tick(ref state, Command(), Floor, "Light");
-            Tick(ref state, Command(dash: true), Air, "Light");
+            Tick(ref state, Command(), Floor);
+            Tick(ref state, Command(dash: true), Air);
             Assert.That(state.Velocity.z, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void LightDash_ChargesAndLaunchesInTheAirOncePerAirtime()
+        {
+            var state = new MotorState();
+            Launch(ref state, Air, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+            state.DashCooldownTicks = 0;
+
+            Launch(ref state, Air, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(1ul), "a second air dash needs a landing");
+            Tick(ref state, Command(), Floor, "Light");
+            Launch(ref state, Air, "Light");
+            Assert.That(state.DashSequence, Is.EqualTo(2ul));
         }
 
         [Test]
         public void JumpDashMove_InOneTick_AllApplyInOrder()
         {
             var state = new MotorState();
-            var light = Class("Light");
+            var normal = Class("Normal");
 
-            Tick(ref state, Command(Vector2.right, jump: true, dash: true), Floor, "Light");
+            Tick(ref state, Command(Vector2.right, jump: true, dash: true), Floor);
 
             // Jump provides vertical velocity, while dash controls the horizontal travel.
             Assert.That(state.Velocity.y, Is.EqualTo(Balance.JumpSpeed));
-            var expected = light.QuickDashDistance / (state.DashStateTicks * Dt);
+            var expected = normal.QuickDashDistance / (state.DashStateTicks * Dt);
             Assert.That(state.Velocity.x, Is.EqualTo(expected).Within(1e-4f));
             Assert.That(state.AirDashUsed, Is.False);
         }
@@ -305,16 +331,29 @@ namespace SquishyBump.Tests.EditMode
         public void Dash_SteeringElsewhere_KeepsDashDirectionUntilTheEnd(float x, float z)
         {
             var state = new MotorState();
-            Tick(ref state, Command(dash: true, yaw: 90f), Floor, "Light");
+            Tick(ref state, Command(dash: true, yaw: 90f), Floor);
             var steer = Command(new Vector2(x, z), yaw: 90f);
             var direction = Quaternion.Euler(0f, 90f, 0f) * Vector3.forward;
 
             while (state.DashStateTicks > 0)
             {
-                Tick(ref state, steer, Floor, "Light");
+                Tick(ref state, steer, Floor);
                 Assert.That(Vector3.Dot(state.Velocity, direction), Is.GreaterThan(1f));
                 Assert.That(Vector3.Cross(state.Velocity, direction).magnitude, Is.LessThan(1e-4f));
             }
+        }
+
+        [TestCase("Light")]
+        [TestCase("Normal")]
+        public void DashEnd_HoldingForward_DropsToFractionOfRunSpeed(string name)
+        {
+            var state = new MotorState();
+            var held = Command(Vector2.up);
+            Launch(ref state, Floor, name, Vector2.up);
+            for (var i = 0; i < 120 && state.DashStateTicks == 0; i++) Tick(ref state, held, Floor, name);
+            while (state.DashStateTicks > 0) Tick(ref state, held, Floor, name);
+
+            Assert.That(state.Velocity.z, Is.EqualTo(0.45f * Class(name).MaxSpeed).Within(1e-3f));
         }
 
         [Test]
@@ -371,10 +410,103 @@ namespace SquishyBump.Tests.EditMode
             Assert.That(faster.Velocity.z, Is.GreaterThan(normal.Velocity.z));
         }
 
+        // D131 "press dash, nothing happens": each test below was seen failing before the fix.
+        [TestCase("Normal")]
+        [TestCase("Light")]
+        public void Dash_PressedJustBeforeCooldownEnds_FiresWhenReady(string name)
+        {
+            var state = new MotorState { DashCooldownTicks = 3 };
+            Tick(ref state, Command(dash: true), Floor, name);
+            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor, name);
+
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+        }
+
+        [TestCase("Normal")]
+        [TestCase("Light")]
+        public void Dash_PressedDuringStun_ChargesOrFiresWhenStunEnds(string name)
+        {
+            var state = new MotorState { StunTicks = 2 };
+            for (var i = 0; i < 4; i++) Tick(ref state, Command(dash: true), Floor, name);
+            for (var i = 0; i < 12; i++) Tick(ref state, Command(), Floor, name);
+
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+        }
+
+        [Test]
+        public void LightDash_ReleasedWhileAirborne_StillLaunches()
+        {
+            var state = new MotorState();
+            var fighter = Class("Light");
+            var held = Mathf.CeilToInt(fighter.DashChargeSeconds / Dt) + 1;
+            for (var i = 0; i < held; i++) Tick(ref state, Command(dash: true), Floor, "Light");
+            Tick(ref state, Command(), Air, "Light");
+
+            Assert.That(state.DashSequence, Is.EqualTo(1ul));
+            Assert.That(state.LaunchedDashCharge, Is.EqualTo(1f));
+        }
+
+        [TestCase("Normal")]
+        [TestCase("Light")]
+        public void QuickDash_RunningStart_NeverDropsBelowRunSpeedAndBeatsIt(string name)
+        {
+            var fighter = Class(name);
+            var state = new MotorState { Velocity = new Vector3(0f, 0f, fighter.MaxSpeed) };
+            Launch(ref state, Floor, name, Vector2.up);
+
+            Assert.That(state.Velocity.z, Is.GreaterThanOrEqualTo(1.3f * fighter.MaxSpeed),
+                "a dash slower than running feels like a stutter");
+        }
+
+        [TestCase("Normal")]
+        public void QuickDash_KeyReleasedImmediately_StillTravelsFullDistance(string name)
+        {
+            var fighter = Class(name);
+            var state = new MotorState();
+            Tick(ref state, Command(dash: true), Floor, name);
+            var travel = 0f;
+            for (var i = 0; i < 120 && state.DashStateTicks > 0; i++)
+            {
+                travel += state.Velocity.z * Dt;
+                Tick(ref state, Command(), Floor, name);
+            }
+
+            Assert.That(travel, Is.EqualTo(fighter.QuickDashDistance).Within(0.01f));
+        }
+
+        [Test]
+        public void NormalDash_IsLongerThanLightQuickDashAndHasNoWindup()
+        {
+            Assert.That(Class("Normal").DashWindupSeconds, Is.Zero);
+            Assert.That(Class("Normal").DashChargeSeconds, Is.Zero);
+            Assert.That(Class("Normal").QuickDashDistance, Is.GreaterThan(Class("Light").QuickDashDistance));
+        }
+
+        [Test]
+        public void LightDash_ChargesLikeHeavyAndReleaseLaunchesFurther()
+        {
+            var light = Class("Light");
+            Assert.That(light.DashChargeSeconds, Is.GreaterThan(0f));
+            Assert.That(light.ChargedDashDistance, Is.GreaterThan(light.QuickDashDistance));
+            var state = new MotorState();
+            var held = Mathf.CeilToInt(light.DashChargeSeconds / Dt);
+            for (var i = 0; i < held + 5; i++) Tick(ref state, Command(dash: true), Floor, "Light");
+            Assert.That(state.DashSequence, Is.Zero, "holding must not launch");
+            Tick(ref state, Command(), Floor, "Light");
+            Assert.That(state.LaunchedDashCharge, Is.EqualTo(1f));
+            var travel = 0f;
+            for (var i = 0; i < 240 && state.DashStateTicks > 0; i++)
+            {
+                travel += state.Velocity.z * Dt;
+                Tick(ref state, Command(), Floor, "Light");
+            }
+            Assert.That(travel, Is.EqualTo(light.ChargedDashDistance).Within(0.01f));
+        }
+
         [Test]
         public void DashScale_RaisesLaunchSpeedButKeepsFixedDashDistance()
         {
-            var fighter = Class("Light");
+            var fighter = Class("Normal");
             var plain = new MotorState();
             var scaled = new MotorState();
             PlayerMotor.Tick(ref plain, Command(Vector2.up, dash: true), Floor, Balance, fighter, Dt);

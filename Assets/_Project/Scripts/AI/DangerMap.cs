@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SquishyBump.Core;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace SquishyBump.AI
     /// <summary>Lưới 1 m, GDD A.4. Một lần dựng ở mỗi quyết định từ ảnh chụp cảm nhận.</summary>
     public sealed class DangerMap
     {
-        public const int MaximumSide = 26;
+        public const int MaximumSide = 44; // covers the L5 arena radius (19.5 m)
         private readonly float[] danger;
         private readonly bool[] walkable;
         public int Width { get; }
@@ -18,7 +19,7 @@ namespace SquishyBump.AI
         public bool Walkable(int index) => index >= 0 && index < Count && walkable[index];
 
         public DangerMap(IBotNavigationSnapshot snapshot, float edgeMargin,
-            BotAwareness awareness, float iceMarginMultiplier = 1f, float warningAgeSeconds = 0)
+            BotAwareness awareness, float iceMarginMultiplier = 1f, float warningAgeSeconds = 0, float boxClearance = 0)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             if (snapshot.Width < 1 || snapshot.Height < 1 || snapshot.Width > MaximumSide ||
@@ -27,6 +28,12 @@ namespace SquishyBump.AI
                 throw new ArgumentOutOfRangeException(nameof(snapshot));
             Width = snapshot.Width; Height = snapshot.Height; Origin = snapshot.Origin;
             danger = new float[Width * Height]; walkable = new bool[Count];
+            // Per warning, once: its yaw trig, its bounding circle and the danger it adds. The cell loop then only
+            // runs the exact shape test on cells inside the circle (most cells are far from every warning).
+            var live = new List<Prepared>();
+            foreach (var warning in snapshot.Warnings)
+                if ((warning.Awareness & awareness) != 0)
+                    live.Add(new Prepared(Padded(warning, boxClearance), Mathf.Clamp01(1 - (warning.SecondsUntilImpact - warningAgeSeconds) / 2f)));
             for (var i = 0; i < Count; i++)
             {
                 var cell = snapshot.Cell(i);
@@ -35,10 +42,38 @@ namespace SquishyBump.AI
                 walkable[i] = cell.Walkable;
                 var margin = edgeMargin * (cell.Ice ? iceMarginMultiplier : 1f);
                 var value = cell.Walkable ? Mathf.Clamp01(1 - cell.EdgeDistance / margin) : 1f;
-                foreach (var warning in snapshot.Warnings)
-                    if ((warning.Awareness & awareness) != 0 && Contains(warning, Position(i)))
-                        value = Mathf.Max(value, Mathf.Clamp01(1 - (warning.SecondsUntilImpact - warningAgeSeconds) / 2f));
+                var x = Origin.x + i % Width; var z = Origin.y + i / Width;
+                foreach (var warning in live)
+                    if (warning.Contains(x, z)) value = Mathf.Max(value, warning.Danger);
                 danger[i] = value;
+            }
+        }
+
+        // A box is solid: a body whose centre passes beside it still hits it.
+        private static BotHazardWarning Padded(BotHazardWarning w, float clearance) =>
+            clearance <= 0 || w.Awareness != BotAwareness.ObstacleBoxes || w.Shape != BotHazardShape.Box ? w :
+                new BotHazardWarning(w.Awareness, w.Shape, w.Center, w.Size + Vector2.one * clearance, w.YawDegrees,
+                    w.SecondsUntilImpact, w.TopMeters);
+
+        private readonly struct Prepared
+        {
+            private readonly BotHazardWarning warning;
+            private readonly float reachSquared;
+            public readonly float Danger;
+            public Prepared(BotHazardWarning source, float danger)
+            {
+                warning = source; Danger = danger;
+                var s = source.Size;
+                var reach = source.Shape == BotHazardShape.Annulus ? s.y
+                    : source.Shape == BotHazardShape.Box ? s.magnitude : s.x;
+                reachSquared = reach * reach;
+            }
+            public bool Contains(float x, float z)
+            {
+                var dx = x - warning.Center.x; var dz = z - warning.Center.y;
+                // Outside the bounding circle of every shape: the exact test would also say no.
+                if (dx * dx + dz * dz > reachSquared) return false;
+                return DangerMap.Contains(warning, new Vector3(x, 0, z));
             }
         }
 

@@ -480,6 +480,7 @@ namespace SquishyBump.Hazards
 
         /// <summary>Host: no shot that would not be completely over by <paramref name="seconds"/> is started.</summary>
         public void StopAt(float seconds) => stopSeconds = seconds;
+        public float StopSeconds => stopSeconds;
 
         private void LockAim(int index, Vector3 aim, int fireTick, uint hostFireTick)
         {

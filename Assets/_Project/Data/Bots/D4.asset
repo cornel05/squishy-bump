@@ -17,6 +17,7 @@ MonoBehaviour:
   reactionDelaySeconds: 0.2
   aimNoiseDegrees: 7
   chargeAlignmentDegrees: 20
+  chargeRangeMeters: 4
   targetLeadSeconds: 0.35
   edgeMarginMeters: 2
   speedFactor: 1

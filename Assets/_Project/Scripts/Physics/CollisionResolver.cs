@@ -18,6 +18,8 @@ namespace SquishyBump.Physics
         public ulong RepaySource;
         public float DashCharge;
         public float RepeatDashImpactScale;
+        /// <summary>Extra impact of the Heavy push stack on a non-dash hit (0.05 = +5%).</summary>
+        public float PushStackBonus;
         public ClassProfile Class;
     }
 
@@ -78,6 +80,7 @@ namespace SquishyBump.Physics
             public ulong LastHitDash;
             public ulong LastDashTarget;
             public int LastDashHitTick;
+            public PushStack Stack;
         }
 
         private readonly List<Entry> fighters = new List<Entry>();
@@ -117,6 +120,7 @@ namespace SquishyBump.Physics
             foreach (var f in fighters)
             {
                 if (f.LastDashTarget == fighterId) f.LastHitDash = 0;
+                if (f.Stack.Targets(fighterId)) f.Stack.Clear();
                 if (f.Motor != null) f.Motor.ForgetDashSource(fighterId);
             }
         }
@@ -156,6 +160,14 @@ namespace SquishyBump.Physics
             active.Clear();
             foreach (var fighter in fighters)
                 if (fighter.Motor != null && fighter.Motor.isActiveAndEnabled && !fighter.Motor.Invulnerable) active.Add(fighter);
+            // A knocked-out, respawning or departed fighter ends every push stack it is part of (D129).
+            foreach (var fighter in fighters)
+            {
+                if (active.Contains(fighter)) continue;
+                fighter.Stack.Clear();
+                foreach (var other in fighters)
+                    if (other.Stack.Targets(fighter.Id)) other.Stack.Clear();
+            }
             if (bodies.Length < active.Count) bodies = new FighterBody[active.Count];
 
             for (var a = 0; a < active.Count; a++)
@@ -219,6 +231,8 @@ namespace SquishyBump.Physics
                 {
                     bodies[a].RepeatDashImpactScale = RepeatScale(entries[a], entries[b].Id, bodies[a].Dashing, tick, fixedDeltaTime);
                     bodies[b].RepeatDashImpactScale = RepeatScale(entries[b], entries[a].Id, bodies[b].Dashing, tick, fixedDeltaTime);
+                    bodies[a].PushStackBonus = entries[a].Stack.Bonus(bodies[a].Class, entries[b].Id, tick, fixedDeltaTime);
+                    bodies[b].PushStackBonus = entries[b].Stack.Bonus(bodies[b].Class, entries[a].Id, tick, fixedDeltaTime);
                 }
                 if (!Resolve(ref bodies[a], ref bodies[b], balance, out var impulseA, out var impulseB, forceScale, dashHitScale)) continue;
                 if (impulseA >= balance.HitThreshold) hits.Add(new BodyHit(a, b, impulseA, KnockbackMass(bodies[b], bodies[a], balance)));
@@ -227,6 +241,10 @@ namespace SquishyBump.Physics
                 {
                     if (impulseA >= balance.HitThreshold && bodies[b].Dashing) RecordDashHit(entries[b], entries[a].Id, tick);
                     if (impulseB >= balance.HitThreshold && bodies[a].Dashing) RecordDashHit(entries[a], entries[b].Id, tick);
+                    if (impulseA >= balance.HitThreshold && !bodies[b].Dashing)
+                        entries[b].Stack.Record(bodies[b].Class, entries[a].Id, tick, fixedDeltaTime);
+                    if (impulseB >= balance.HitThreshold && !bodies[a].Dashing)
+                        entries[a].Stack.Record(bodies[a].Class, entries[b].Id, tick, fixedDeltaTime);
                 }
             }
         }
@@ -252,7 +270,8 @@ namespace SquishyBump.Physics
         private static float ImpactImpulse(ref FighterBody attacker, ulong targetId, BalanceProfile balance, float impulse,
             float forceScale, float dashHitScale)
         {
-            if (!attacker.Dashing) return impulse * (attacker.Class != null ? attacker.Class.PushImpactScale : 1f) * forceScale;
+            if (!attacker.Dashing)
+                return impulse * (attacker.Class != null ? attacker.Class.PushImpactScale : 1f) * (1f + attacker.PushStackBonus) * forceScale;
             if (attacker.RepayImpulse > 0f && attacker.Class != null)
             {
                 var repay = attacker.RepayImpulse;
@@ -264,7 +283,9 @@ namespace SquishyBump.Physics
             {
                 var maximum = attacker.Class.ChargedDashImpactImpulse;
                 var fullCharge = maximum * Mathf.Min(forceScale, 1f);
-                return Mathf.Lerp(Mathf.Min(quick * forceScale, fullCharge), fullCharge, attacker.DashCharge);
+                // Heavy's repeat scale is 1, so only Light's combo (D131) changes: its charged hit still doubles inside the window.
+                return Mathf.Lerp(Mathf.Min(quick * forceScale, fullCharge), fullCharge, attacker.DashCharge)
+                    * Mathf.Max(1f, attacker.RepeatDashImpactScale);
             }
             return quick * Mathf.Max(1f, attacker.RepeatDashImpactScale) * forceScale;
         }

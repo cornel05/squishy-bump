@@ -55,11 +55,6 @@ namespace SquishyBump.UI.Menus
             column.childControlWidth = column.childControlHeight = true;
             column.childForceExpandWidth = column.childForceExpandHeight = false;
             UiFactory.Button(stack, "Single Player", () => Show(levels));
-            UiFactory.Toggle(stack, "Rank (off: Survival)", settings.Rule == MatchRule.Rank, on =>
-            {
-                settings.Rule = on ? MatchRule.Rank : MatchRule.Survival;
-                settings.NotifyChanged();
-            });
             // Create Server hosts, then shows the page that holds the host status and Start match.
             UiFactory.Button(stack, "Create Server", () => { HostRequested?.Invoke(); Show(multiplayer); });
             UiFactory.Button(stack, "Find Server", () => Show(multiplayer));

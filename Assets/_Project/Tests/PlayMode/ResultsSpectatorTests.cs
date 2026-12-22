@@ -171,9 +171,12 @@ namespace SquishyBump.Tests.PlayMode
             yield return WaitFor(() => remoteMatch.ClientView.Buffer.Newest.HostTick > tick + 6);
             Assert.That(remoteMatch.Hud.BoardText, Is.EqualTo(app.Launcher.Match.Hud.BoardText));
             Assert.That(remoteMatch.Hud.BoardText.Split('\n')[0], Does.StartWith("1 Bear").And.Contain("17 pts - 1 lives"));
-            Assert.That(remoteMatch.GetComponentsInChildren<Text>().Single(t => t.name == "Board").text,
-                Is.EqualTo(app.Launcher.Match.GetComponentsInChildren<Text>().Single(t => t.name == "Board").text),
+            var remoteBoard = remoteMatch.GetComponentsInChildren<Text>().Single(t => t.name == "Board").text;
+            var hostBoard = app.Launcher.Match.GetComponentsInChildren<Text>().Single(t => t.name == "Board").text;
+            Assert.That(remoteBoard.Replace(" (YOU)", ""), Is.EqualTo(hostBoard.Replace(" (YOU)", "")),
                 "Màu nhân vật cũng phải khớp khi ID peer khác slot prefab.");
+            Assert.That(remoteBoard.Split('\n')[0], Does.EndWith(" (YOU)"), "Client đánh dấu hàng của chính mình.");
+            Assert.That(hostBoard.Split('\n')[1], Does.EndWith(" (YOU)"), "Host đánh dấu hàng của chính mình.");
             app.EventSink.Publish(MatchEvent.SessionResult(app.EventSink.NextEventId(), app.Tick, rows));
             yield return WaitFor(() => remoteOverlay.ResultText.Contains("17 pts - 1 lives"));
             Assert.That(remoteMatch.Hud.GetComponentsInChildren<Canvas>().Single(c => c.name == "Match HUD").enabled, Is.False,
@@ -203,6 +206,8 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(app.Launcher.Overlay.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("SPECTATING")), Is.False);
                 }
             }
+            // The camera watches the own ring-out to the end first (SB-106).
+            yield return WaitFor(() => camera.Follow != own.Motor.transform);
             Time.timeScale = 0;
             yield return null;
             var living = match.Fighters.Where(f => !f.Out).OrderBy(f => f.Id).ToArray();

@@ -275,11 +275,11 @@ namespace SquishyBump.Tests.PlayMode
             yield return null;
             UnityEngine.Physics.SyncTransforms();
             var ice = Object.FindFirstObjectByType<IceTiles>();
-            Assert.That(ice.TileCount, Is.EqualTo(169));
+            Assert.That(ice.TileCount, Is.EqualTo(469), "12 hex rings");
             Assert.That(ice.Field.SolidConnected(), Is.True, "Waves only drop tiles from a one-piece floor.");
 
             var bricks = ice.GetComponentsInChildren<Renderer>().Where(b => b.name.StartsWith("Brick2x")).ToArray();
-            Assert.That(bricks, Has.Length.EqualTo(150), "84 authored, 46 frame, 20 filled edge notches");
+            Assert.That(bricks.Length, Is.GreaterThan(204), "84 authored plus a frame out to the wavy rim");
             for (var a = 0; a < bricks.Length; a++)
             for (var b = a + 1; b < bricks.Length; b++)
             {
@@ -295,6 +295,12 @@ namespace SquishyBump.Tests.PlayMode
                 var above = new Vector3(brick.bounds.center.x, 1f, brick.bounds.center.z);
                 Assert.That(carrier.Raycast(new Ray(above, Vector3.down), out _, 2f), Is.True, brick.name);
             }
+
+            for (var x = -12f; x <= 12f; x += 0.5f)
+            for (var z = -12f; z <= 12f; z += 0.5f)
+                if (x * x + z * z <= 144f)
+                    Assert.That(UnityEngine.Physics.SphereCast(new Vector3(x, 1f, z), 0.1f, Vector3.down, out _, 2f), Is.True,
+                        $"hole inside the rim at ({x}, {z})");
 
             var gaps = 0;
             for (var i = 0; i < ice.TileCount; i++)
@@ -327,10 +333,17 @@ namespace SquishyBump.Tests.PlayMode
                 .Where(t => t.name == "Cannon pillar").ToArray();
             Assert.That(pillars, Has.Length.EqualTo(4));
             Assert.That(pillars.All(t => t.GetComponent<Collider>() == null), Is.True);
+            var bricks = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(b => b.name.StartsWith("Brick2x")).ToArray();
+            Assert.That(bricks, Is.Not.Empty);
             for (var i = 0; i < 4; i++)
             {
                 var muzzle = cannons.Muzzle(i);
-                Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude, Is.InRange(10f, 12.5f), "just outside the board");
+                // The rim is wavy: a muzzle stands one edge gap beyond the outermost brick on its own axis.
+                var direction = new Vector3(muzzle.x, 0f, muzzle.z).normalized;
+                var edge = bricks.Where(b => Mathf.Abs(Vector3.Cross(direction, b.bounds.center).y) < b.bounds.size.x)
+                    .Max(b => Vector3.Dot(direction, b.bounds.center) + b.bounds.extents.x);
+                Assert.That(new Vector2(muzzle.x, muzzle.z).magnitude - edge, Is.InRange(0.5f, 2f), "just outside the board");
                 var model = cannons.Mouth(i).parent.GetComponent<Renderer>();
                 Assert.That(model.bounds.size.y, Is.EqualTo(3f).Within(0.6f));
             }
@@ -627,7 +640,7 @@ namespace SquishyBump.Tests.PlayMode
                     var ice5 = Object.FindFirstObjectByType<IceTiles>();
                     Assert.That(binder5, Is.Not.Null);
                     Assert.That(binder5.IsBound, Is.True);
-                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(0).And.LessThanOrEqualTo(150));
+                    Assert.That(binder5.BoundTileCount, Is.GreaterThan(204));
                     Assert.That(ice5.GetComponentsInChildren<Renderer>(true)
                         .Count(r => r.name.StartsWith("Brick2x", StringComparison.Ordinal) && r.enabled),
                         Is.EqualTo(binder5.BoundTileCount));

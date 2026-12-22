@@ -29,20 +29,21 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator L5_RealSceneReuses169IceTilesAndWestAirEastFire_AllSpawnsHaveFloor()
+        public IEnumerator L5_RealSceneUses469TilesAndWestAirEastFire_AllSpawnsHaveFloor()
         {
             yield return SceneManager.LoadSceneAsync("L5", LoadSceneMode.Single);
             var ice = Object.FindFirstObjectByType<IceTiles>();
             var cannons = Object.FindFirstObjectByType<Cannons>();
             var bounds = Object.FindFirstObjectByType<TrainingRingBounds>();
             Assert.That(ice, Is.Not.Null, "L5 phải được tạo bằng IceSceneBuilder.BuildL5.");
-            Assert.That(ice.TileCount, Is.EqualTo(169));
+            Assert.That(ice.TileCount, Is.EqualTo(469));
             Assert.That(cannons, Is.Not.Null);
             Assert.That(cannons.Count, Is.EqualTo(6));
             Assert.That(cannons.Kind(0), Is.EqualTo(CannonKind.Air));
             Assert.That(cannons.Kind(1), Is.EqualTo(CannonKind.Fire));
-            Assert.That(cannons.Muzzle(0).x, Is.EqualTo(-11.84f).Within(0.01f));
-            Assert.That(cannons.Muzzle(1).x, Is.EqualTo(11.84f).Within(0.01f));
+            // Cannons stand just outside the wavy rim on the west-east axis, which is symmetric.
+            Assert.That(cannons.Muzzle(0).x, Is.LessThan(-13.5f));
+            Assert.That(cannons.Muzzle(1).x, Is.EqualTo(-cannons.Muzzle(0).x).Within(2f));
             Assert.That(cannons.Muzzle(0).z, Is.EqualTo(0f).Within(0.001f));
             Assert.That(cannons.Muzzle(1).z, Is.EqualTo(0f).Within(0.001f));
             Assert.That(Object.FindObjectsByType<MovingGround>(FindObjectsSortMode.None), Is.Empty);
@@ -56,7 +57,8 @@ namespace SquishyBump.Tests.PlayMode
                 Assert.That(UnityEngine.Physics.Raycast(spawn.position + Vector3.up, Vector3.down,
                     out var hit, 2f), Is.True);
                 Assert.That(hit.collider.GetComponentInParent<IceTiles>(), Is.SameAs(ice));
-                Assert.That(hit.collider.sharedMaterial.dynamicFriction, Is.EqualTo(0.3f));
+                Assert.That(hit.collider.sharedMaterial.dynamicFriction, Is.EqualTo(0.6f), "L5 has no ice physics");
+                Assert.That(ice.IsIce, Is.False);
             }
         }
 

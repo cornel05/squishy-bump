@@ -13,10 +13,11 @@ MonoBehaviour:
   m_Name: D1
   m_EditorClassIdentifier: SquishyBump.Core::SquishyBump.Core.BotProfile
   tier: 1
-  decisionRateHz: 4
+  decisionRateHz: 5
   reactionDelaySeconds: 0.5
-  aimNoiseDegrees: 25
+  aimNoiseDegrees: 30
   chargeAlignmentDegrees: 35
+  chargeRangeMeters: 3.5
   targetLeadSeconds: 0
   edgeMarginMeters: 0.5
   speedFactor: 0.85

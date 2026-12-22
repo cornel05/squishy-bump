@@ -64,6 +64,8 @@ namespace SquishyBump.Tests.PlayMode
             command = new InputCommand(3, Vector2.up, false, false, 0);
             yield return WaitFor(() => session.Flow.Step == TutorialStep.LightDash);
             Assert.That(session.Player.name, Does.StartWith("Chick"));
+            var panelText = Object.FindFirstObjectByType<SquishyBump.UI.TutorialPanel>();
+            Assert.That(panelText.PromptText, Does.StartWith("4/5").And.Contain("Hold Shift to charge"));
             Assert.That(session.Toy.gameObject.activeSelf, Is.False);
             Assert.That(session.DashTarget.name, Does.StartWith("Penguin"));
             Assert.That(session.DashTarget.gameObject.activeSelf, Is.True);
@@ -72,7 +74,10 @@ namespace SquishyBump.Tests.PlayMode
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             var targetStart = session.DashTarget.transform.position.z;
+            // Light now charges like Heavy did (D131): press starts the charge, release launches.
             command = new InputCommand(4, Vector2.zero, false, true, 0);
+            yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
+            command = default;
             yield return WaitFor(() => session.DashTarget.transform.position.z > targetStart + 0.15f);
             Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.LightDash));
             var tutorialPanel = Object.FindFirstObjectByType<SquishyBump.UI.TutorialPanel>();
@@ -80,36 +85,12 @@ namespace SquishyBump.Tests.PlayMode
             command = default;
             yield return WaitFor(() => session.Player.DashReady);
             command = new InputCommand(5, Vector2.zero, false, true, 0);
-            yield return WaitFor(() => session.Flow.Step == TutorialStep.HeavyDash);
-            Assert.That(session.Player.name, Does.StartWith("Bear"));
-            yield return new WaitForFixedUpdate();
-            Assert.That(session.Player.DashChargeProgress, Is.LessThan(0f), "Holding Shift from Light must not charge Bear.");
-
-            command = default;
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-            command = new InputCommand(5, Vector2.zero, false, true, 0);
             yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
             command = default;
-            yield return WaitFor(() => session.Player.IsDashing);
-            yield return WaitFor(() => !session.Player.IsDashing);
-            Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.HeavyDash));
-
-            yield return WaitFor(() => session.Player.DashReady);
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-            command = new InputCommand(6, Vector2.zero, false, true, 0);
-            yield return WaitFor(() => session.Player.DashChargeProgress >= 0f);
-            session.Player.Stun(0.3f);
-            command = default;
-            yield return WaitFor(() => !session.Player.IsStunned);
-            Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.HeavyDash));
-
-            command = new InputCommand(7, Vector2.zero, false, true, 0);
-            yield return WaitFor(() => session.Player.DashChargeProgress >= 1f);
-            command = default;
+            // Heavy has no dash (D129): the Heavy practice step is skipped, so Cat follows Chick.
             yield return WaitFor(() => session.Flow.Step == TutorialStep.NormalDash);
             Assert.That(session.Player.name, Does.StartWith("Cat"));
+            Assert.That(tutorialPanel.PromptText, Does.StartWith("5/5").And.Contain("no dash").And.Contain("+30%"));
             yield return WaitFor(() => session.Player.IsStunned);
             yield return WaitFor(() => tutorialPanel.FeedbackText.StartsWith("Repay ready"));
             yield return new WaitForFixedUpdate();

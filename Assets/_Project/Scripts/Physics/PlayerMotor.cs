@@ -72,7 +72,7 @@ namespace SquishyBump.Physics
 
         public bool IsDashing => state.DashStateTicks > 0;
         public bool IsStunned => state.StunTicks > 0;
-        public bool DashReady => DashCharges > 0 && !IsPreparingDash;
+        public bool DashReady => fighterClass.HasDash && DashCharges > 0 && !IsPreparingDash;
         public bool IsPreparingDash => state.DashWindupTicks > 0;
         public int DashCharges => fighterClass.DashCapacity > 1
             ? fighterClass.DashCapacity - state.SpentDashCharges : state.DashCooldownTicks == 0 ? 1 : 0;
@@ -126,6 +126,14 @@ namespace SquishyBump.Physics
                 frictionCombine = PhysicsMaterialCombine.Minimum,
                 bounceCombine = PhysicsMaterialCombine.Minimum,
             };
+        }
+
+        // A Rigidbody keeps its velocity across deactivation and ignores writes while off: drop it on return.
+        private void OnEnable()
+        {
+            if (body.isKinematic) return;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
         }
 
         public void Configure(BalanceProfile balanceProfile, ClassProfile classProfile)
@@ -228,7 +236,9 @@ namespace SquishyBump.Physics
             var chargeDash = fighter.DashChargeSeconds > 0f;
             var charge = 0f;
             var windup = fighter.DashWindupSeconds > 0f;
-            if (pressedDash && !chargeDash) s.DashBufferTicks = pressLife;
+            // A dash press stays valid for the buffer window, so one that lands just before the cooldown, stun or landing
+            // ends still counts (D131). The jump keeps its own one-tick press.
+            if (pressedDash) s.DashBufferTicks = Mathf.Max(1, Mathf.RoundToInt(balance.StunInputBufferSeconds / dt));
             s.JumpHeld = command.Jump;
             s.DashHeld = command.Dash;
             if (ground.Grounded) s.AirDashUsed = false;
@@ -245,17 +255,19 @@ namespace SquishyBump.Physics
 
             var hasDash = fighter.DashCapacity > 1
                 ? s.SpentDashCharges < fighter.DashCapacity : s.DashCooldownTicks == 0;
-            var canDash = !stunned && hasDash && (ground.Grounded || !s.AirDashUsed);
+            var canDash = fighter.HasDash && !stunned && hasDash && (ground.Grounded || !s.AirDashUsed);
             var launch = canDash && s.DashBufferTicks > 0;
             if (chargeDash)
             {
                 var requiredTicks = Mathf.CeilToInt(fighter.DashChargeSeconds / dt);
-                if (!canDash || !ground.Grounded || jumped)
-                    s.DashPending = false;
-                else if (pressedDash)
+                // A charge may start in the air too (the once-per-airtime rule is in canDash) and survives a lost ground
+                // contact, so a release is never thrown away (D131).
+                if (s.DashPending && (!canDash || jumped)) s.DashPending = false;
+                if (!s.DashPending && s.DashBufferTicks > 0 && canDash && !jumped)
                 {
                     s.DashPending = true;
                     s.DashChargeTicks = 0;
+                    s.DashBufferTicks = 0;
                 }
                 else if (s.DashPending && command.Dash)
                     s.DashChargeTicks = Mathf.Min(s.DashChargeTicks + 1, requiredTicks);
@@ -314,7 +326,8 @@ namespace SquishyBump.Physics
                 s.DashBufferTicks = 0;
             }
 
-            if (s.DashPending || s.DashWindupTicks > 0) steer = Vector3.zero;
+            // Only a held charge plants the fighter; the short Normal windup keeps its run so the dash does not stutter (D126).
+            if (s.DashPending) steer = Vector3.zero;
             // A dash is committed: steering elsewhere must not cancel its momentum on the last tick.
             else if (s.DashStateTicks > 0 && s.FixedDashDirection != Vector3.zero && steer != Vector3.zero)
                 steer = s.FixedDashDirection;
@@ -330,7 +343,12 @@ namespace SquishyBump.Physics
                 // PhysX can change the launch speed during contact. End the forward boost
                 // while preserving lateral motion and knockback that interrupts the dash.
                 if (s.DashStateTicks == 1 && !stunned && Vector3.Dot(horizontal, s.FixedDashDirection) > 0f)
-                    horizontal += Vector3.Project(target - horizontal, s.FixedDashDirection);
+                {
+                    // The dash ends with a brake, below run speed for classes with an exit scale (D128).
+                    var exit = new Vector3(surface.x, 0f, surface.z)
+                        + (fighter.MaxSpeed * speedScale * fighter.DashExitSpeedScale) * steer;
+                    horizontal += Vector3.Project(exit - horizontal, s.FixedDashDirection);
+                }
                 else horizontal = Traction(horizontal, target, maxAcceleration * speedScale * dt);
             }
             s.Velocity = new Vector3(horizontal.x, s.Velocity.y, horizontal.z);

@@ -15,6 +15,8 @@ namespace SquishyBump.Hazards
     {
         // Detection skin around a box: a fruit resting against it still counts as touching.
         private const float ContactSkinMeters = 0.05f;
+        // Where the turning arrows sit on the disc, as a fraction of its radius.
+        private const float ArrowRadiusFraction = 0.6f;
 
         [SerializeField] private BalanceProfile balance;
         [SerializeField] private HazardProfile hazards;
@@ -36,6 +38,8 @@ namespace SquishyBump.Hazards
         private IGameEventSink sink;
         private IFighterPhysics fighters;
         private int announcedReversal;
+        private RingDrop ringDrop;
+        private bool fellOnce;
 
         public Rigidbody Turntable => turntable;
         public Rigidbody Ring => ring;
@@ -50,6 +54,12 @@ namespace SquishyBump.Hazards
             centerObstaclesOnRing = true;
             obstacleStartAngle = startAngle;
         }
+
+        /// <summary>H01 on this floor: the boxes fall with the band they ride, the arrows with theirs.</summary>
+        public void SetRingDrop(RingDrop drop) => ringDrop = drop;
+
+        private float BandDropSeconds(float radius) => ringDrop.DropSeconds(Mathf.Clamp(
+            Mathf.FloorToInt((ringDrop.OuterRadius - radius) / ringDrop.BandWidth), 0, ringDrop.BandCount - 1));
 
         public float ObstacleRadius => centerObstaclesOnRing
             ? (hazards.TurntableRadius + hazards.ObstacleRingOuterRadius) * 0.5f
@@ -97,7 +107,7 @@ namespace SquishyBump.Hazards
                 var arrow = new GameObject($"Arrow {i}").transform;
                 arrow.SetParent(turntable.transform, false);
                 var dir = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
-                arrow.localPosition = dir * (hazards.TurntableRadius * 0.6f) + Vector3.up * 0.012f;
+                arrow.localPosition = dir * (hazards.TurntableRadius * ArrowRadiusFraction) + Vector3.up * 0.012f;
                 arrow.localRotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir));
                 arrowRoots.Add(arrow);
                 AddArrowPart(arrow, new Vector3(0.11f, 0.012f, 0.52f), new Vector3(-0.15f, 0f, -0.05f), Quaternion.Euler(0f, 35f, 0f));
@@ -178,6 +188,7 @@ namespace SquishyBump.Hazards
             }
             foreach (var box in boxes)
             {
+                if (!box.enabled) continue; // fell with its ring band
                 var center = box.transform.TransformPoint(box.center);
                 var size = Vector3.Scale(box.size, box.transform.lossyScale) * 0.5f;
                 var top = box.bounds.max.y - transform.position.y; // art-fitted boxes can be taller than the jump apex
@@ -231,6 +242,26 @@ namespace SquishyBump.Hazards
                 var travel = Vector3.Cross(Vector3.up, dir) * (backwards ? -1f : 1f);
                 arrowRoots[i].localRotation = Quaternion.LookRotation(travel);
             }
+            if (ringDrop != null) PoseFall(t);
+        }
+
+        private void PoseFall(float t)
+        {
+            var arrowsGone = t >= BandDropSeconds(hazards.TurntableRadius * ArrowRadiusFraction);
+            foreach (var root in arrowRoots) root.gameObject.SetActive(!arrowsGone);
+
+            var fall = t - BandDropSeconds(ObstacleRadius);
+            if (fall <= 0f && !fellOnce) return;
+            fellOnce = fall > 0f;
+            var drop = fall > 0f ? 0.5f * balance.Gravity * fall * fall : 0f;
+            foreach (var box in boxes)
+            {
+                var at = box.transform.localPosition;
+                var y = hazards.ObstacleBoxSize.y * 0.5f - drop;
+                box.transform.localPosition = new Vector3(at.x, y, at.z);
+                box.enabled = fall <= 0f;
+                box.gameObject.SetActive(y > balance.KillPlaneY);
+            }
         }
 
         private void HitFighters(int tick, float dt)
@@ -240,6 +271,7 @@ namespace SquishyBump.Hazards
             for (var b = 0; b < boxes.Count; b++)
             {
                 var box = boxes[b];
+                if (!box.enabled) continue;
                 var t = box.transform;
                 var half = Vector3.Scale(t.lossyScale, box.size) * 0.5f + Vector3.one * ContactSkinMeters;
                 var count = UnityEngine.Physics.OverlapBoxNonAlloc(t.position, half, overlaps, t.rotation, ~0,

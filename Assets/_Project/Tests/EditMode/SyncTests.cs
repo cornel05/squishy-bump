@@ -222,6 +222,19 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
+        public void Floats_RoundTrip_AndRejectMalformed()
+        {
+            var poses = new[] { new Vector3(1.5f, -20f, 90f), new Vector3(-18f, 3f, 0f) };
+            var data = SyncCodec.WriteFloats(poses);
+            var read = new List<Vector3>();
+            Assert.That(SyncCodec.TryReadFloats(data, read), Is.True);
+            Assert.That(read, Is.EqualTo(poses));
+            data[0] = 3;
+            Assert.That(SyncCodec.TryReadFloats(data, read), Is.False);
+            Assert.That(SyncCodec.TryReadFloats(SyncCodec.WriteFloats(new[] { new Vector3(float.NaN, 0f, 0f) }), read), Is.False);
+        }
+
+        [Test]
         public void Buffer_IgnoresStaleSnapshots()
         {
             var buffer = new SnapshotBuffer(1f / 60f, 0.1f);

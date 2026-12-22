@@ -41,6 +41,56 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator RingDrop_BlocksAreDockedOutsideThenFallAndBoxesFallWithTheirBand()
+        {
+            var balance = AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Root}/Data/Balance/BalanceProfile.asset");
+            var hazards = AssetDatabase.LoadAssetAtPath<HazardProfile>($"{Root}/Data/Hazards/HazardProfile.asset");
+            var level = AssetDatabase.LoadAssetAtPath<LevelDefinition>($"{Root}/Data/Levels/L2.asset");
+            Assert.That(level.CrumbleSeconds, Is.Not.Empty, "L2 has a ring drop");
+            root = new GameObject("L2 hazards");
+            root.SetActive(false);
+            var ground = root.AddComponent<MovingGround>();
+            Set(ground, ("balance", balance), ("hazards", hazards));
+            var pushers = root.AddComponent<PusherBlocks>();
+            Set(pushers, ("balance", balance), ("hazards", hazards), ("ground", ground));
+            var drop = root.AddComponent<RingDrop>();
+            drop.Configure(balance, hazards, level.ArenaRadiusMeters, level.ArenaRadiusMeters / balance.RingDropSeconds.Count,
+                level.CrumbleSeconds);
+            root.SetActive(true);
+            ground.SetRingDrop(drop);
+            pushers.SetRingDrop(drop);
+            pushers.Bind(new Sink(), null);
+
+            var dt = Time.fixedDeltaTime;
+            var dropTick = Mathf.RoundToInt(level.CrumbleSeconds[0] / dt);
+            Time.timeScale = 20f;
+            for (var tick = 1; tick < dropTick; tick++)
+            {
+                yield return new WaitForFixedUpdate();
+                ground.StepOnHost(tick, (uint)tick, dt);
+                pushers.StepOnHost(tick, (uint)tick, dt);
+            }
+
+            for (var i = 0; i < pushers.Count; i++)
+            {
+                Assert.That(pushers.IsMoving(i), Is.False, $"block {i} is still sliding when the ring drops");
+                Assert.That(Mathf.Abs(pushers.BlockPosition(i).x), Is.GreaterThan(level.ArenaRadiusMeters), $"block {i}");
+            }
+            foreach (var box in ground.Boxes) Assert.That(box.enabled, Is.True, "boxes work until their band drops");
+
+            for (var tick = dropTick; tick <= dropTick + Mathf.RoundToInt(3f / dt); tick++)
+            {
+                yield return new WaitForFixedUpdate();
+                ground.StepOnHost(tick, (uint)tick, dt);
+                pushers.StepOnHost(tick, (uint)tick, dt);
+            }
+
+            for (var i = 0; i < pushers.Count; i++)
+                Assert.That(pushers.GetBlockCollider(i).enabled, Is.False, $"block {i} fell");
+            foreach (var box in ground.Boxes) Assert.That(box.enabled, Is.False, "box fell with its band");
+        }
+
+        [UnityTest]
         public IEnumerator Pushers_DepartByTheRulesAndNeverMeetABox()
         {
             var balance = AssetDatabase.LoadAssetAtPath<BalanceProfile>($"{Root}/Data/Balance/BalanceProfile.asset");

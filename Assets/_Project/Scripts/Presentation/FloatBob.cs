@@ -21,6 +21,19 @@ namespace SquishyBump.Presentation
         private Renderer water;          // none: bob in place
         private Vector3 centre, velocity; // the float seen from above, flat on the floor plane
         private float radius;
+        private bool follower;           // client: the host's path replaces the local drift
+        private Vector3 target;          // host pose: x, z, yaw degrees
+        private const float FollowRate = 12f;
+
+        /// <summary>Flat centre (x, z) and yaw, the pose the host replicates (D127).</summary>
+        public Vector3 Pose => new Vector3(centre.x, centre.z, transform.eulerAngles.y);
+
+        /// <summary>Client: stop drifting locally and glide to the host's pose. Bobbing stays local.</summary>
+        public void Follow(Vector3 hostPose)
+        {
+            follower = true;
+            target = hostPose;
+        }
 
         public void Configure(float bobAmplitude, float bobSpeed, float spinDegreesPerSecond, float phaseOffset)
         {
@@ -48,11 +61,24 @@ namespace SquishyBump.Presentation
         {
             // A long frame must not carry a float past an obstacle.
             var dt = Mathf.Min(Time.deltaTime, 0.1f);
-            transform.RotateAround(water != null ? centre : transform.position, Vector3.up, spinDegPerSec * dt);
-            if (water != null) Drift(dt);
+            if (follower && water != null) Glide(dt);
+            else
+            {
+                transform.RotateAround(water != null ? centre : transform.position, Vector3.up, spinDegPerSec * dt);
+                if (water != null) Drift(dt);
+            }
             var local = transform.localPosition;
             local.y = baseLocalY + Mathf.Sin(Time.time * speed + phase) * amplitude;
             transform.localPosition = local;
+        }
+
+        private void Glide(float dt)
+        {
+            var blend = 1f - Mathf.Exp(-FollowRate * dt);
+            transform.RotateAround(centre, Vector3.up, Mathf.DeltaAngle(transform.eulerAngles.y, target.z) * blend);
+            var next = Vector3.Lerp(centre, new Vector3(target.x, 0f, target.y), blend);
+            transform.position += next - centre;
+            centre = next;
         }
 
         private void Drift(float dt)

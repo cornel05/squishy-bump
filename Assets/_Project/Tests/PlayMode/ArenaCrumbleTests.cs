@@ -32,6 +32,10 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(remaining, Is.GreaterThan(level.GoldenCentreRingRadius));
             Assert.That(HasFloor((remaining + radius) * 0.5f, 37f), Is.True, "outer floor before the drops");
 
+            var cannons = Object.FindFirstObjectByType<Cannons>();
+            Assert.That(cannons.StopSeconds, Is.EqualTo(level.CrumbleSeconds[level.CrumbleSeconds.Count - 2]),
+                "the last two drops are fought without cannon fire");
+
             var dt = Time.fixedDeltaTime;
             var last = Mathf.RoundToInt(level.CrumbleSeconds[level.CrumbleSeconds.Count - 1] / dt);
             drop.StepOnHost(last, (uint)last, dt);
@@ -57,6 +61,32 @@ namespace SquishyBump.Tests.PlayMode
                     Assert.That(new Vector2(at.x, at.z).magnitude, Is.LessThan(remaining + 0.1f), $"{art.name} still wide");
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator L2_AllDrops_LeaveOnlyTheCentreOfTheTurntable()
+        {
+            SceneManager.LoadScene("L2");
+            yield return null;
+            var level = Load<LevelDefinition>("Levels/L2");
+            var balance = Load<BalanceProfile>("Balance/BalanceProfile");
+            var radius = level.ArenaRadiusMeters;
+            var drop = ArenaCrumble.Create(SceneManager.GetActiveScene(), balance,
+                Load<HazardProfile>("Hazards/HazardProfile"), Vector3.zero, radius, level.CrumbleSeconds);
+            yield return null;
+            yield return new WaitForFixedUpdate();
+            var remaining = drop.RadiusAfterWarned(balance.TimeLimitSeconds);
+            Assert.That(HasFloor(radius - 0.5f, 37f), Is.True, "ring floor before the drops");
+            Assert.That(HasFloor(2f, 37f), Is.True, "turntable floor before the drops");
+
+            var dt = Time.fixedDeltaTime;
+            var last = Mathf.RoundToInt(level.CrumbleSeconds[level.CrumbleSeconds.Count - 1] / dt);
+            drop.StepOnHost(last, (uint)last, dt);
+            drop.StepOnHost(last + 1, (uint)last + 1, dt);
+            yield return new WaitForSeconds(3.3f);
+            for (var angle = 7f; angle < 360f; angle += 30f)
+                Assert.That(HasFloor(remaining + 1.5f, angle), Is.False, $"floor left at {angle}°");
+            Assert.That(HasFloor(1f, 37f), Is.True, "centre floor");
         }
 
         private static bool HasFloor(float radius, float degrees)

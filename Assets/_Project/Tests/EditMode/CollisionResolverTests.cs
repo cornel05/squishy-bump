@@ -32,19 +32,19 @@ namespace SquishyBump.Tests.EditMode
         static void AssertWithinPercent(float actual, float expected) =>
             Assert.That(actual, Is.EqualTo(expected).Within(Mathf.Abs(expected) * Tolerance));
 
-        [TestCase(6f, 1f, 175f)]
-        [TestCase(20f, 1f, 175f)]
-        [TestCase(6f, 1.15f, 175f)]
-        [TestCase(6f, 0.8f, 140f)]
-        public void HeavyChargedDash_InterpolatesFromQuickImpactUpToFullCharge(float closingSpeed, float forceScale, float fullImpact)
+        [TestCase(6f, 1f, 100f)]
+        [TestCase(20f, 1f, 100f)]
+        [TestCase(6f, 1.15f, 100f)]
+        [TestCase(6f, 0.8f, 80f)]
+        public void LightChargedDash_InterpolatesFromQuickImpactUpToFullCharge(float closingSpeed, float forceScale, float fullImpact)
         {
-            var heavy = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Heavy.asset");
-            var attacker = Body("Heavy", 0f, closingSpeed, true);
-            attacker.Class = heavy;
+            var light = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Light.asset");
+            var attacker = Body("Light", 0f, closingSpeed, true);
+            attacker.Class = light;
             var receiver = Body("Normal", 1f, 0f);
-            receiver.Position = attacker.Position + Vector3.right;
+            receiver.Position = attacker.Position + Vector3.right * 0.9f;
             var collisionImpulse = (1f + Balance.Restitution) * closingSpeed / (1f / attacker.Mass + 1f / receiver.Mass);
-            var quickImpact = Mathf.Min(collisionImpulse * heavy.DashImpactScale * Balance.DashBonus * forceScale, fullImpact);
+            var quickImpact = Mathf.Min(collisionImpulse * light.DashImpactScale * Balance.DashBonus * forceScale, fullImpact);
             foreach (var charge in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
                 var dash = attacker;

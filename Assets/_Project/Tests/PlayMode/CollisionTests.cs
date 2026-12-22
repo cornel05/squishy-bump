@@ -73,6 +73,7 @@ namespace SquishyBump.Tests.PlayMode
             normal.position = new Vector3(0.8f, 0.45f, 0f);
             UnityEngine.Physics.SyncTransforms();
             lightMotor.Step(new InputCommand(0, Vector2.right, false, true, 0f), dt);
+            lightMotor.Step(new InputCommand(0, Vector2.right, false, false, 0f), dt); // release launches Light (D131)
             resolver.Step(dt);
             Assert.That(received, Is.GreaterThan(0f));
 
@@ -85,8 +86,7 @@ namespace SquishyBump.Tests.PlayMode
             normal.position = new Vector3(0.8f, 0.45f, 0f);
             light.linearVelocity = normal.linearVelocity = Vector3.zero;
             normalMotor.Step(new InputCommand(0, Vector2.left, false, true, 0f), dt);
-            for (var tick = 0; tick < 12; tick++) normalMotor.Step(default, dt);
-            Assert.That(normalMotor.IsDashing, Is.True);
+            Assert.That(normalMotor.IsDashing, Is.True, "Normal dashes at once (D131)");
             resolver.Step(dt);
             Assert.That(returned, Is.EqualTo(received * 1.5f).Within(0.01f));
             yield return null;
@@ -118,6 +118,7 @@ namespace SquishyBump.Tests.PlayMode
                 UnityEngine.Physics.SyncTransforms();
                 motor.Step(default, Time.fixedDeltaTime);
                 motor.Step(new InputCommand(0, Vector2.right, false, true, 0f), Time.fixedDeltaTime);
+                motor.Step(new InputCommand(0, Vector2.right, false, false, 0f), Time.fixedDeltaTime);
                 light.linearVelocity = Vector3.right * 7f;
                 resolver.Step(Time.fixedDeltaTime);
                 if (dash == 0)
@@ -179,9 +180,10 @@ namespace SquishyBump.Tests.PlayMode
                         }
                     }
                     Assert.That(speeds[2], Is.GreaterThan(speeds[1]));
-                    if (!moving) Assert.That(travel[0], Is.EqualTo(3.5f).Within(0.015f));
-                    if (!moving) Assert.That(travel[1], Is.EqualTo(2f).Within(0.015f));
-                    if (!moving) Assert.That(travel[2], Is.EqualTo(2.2f).Within(0.015f));
+                    // Heavy has no dash (D129); Normal's quick dash and Light's full charge fix the other two.
+                    if (!moving) Assert.That(travel[0], Is.Zero);
+                    if (!moving) Assert.That(travel[1], Is.EqualTo(classes[1].QuickDashDistance).Within(0.015f));
+                    if (!moving) Assert.That(travel[2], Is.EqualTo(classes[2].ChargedDashDistance).Within(0.015f));
                     Debug.Log($"WEIGHT_DASH {level} running={moving} Heavy/Normal/Light={travel[0]:F2}/{travel[1]:F2}/{travel[2]:F2} m");
                 }
 
@@ -208,57 +210,10 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Map1Sand_HeavyDashAndNormalPushTravelFurther()
+        public IEnumerator Map1Sand_NormalPushTravelsFurther()
         {
             Object.DontDestroyOnLoad(resolver.gameObject);
             yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("L1");
-
-            var heavy = Spawn(1, "Bear", -3f, 0f);
-            var heavyMotor = heavy.GetComponent<PlayerMotor>();
-            var heavyRadius = heavy.GetComponent<SphereCollider>().radius;
-            heavy.position = new Vector3(-3f, heavyRadius + 0.015f, 0f);
-            heavy.useGravity = true;
-            UnityEngine.Physics.SyncTransforms();
-            heavyMotor.Step(default, Time.fixedDeltaTime);
-            Assert.That(heavyMotor.Grounded, Is.True);
-            for (var tick = 0; tick <= Mathf.CeilToInt(heavyMotor.Class.DashChargeSeconds / Time.fixedDeltaTime); tick++)
-                heavyMotor.Step(new InputCommand(0, Vector2.zero, false, true, 0), Time.fixedDeltaTime);
-            heavyMotor.Step(new InputCommand(0, Vector2.zero, false, false, 0), Time.fixedDeltaTime);
-            while (heavyMotor.IsDashing)
-            {
-                yield return new WaitForFixedUpdate();
-                heavyMotor.Step(default, Time.fixedDeltaTime);
-            }
-            Assert.That(heavy.position.z, Is.EqualTo(3.5f).Within(0.015f));
-            for (var tick = 0; tick < 12; tick++)
-            {
-                yield return new WaitForFixedUpdate();
-                heavyMotor.Step(default, Time.fixedDeltaTime);
-            }
-            Assert.That(heavy.position.z, Is.EqualTo(3.5f).Within(0.015f), "The dash leaves no extra slide.");
-            Debug.Log($"MAP1_HEAVY_DASH travel={heavy.position.z:F2}");
-            heavyMotor.ResetForRespawn(new Vector3(-3f, heavyRadius + 0.015f, -5.5f));
-            var forward = new InputCommand(0, Vector2.up, false, false, 0);
-            for (var tick = 0; tick < 40; tick++)
-            {
-                heavyMotor.Step(forward, Time.fixedDeltaTime);
-                yield return new WaitForFixedUpdate();
-            }
-            var runSpeed = heavy.linearVelocity.z;
-            var dashStart = heavy.position.z;
-            for (var tick = 0; tick <= Mathf.CeilToInt(heavyMotor.Class.DashChargeSeconds / Time.fixedDeltaTime); tick++)
-                heavyMotor.Step(new InputCommand(0, Vector2.up, false, true, 0), Time.fixedDeltaTime);
-            heavyMotor.Step(new InputCommand(0, Vector2.up, false, false, 0), Time.fixedDeltaTime);
-            for (var tick = 0; tick < 40; tick++)
-            {
-                yield return new WaitForFixedUpdate();
-                heavyMotor.Step(forward, Time.fixedDeltaTime);
-            }
-            var extra = heavy.position.z - dashStart - runSpeed * 40f * Time.fixedDeltaTime;
-            Assert.That(extra, Is.GreaterThan(0f));
-            Debug.Log($"MAP1_HEAVY_DASH runningExtra={extra:F2}");
-
-            resolver.Unregister(1);
 
             var striker = Spawn(2, "Penguin", -2f, 0f);
             var receiver = Spawn(3, "Penguin", 0f, 0f);
@@ -272,7 +227,7 @@ namespace SquishyBump.Tests.PlayMode
             Assert.That(motor.Grounded, Is.True);
             striker.linearVelocity = Vector3.right * 6f;
             resolver.Step(Time.fixedDeltaTime);
-            Assert.That(receiver.linearVelocity.x, Is.EqualTo(6.9f).Within(0.01f));
+            Assert.That(receiver.linearVelocity.x, Is.EqualTo(6.3f).Within(0.01f));
             var start = receiver.position.x;
             for (var tick = 0; tick < 60; tick++)
             {
@@ -289,7 +244,6 @@ namespace SquishyBump.Tests.PlayMode
         {
             var profiles = new[] { "Heavy", "Normal", "Light" }
                 .Select(name => AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Root}/Data/Classes/{name}.asset")).ToArray();
-            Assert.That(profiles[2].PushImpactScale, Is.GreaterThan(profiles[0].PushImpactScale));
             Assert.That(profiles[2].PushImpactScale, Is.GreaterThan(profiles[1].PushImpactScale));
             foreach (var target in profiles)
             {
@@ -317,8 +271,8 @@ namespace SquishyBump.Tests.PlayMode
 
             resolver.Step(Time.fixedDeltaTime);
 
-            Assert.That(a.linearVelocity.x, Is.EqualTo(-4.2f).Within(0.08f));
-            Assert.That(b.linearVelocity.x, Is.EqualTo(6.2f).Within(0.12f));
+            Assert.That(a.linearVelocity.x, Is.EqualTo(-3.4f).Within(0.08f));
+            Assert.That(b.linearVelocity.x, Is.EqualTo(5.4f).Within(0.12f));
             Assert.That(hits, Has.Count.EqualTo(2));
             Assert.That(a.GetComponent<PlayerMotor>().IsStunned, Is.True);
         }

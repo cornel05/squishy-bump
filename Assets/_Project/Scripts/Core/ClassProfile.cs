@@ -14,6 +14,15 @@ namespace SquishyBump.Core
         [Tooltip("Traction factor c in a_max = c·μ·g.")]
         [SerializeField] private float traction;
 
+        [Tooltip("False for a class with no dash at all: Shift does nothing and no dash bar shows (Heavy, D129).")]
+        [SerializeField] private bool hasDash = true;
+        [Tooltip("Non-dash push stack (D129): each landed push on the same target inside the window adds this much impact.")]
+        [SerializeField, Min(0f)] private float pushStackStep;
+        [Tooltip("Largest total bonus the push stack can reach (0.3 = +30%).")]
+        [SerializeField, Min(0f)] private float pushStackMax;
+        [Tooltip("Seconds after a landed push in which the next push on the same target still stacks.")]
+        [SerializeField, Min(0f)] private float pushStackWindowSeconds;
+
         [SerializeField, Min(0f)] private float dashLaunchScale = 1f;
         [SerializeField, Min(0f)] private float dashImpactScale = 1f;
         [SerializeField, Min(0f)] private float pushImpactScale = 1f;
@@ -30,7 +39,12 @@ namespace SquishyBump.Core
         [SerializeField, Min(0f)] private float chargedDashDistance;
         [SerializeField, Min(0f)] private float chargedDashSpeed;
         [SerializeField, Min(0f)] private float chargedDashImpactImpulse;
+        [SerializeField, Range(0f, 1f)] private float dashExitSpeedScale = 1f;
 
+        public bool HasDash => hasDash;
+        public float PushStackStep => pushStackStep;
+        public float PushStackMax => pushStackMax;
+        public float PushStackWindowSeconds => pushStackWindowSeconds;
         public float DashChargeSeconds => dashChargeSeconds;
         public float DashCooldownOverrideSeconds => dashCooldownOverrideSeconds;
         public int DashCapacity => Mathf.Max(1, dashCapacity);
@@ -43,6 +57,7 @@ namespace SquishyBump.Core
         public float ChargedDashDistance => chargedDashDistance;
         public float ChargedDashSpeed => chargedDashSpeed;
         public float ChargedDashImpactImpulse => chargedDashImpactImpulse;
+        public float DashExitSpeedScale => dashExitSpeedScale;
         public float DashLaunchScale => dashLaunchScale;
         public float DashImpactScale => dashImpactScale;
         public float PushImpactScale => pushImpactScale;
