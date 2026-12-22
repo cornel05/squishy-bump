@@ -76,10 +76,26 @@ namespace SquishyBump.Presentation
         [Tooltip("Client bumps: smallest impulse (N·s) that makes a sound.")]
         [SerializeField] private float clientBumpMinImpulse = 20f;
 
+        [Header("Charge smoke (D142): x at the start of a dash charge, y at full charge")]
+        [Tooltip("Seconds between two pairs of puffs.")]
+        [SerializeField] private Vector2 chargePuffSeconds = new(0.05f, 0.035f);
+        [Tooltip("Puff size in fighter radii.")]
+        [SerializeField] private Vector2 chargePuffSize = new(1.2f, 1.4f);
+        [Tooltip("Speed away from the dash direction, fighter radii per second.")]
+        [SerializeField] private Vector2 chargePuffSpeed = new(5f, 5.5f);
+        [Tooltip("How long one puff lives, seconds.")]
+        [SerializeField] private float chargePuffLife = 0.5f;
+        [SerializeField] private Color chargePuffColor = new(0.93f, 0.94f, 0.96f, 0.85f);
+
         [Header("Frame performance targets (GDD 10.6)")]
         [SerializeField] private float perfMedianFps;
         [SerializeField] private float perfP95Milliseconds;
 
+        public Vector2 ChargePuffSeconds => chargePuffSeconds;
+        public Vector2 ChargePuffSize => chargePuffSize;
+        public Vector2 ChargePuffSpeed => chargePuffSpeed;
+        public float ChargePuffLife => chargePuffLife;
+        public Color ChargePuffColor => chargePuffColor;
         public float PerfMedianFps => perfMedianFps;
         public float PerfP95Milliseconds => perfP95Milliseconds;
         public float HitStopSeconds => hitStopSeconds;

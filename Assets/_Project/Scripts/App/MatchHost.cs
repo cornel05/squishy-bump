@@ -643,7 +643,7 @@ namespace SquishyBump.App
                     input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
                 f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
-                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
+                ShowDash(f, input);
             }
             resolver.Step(dt);
             if (playing)
@@ -706,9 +706,16 @@ namespace SquishyBump.App
                 var command = f.Id == 0 ? local : default;
                 if (f.Id == 0) f.FacingYaw = command.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, command);
-                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
+                ShowDash(f, command);
             }
             resolver.Step(dt);
+        }
+
+        private static void ShowDash(Fighter f, InputCommand command)
+        {
+            if (f.Visual == null) return;
+            f.Visual.SetDashing(f.Motor.IsDashing);
+            f.Visual.SetCharging(f.Motor.DashChargeProgress, command.AimYaw);
         }
 
         private Vector3 ResultSpawn(Fighter fighter)
@@ -896,6 +903,8 @@ namespace SquishyBump.App
             {
                 Hud.ShowScoreboard(false);
                 Hud.SetVisible(false);
+                // The simulation may stop here, mid-charge.
+                foreach (var f in fighters) if (f.Visual != null) f.Visual.SetCharging(-1f);
             }
             if (overlay == null) return;
             if (e.Kind == MatchEventKind.Elimination && e.FighterId == 0 && singleRoster != null &&

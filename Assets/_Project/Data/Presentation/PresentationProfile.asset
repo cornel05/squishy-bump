@@ -77,5 +77,10 @@ MonoBehaviour:
   stepStride: 1.4
   clientBumpReach: 0.4
   clientBumpMinImpulse: 20
+  chargePuffSeconds: {x: 0.05, y: 0.035}
+  chargePuffSize: {x: 1.2, y: 1.4}
+  chargePuffSpeed: {x: 5, y: 5.5}
+  chargePuffLife: 0.5
+  chargePuffColor: {r: 0.93, g: 0.94, b: 0.96, a: 0.85}
   perfMedianFps: 60
   perfP95Milliseconds: 25

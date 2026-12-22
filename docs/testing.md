@@ -1101,3 +1101,9 @@ Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Train
 - EditMode **553/553**. PlayMode 161 ca: 159 đạt, 2 bỏ qua, 0 lỗi. `python tools/check_repo.py`: PASS. Build Linux: PASS.
 - AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 14, D3–D2 15 (sát trần 15), D4–D3 13, D5–D4 14. Đo rộng: D2–D1 khoảng 75%, D3–D2 khoảng 80%.
 - Chưa kiểm: chơi tay, LAN hai máy.
+
+### SB-108 · Khói báo trước cú dash của Light · 23/12/2026
+
+- EditMode **553/553**. PlayMode lọc (khói, tutorial, menu/LAN loopback, bot, hồi sinh, hiệu ứng): 46 đạt, 0 lỗi, 5 bỏ qua là các ca chụp ảnh chỉ chạy khi đặt `SB_CAPTURE`. Chưa chạy toàn bộ PlayMode.
+- Đã xem ảnh khói ở 30% và 100% lực tụ trên L1–L5. `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- Chưa kiểm: hai máy LAN thật. Trên máy khách, khói của Light khác theo hướng di chuyển cuối, có thể lệch nếu nó đứng yên rồi xoay hướng ngắm.

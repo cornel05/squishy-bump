@@ -4,9 +4,10 @@ using UnityEngine;
 namespace SquishyBump.Presentation
 {
     /// <summary>
-    /// Visual effects of one peer (issue SB-97): soft dust on landing, a smoke trail on dash, bubbles on respawn,
+    /// Visual effects of one peer (issue SB-97): soft dust on landing, a smoke trail on dash, rally smoke
+    /// while a dash charges (D142), bubbles on respawn,
     /// confetti on a win, and comic streaks + BOP!/POW! on bumps. Presentation only: App calls it from events every
-    /// peer already gets, it never touches game state. Particles come from five shared, capped systems; the comic
+    /// peer already gets, it never touches game state. Particles come from a few shared, capped systems; the comic
     /// pops are a small fixed pool, so six fighters brawling cannot pile up objects.
     /// </summary>
     public sealed class EffectsDirector : MonoBehaviour
@@ -43,13 +44,17 @@ namespace SquishyBump.Presentation
 
         private sealed class Trail { public RollVisual Visual; public Vector3 Last; public float Until, NextPuff; }
 
-        private ParticleSystem dust, smoke, bubbles, confetti;
+        private sealed class Charger { public RollVisual Visual; public float NextPuff; }
+
+        private ParticleSystem dust, smoke, chargeSmoke, bubbles, confetti;
         private Sprite streakSprite, ringSprite, softSprite;
         private Material spriteMaterial;
         private Font font;
         private Texture2D white;
         private readonly Pop[] pops = new Pop[PopPool];
         private readonly List<Trail> trails = new List<Trail>();
+        private readonly List<Charger> chargers = new List<Charger>();
+        private PresentationProfile tuning;
         private int nextPop, confettiLeft;
         private float confettiAt;
         private Vector3 confettiCenter;
@@ -60,7 +65,11 @@ namespace SquishyBump.Presentation
         /// <summary>Off with the Screen shake setting: the white flash is the one effect that can bother.</summary>
         public bool FlashEnabled { get; set; } = true;
 
-        public void Configure(PresentationProfile profile) => strongImpulse = profile.StrongHitImpulse;
+        public void Configure(PresentationProfile profile)
+        {
+            tuning = profile;
+            strongImpulse = profile.StrongHitImpulse;
+        }
 
         private void Awake()
         {
@@ -78,6 +87,13 @@ namespace SquishyBump.Presentation
             var square = MakeSprite(8, 8, (x, y) => 1f);
             dust = MakeSystem("Dust", softSprite, 120, 0f, true, 0.7f, 1.6f);
             smoke = MakeSystem("Dash smoke", softSprite, 60, 0f, true, 0.6f, 1.5f);
+            // A soft toy puff with a slightly darker rim, so it also shows on snow and pale floors.
+            var puff = MakeSprite(48, 48, (x, y) => Mathf.Clamp01((1f - Radial(x, y)) / 0.5f), shade: (x, y) =>
+                Mathf.Lerp(1f, 0.6f, Mathf.InverseLerp(0.3f, 0.9f, Radial(x, y))));
+            chargeSmoke = MakeSystem("Charge smoke", puff, 200, 0f, true, 0.8f, 1.4f);
+            // Left on automatic, a system seen again after a pause catches up at once and swallows the first puffs.
+            var chargeMain = chargeSmoke.main;
+            chargeMain.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
             bubbles = MakeSystem("Bubbles", ringSprite, 60, -0.02f, false, 1f, 1f);
             confetti = MakeSystem("Confetti", square, 160, 0.25f, false, 1f, 1f);
             font = Resources.Load<Font>("Fonts/Sleeping");
@@ -95,13 +111,17 @@ namespace SquishyBump.Presentation
 
         private static float Radial(float x, float y) => Mathf.Sqrt((x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f)) * 2f;
 
-        private static Sprite MakeSprite(int w, int h, System.Func<float, float, float> alpha, float pixelsPerUnit = 0f)
+        private static Sprite MakeSprite(int w, int h, System.Func<float, float, float> alpha, float pixelsPerUnit = 0f,
+            System.Func<float, float, float> shade = null)
         {
             var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color[w * h];
             for (var y = 0; y < h; y++)
                 for (var x = 0; x < w; x++)
-                    pixels[y * w + x] = new Color(1f, 1f, 1f, alpha((x + 0.5f) / w, (y + 0.5f) / h));
+                {
+                    float u = (x + 0.5f) / w, v = (y + 0.5f) / h, light = shade?.Invoke(u, v) ?? 1f;
+                    pixels[y * w + x] = new Color(light, light, light, alpha(u, v));
+                }
             texture.SetPixels(pixels);
             texture.Apply();
             return Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), pixelsPerUnit > 0f ? pixelsPerUnit : w);
@@ -187,10 +207,11 @@ namespace SquishyBump.Presentation
 
         // ---- events -------------------------------------------------------------------------------------------
 
-        /// <summary>Landing dust and dash smoke of one fighter, host or client view.</summary>
+        /// <summary>Landing dust, charge and dash smoke of one fighter, host or client view.</summary>
         public void Listen(RollVisual visual)
         {
             if (visual == null) return;
+            chargers.Add(new Charger { Visual = visual });
             visual.Landed += v => { if (this != null && v != null) Land(Foot(v)); };
             visual.DashStarted += v =>
             {
@@ -283,6 +304,7 @@ namespace SquishyBump.Presentation
                 Emit(smoke, at + back * 0.3f + Random.insideUnitSphere * 0.1f, back * 0.6f + Vector3.up * 0.2f,
                     Random.Range(0.35f, 0.55f), Random.Range(0.3f, 0.5f), new Color(1f, 1f, 1f, 0.65f));
             }
+            SmokeChargers(now);
             if (confettiLeft > 0 && now >= confettiAt)
             {
                 confettiLeft--;
@@ -297,6 +319,30 @@ namespace SquishyBump.Presentation
                 }
             }
             AnimatePops(now);
+        }
+
+        // Two puffs at a time, as from the rear wheels of a car spinning on the spot.
+        private void SmokeChargers(float now)
+        {
+            for (var i = chargers.Count - 1; i >= 0; i--)
+            {
+                var charger = chargers[i];
+                var visual = charger.Visual;
+                if (visual == null) { chargers.RemoveAt(i); continue; }
+                if (visual.Charge < 0f || now < charger.NextPuff) continue;
+                charger.NextPuff = now + Mathf.Lerp(tuning.ChargePuffSeconds.x, tuning.ChargePuffSeconds.y, visual.Charge);
+                var radius = visual.Radius;
+                var size = radius * Mathf.Lerp(tuning.ChargePuffSize.x, tuning.ChargePuffSize.y, visual.Charge);
+                var speed = radius * Mathf.Lerp(tuning.ChargePuffSpeed.x, tuning.ChargePuffSpeed.y, visual.Charge);
+                var back = -visual.Aim;
+                var side = Vector3.Cross(Vector3.up, back);
+                // Half a puff above the floor, so none is cut by it.
+                var rear = visual.transform.position + back * (radius * 0.8f) + Vector3.down * (radius - size * 0.5f);
+                for (var wheel = -1; wheel <= 1; wheel += 2)
+                    Emit(chargeSmoke, rear + side * (wheel * Random.Range(0.2f, 0.7f) * radius),
+                        (back * Random.Range(0.4f, 1f) + side * (wheel * Random.Range(-0.1f, 0.5f)) + Vector3.up * Random.Range(0.1f, 0.5f)) * speed,
+                        tuning.ChargePuffLife * Random.Range(0.8f, 1.2f), size * Random.Range(0.6f, 1.3f), tuning.ChargePuffColor);
+            }
         }
 
         // ---- comic pops ---------------------------------------------------------------------------------------

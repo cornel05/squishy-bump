@@ -24,6 +24,8 @@ namespace SquishyBump.Core
         public bool Jump { get; }
         public bool Dash { get; }
         public float YawDegrees { get; }
+        /// <summary>World yaw a dash on this command takes: the steering, or straight ahead without any.</summary>
+        public float AimYaw => YawDegrees + Mathf.Atan2(Move.x, Move.y) * Mathf.Rad2Deg;
 
         // Chỉ loại NaN và vô cực. Phần đồng bộ của host còn phải kiểm tra sequence, tần suất và hồi chiêu.
         public bool HasValidValues => IsFinite(YawDegrees) && IsFinite(Move.x) && IsFinite(Move.y);
