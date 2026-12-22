@@ -103,8 +103,8 @@ namespace SquishyBump.Presentation
         /// <summary>Starts the jelly squash; called on host-confirmed hits and on landings.</summary>
         public void PlaySquash() => squashElapsed = 0f;
 
-        /// <summary>Triggers jelly stretch on dash start (host & interpolated clients).</summary>
-        public void SetDashing(bool dashing, bool recoverUpright = false)
+        /// <summary>Jelly stretch on dash start; when any dash ends the body glides back to its standing pose (host & interpolated clients).</summary>
+        public void SetDashing(bool dashing)
         {
             if (dashing && !wasDashing)
             {
@@ -115,7 +115,7 @@ namespace SquishyBump.Presentation
                 DashStarted?.Invoke(this);
             }
             else if (!dashing && wasDashing)
-                settleAfterDash = recoverUpright;
+                settleAfterDash = true;
             wasDashing = dashing;
         }
 

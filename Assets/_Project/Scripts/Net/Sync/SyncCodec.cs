@@ -58,7 +58,7 @@ namespace SquishyBump.Net.Sync
         public byte DashCharges { get; }
         /// <summary>Fighter this one holds a dash bonus against, or <see cref="NoMark"/>; unreliable at 30 Hz.</summary>
         public ushort MarkTarget { get; }
-        /// <summary>Light ×2 ticks left; 0 for Normal Repay (no timer).</summary>
+        /// <summary>Ticks left of the repeat-dash window on that fighter.</summary>
         public ushort MarkTicks { get; }
     }
 

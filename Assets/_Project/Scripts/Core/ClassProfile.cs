@@ -33,7 +33,6 @@ namespace SquishyBump.Core
         [SerializeField, Range(1, 2)] private int dashCapacity = 1;
         [SerializeField, Min(1f)] private float repeatDashImpactScale = 1f;
         [SerializeField, Min(0f)] private float repeatDashWindowSeconds;
-        [SerializeField, Min(0f)] private float dashRepaySameTargetScale;
         [SerializeField, Min(0f)] private float dashWindupSeconds;
         [SerializeField, Min(0f)] private float dashTravelMeters;
         [SerializeField, Min(0f)] private float chargedDashDistance;
@@ -56,7 +55,6 @@ namespace SquishyBump.Core
         public int DashCapacity => Mathf.Max(1, dashCapacity);
         public float RepeatDashImpactScale => Mathf.Max(1f, repeatDashImpactScale);
         public float RepeatDashWindowSeconds => repeatDashWindowSeconds;
-        public float DashRepaySameTargetScale => dashRepaySameTargetScale;
         public float DashWindupSeconds => dashWindupSeconds;
         public float FixedDashDistance => Mathf.Max(dashTravelMeters, chargedDashDistance);
         public float QuickDashDistance => dashTravelMeters;

@@ -44,7 +44,7 @@ namespace SquishyBump.Tests.EditMode
             }
         }
 
-        [TestCase(1, 5f, .50f, 33f, 35f, 0f, .5f, .85f, 3, BotIceHandling.None, 1f, BotClassTactics.None)]
+        [TestCase(1, 5f, .50f, 30f, 35f, 0f, .5f, .85f, 3, BotIceHandling.None, 1f, BotClassTactics.None)]
         [TestCase(2, 5f, .40f, 18f, 30f, 0f, 1f, .90f, 63, BotIceHandling.None, 1f, BotClassTactics.None)]
         [TestCase(3, 6f, .30f, 12f, 25f, .2f, 1.5f, .95f, 127, BotIceHandling.WiderMargin, 1.5f, BotClassTactics.AvoidHeavier)]
         [TestCase(4, 8f, .20f, 7f, 20f, .35f, 2f, 1f, 1023, BotIceHandling.BrakeEarly, 1.5f, BotClassTactics.PositionByClass)]

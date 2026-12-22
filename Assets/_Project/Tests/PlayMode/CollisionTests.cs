@@ -51,48 +51,6 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator NormalRepay_RecordsDashHitAndReturnsOnePointFiveTimesToSource()
-        {
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            spawned.Add(floor);
-            floor.transform.localScale = new Vector3(10f, 1f, 10f);
-            floor.transform.position = Vector3.down * 0.5f;
-            var light = Spawn(1, "Chick", 0f, 0f);
-            var normal = Spawn(2, "Cat", 0.8f, 0f);
-            var lightMotor = light.GetComponent<PlayerMotor>();
-            var normalMotor = normal.GetComponent<PlayerMotor>();
-            var dt = Time.fixedDeltaTime;
-            var received = 0f;
-            var returned = 0f;
-            resolver.Hit += hit =>
-            {
-                if (hit.ReceiverId == 2 && received == 0f) received = hit.Impulse;
-                if (hit.ReceiverId == 1) returned = hit.Impulse;
-            };
-            light.position = Vector3.up * 0.45f;
-            normal.position = new Vector3(0.8f, 0.45f, 0f);
-            UnityEngine.Physics.SyncTransforms();
-            lightMotor.Step(new InputCommand(0, Vector2.right, false, true, 0f), dt);
-            lightMotor.Step(new InputCommand(0, Vector2.right, false, false, 0f), dt); // release launches Light (D131)
-            resolver.Step(dt);
-            Assert.That(received, Is.GreaterThan(0f));
-
-            for (var tick = 0; tick < 40; tick++)
-            {
-                lightMotor.Step(default, dt);
-                normalMotor.Step(default, dt);
-            }
-            light.position = Vector3.up * 0.45f;
-            normal.position = new Vector3(0.8f, 0.45f, 0f);
-            light.linearVelocity = normal.linearVelocity = Vector3.zero;
-            normalMotor.Step(new InputCommand(0, Vector2.left, false, true, 0f), dt);
-            Assert.That(normalMotor.IsDashing, Is.True, "Normal dashes at once (D131)");
-            resolver.Step(dt);
-            Assert.That(returned, Is.EqualTo(received * 1.5f).Within(0.01f));
-            yield return null;
-        }
-
-        [UnityTest]
         public IEnumerator NormalDash_AtFourSeconds_RaisesSecondImpulse() => AssertNormalRepeat(240, true);
 
         [UnityTest]

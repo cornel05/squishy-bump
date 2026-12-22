@@ -55,28 +55,6 @@ namespace SquishyBump.Tests.EditMode
             }
         }
 
-        [TestCase(2ul, 120f)]
-        [TestCase(3ul, 80f)]
-        public void NormalRepay_UsesRecordedImpulseOnce(ulong targetId, float expected)
-        {
-            var normal = Body("Normal", 0f, 5f, true);
-            normal.Class = AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/Normal.asset");
-            normal.RepayImpulse = 80f;
-            normal.RepaySource = 2;
-            var target = Body("Normal", 0.9f, 0f);
-            target.Id = targetId;
-            var startingTarget = target;
-
-            CollisionResolver.Resolve(ref normal, ref target, Balance, out _, out var repay);
-            Assert.That(repay, Is.EqualTo(expected).Within(0.001f));
-            Assert.That(normal.RepayImpulse, Is.Zero);
-
-            normal.Position = Vector3.up * 0.5f;
-            normal.Velocity = Vector3.right * 5f;
-            CollisionResolver.Resolve(ref normal, ref startingTarget, Balance, out _, out var regular);
-            Assert.That(regular, Is.EqualTo(55f).Within(0.001f));
-        }
-
         static ClassProfile Profile(string name) => AssetDatabase.LoadAssetAtPath<ClassProfile>($"{Data}/Classes/{name}.asset");
 
         /// <summary>Metres a fighter slides on the normal floor with its input locked (stun), from a speed.</summary>
@@ -197,24 +175,6 @@ namespace SquishyBump.Tests.EditMode
             CollisionResolver.Resolve(ref attacker, ref target, Balance, out _, out _);
 
             Assert.That(Slide("Normal", target.Velocity.x), Is.LessThan(12f));
-        }
-
-        [TestCase(2ul, 5f, 120f)]   // Repay on the marked fighter 80 x 1.5 beats the 77 of the repeat hit
-        [TestCase(3ul, 5f, 80f)]    // Repay 80 on another fighter beats 77
-        [TestCase(2ul, 10f, 154f)]  // the repeat hit beats Repay 120, and is not multiplied by it
-        public void NormalRepayAndRepeat_NeverMultiply_TheLargerWins(ulong targetId, float closingSpeed, float expected)
-        {
-            var normal = Body("Normal", 0f, closingSpeed, true);
-            normal.Class = Profile("Normal");
-            normal.RepayImpulse = 80f;
-            normal.RepaySource = 2;
-            normal.RepeatDashImpactScale = 1.4f;
-            var target = Body("Normal", 0.9f, 0f);
-            target.Id = targetId;
-
-            CollisionResolver.Resolve(ref normal, ref target, Balance, out _, out var impulse);
-
-            Assert.That(impulse, Is.EqualTo(expected).Within(0.01f * expected));
         }
 
         [Test]

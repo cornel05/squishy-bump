@@ -84,9 +84,7 @@ namespace SquishyBump.Tests.PlayMode
             // Heavy has no dash (D129): the Heavy practice step is skipped, so Cat follows Chick.
             yield return WaitFor(() => session.Flow.Step == TutorialStep.NormalDash);
             Assert.That(session.Player.name, Does.StartWith("Cat"));
-            Assert.That(tutorialPanel.PromptText, Does.StartWith("5/5").And.Contain("4 s").And.Contain("Repay").And.Contain("no dash").And.Contain("+30%"));
-            yield return WaitFor(() => session.Player.IsStunned);
-            yield return WaitFor(() => tutorialPanel.FeedbackText.StartsWith("Repay ready"));
+            Assert.That(tutorialPanel.PromptText, Does.StartWith("5/5").And.Contain("4 s").And.Not.Contain("Repay").And.Contain("no dash").And.Contain("+30%"));
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             command = new InputCommand(8, Vector2.right, false, true, 0);
@@ -94,7 +92,7 @@ namespace SquishyBump.Tests.PlayMode
             command = default;
             yield return WaitFor(() => !session.Player.IsDashing);
             Assert.That(session.Flow.Step, Is.EqualTo(TutorialStep.NormalDash), "A dash that misses Penguin must reset the exercise.");
-            yield return WaitFor(() => tutorialPanel.FeedbackText.StartsWith("Repay ready"));
+            yield return WaitFor(() => session.Player.DashReady);
             yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             command = new InputCommand(9, Vector2.zero, false, true, 0);

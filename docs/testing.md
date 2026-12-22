@@ -1095,3 +1095,9 @@ Repo checks đạt. EditMode đạt 486/486. PlayMode scene, ngập vòng, Train
 - AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 13, D3–D2 13, D4–D3 14 (1 hòa), D5–D4 13. Đo rộng 36–80 trận: 90%, 64%, 69%, 69%, 68%.
 - AI-5: 0,80 ms khi máy rảnh, 0,94 ms khi chạy song song (ngưỡng 1 ms). AI-6 đo rộng: D4 và D5 đều đạt 11/12 seed.
 - Chưa kiểm: chơi tay, LAN hai máy.
+
+**Lượt 3, sau D141** (bỏ Repay, thân Normal lướt về dáng đứng khi hết dash):
+
+- EditMode **553/553**. PlayMode 161 ca: 159 đạt, 2 bỏ qua, 0 lỗi. `python tools/check_repo.py`: PASS. Build Linux: PASS.
+- AI-3, AI-4 trên 20 trận: D5–D1 19, D2–D1 14, D3–D2 15 (sát trần 15), D4–D3 13, D5–D4 14. Đo rộng: D2–D1 khoảng 75%, D3–D2 khoảng 80%.
+- Chưa kiểm: chơi tay, LAN hai máy.

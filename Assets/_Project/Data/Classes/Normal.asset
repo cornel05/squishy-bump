@@ -22,7 +22,6 @@ MonoBehaviour:
   pushImpactScale: 1.05
   repeatDashImpactScale: 1.4
   repeatDashWindowSeconds: 4
-  dashRepaySameTargetScale: 1.5
   dashWindupSeconds: 0
   dashTravelMeters: 3.2
   dashExitSpeedScale: 0.45

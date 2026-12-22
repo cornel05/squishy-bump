@@ -643,7 +643,7 @@ namespace SquishyBump.App
                     input = new InputCommand(input.Sequence, Vector2.zero, false, false, input.YawDegrees);
                 f.FacingYaw = input.YawDegrees;
                 bootstrap.TrySimulate(f.Motor, input);
-                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing, f.Motor.Class.DashChargeSeconds > 0f);
+                if (f.Visual != null) f.Visual.SetDashing(f.Motor.IsDashing);
             }
             resolver.Step(dt);
             if (playing)

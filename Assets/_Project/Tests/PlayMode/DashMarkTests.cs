@@ -89,7 +89,7 @@ namespace SquishyBump.Tests.PlayMode
         }
 
         [Test]
-        public void NormalHit_MarksTheAttackerUntilTheNextDashEnds()
+        public void HitByADash_GivesNormalNoMark()
         {
             var normal = Spawn(0, "Normal", 0.6f);
             var attacker = Spawn(1, "Light", 0f);
@@ -97,16 +97,7 @@ namespace SquishyBump.Tests.PlayMode
             attacker.Step(Command(false), Dt); // Light launches on release (D131)
             resolver.Step(Dt);
 
-            Assert.That(resolver.TryGetMark(0, Dt, out var target, out var ticks), Is.True);
-            Assert.That((target, ticks), Is.EqualTo((1UL, 0)));
-
-            attacker.transform.position = attacker.GetComponent<Rigidbody>().position = new Vector3(20f, 50f, 0f);
-            // Stun from the hit, then a dash that misses.
-            for (var i = 0; i < 300; i++)
-            {
-                normal.Step(Command(i == 120), Dt);
-                resolver.Step(Dt);
-            }
+            Assert.That(normal.IsStunned, Is.True, "precondition: the dash landed");
             Assert.That(resolver.TryGetMark(0, Dt, out _, out _), Is.False);
         }
     }

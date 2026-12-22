@@ -100,8 +100,7 @@ namespace SquishyBump.App
                     view.transform.position = position;
                     if (alive && visuals.TryGetValue(f.Id, out var visual) && visual != null)
                     {
-                        visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0,
-                            view.GetComponent<PlayerMotor>().Class.DashChargeSeconds > 0f);
+                        visual.SetDashing((sampled.Flags & FighterFlags.Dashing) != 0);
                     }
                 }
                 view.SetActive(alive);

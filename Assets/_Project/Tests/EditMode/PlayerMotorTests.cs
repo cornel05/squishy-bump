@@ -253,18 +253,6 @@ namespace SquishyBump.Tests.EditMode
         }
 
         [Test]
-        public void NormalRepay_IsSpentByTheNextDashEvenOnMiss()
-        {
-            var state = new MotorState { StoredDashImpulse = 80f, StoredDashSource = 2 };
-            Tick(ref state, Command(dash: true), Floor);
-            Assert.That(state.StoredDashImpulse, Is.Zero);
-            Assert.That(state.ActiveRepayImpulse, Is.EqualTo(80f));
-            Assert.That(state.ActiveRepaySource, Is.EqualTo(2ul));
-            while (state.DashStateTicks > 0) Tick(ref state, Command(), Floor);
-            Assert.That(state.ActiveRepayImpulse, Is.Zero);
-        }
-
-        [Test]
         public void LightDash_RequiresCooldownBeforeNextUse()
         {
             var state = new MotorState();

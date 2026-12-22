@@ -23,10 +23,6 @@ namespace SquishyBump.Physics
         public int DashWindupTicks;
         public int DashChargeTicks;
         public float LaunchedDashCharge;
-        public float StoredDashImpulse;
-        public ulong StoredDashSource;
-        public float ActiveRepayImpulse;
-        public ulong ActiveRepaySource;
         /// <summary>Ticks left of the progressive brake after a dash (D138); 0 when none.</summary>
         public int DashBrakeTicks;
         /// <summary>Speed shed per second during that brake.</summary>
@@ -85,10 +81,6 @@ namespace SquishyBump.Physics
         public float DashChargeProgress => state.DashPending
             ? Mathf.Clamp01(state.DashChargeTicks * Time.fixedDeltaTime / fighterClass.DashChargeSeconds) : -1f;
         public float LaunchedDashCharge => state.LaunchedDashCharge;
-        internal float StoredDashImpulse => state.StoredDashImpulse;
-        internal ulong StoredDashSource => state.StoredDashSource;
-        internal float ActiveRepayImpulse => state.ActiveRepayImpulse;
-        internal ulong ActiveRepaySource => state.ActiveRepaySource;
         public bool Grounded => ProbeGround().Grounded;
         public ClassProfile Class => fighterClass;
         /// <summary>Host cập nhật từ cửa sổ bảo vệ hồi sinh; không đổi input hay di chuyển.</summary>
@@ -151,22 +143,6 @@ namespace SquishyBump.Physics
         {
             state.StunTicks = Mathf.Max(state.StunTicks, Mathf.RoundToInt(seconds / Time.fixedDeltaTime));
             if (state.StunTicks > 0) state.DashPending = false;
-        }
-
-        internal void StoreDashHit(ulong source, float impulse)
-        {
-            if (fighterClass.DashRepaySameTargetScale <= 0f) return;
-            state.StoredDashSource = source;
-            state.StoredDashImpulse = impulse;
-        }
-
-        internal void ConsumeActiveRepay() => state.ActiveRepayImpulse = 0f;
-
-        /// <summary>A knocked-out attacker loses the ×1.5 mark; the stored hit stays usable at ×1 (D123).</summary>
-        internal void ForgetDashSource(ulong id)
-        {
-            if (state.StoredDashSource == id) state.StoredDashSource = ulong.MaxValue;
-            if (state.ActiveRepaySource == id) state.ActiveRepaySource = ulong.MaxValue;
         }
 
         public void Step(InputCommand command, float fixedDeltaTime)
@@ -301,9 +277,6 @@ namespace SquishyBump.Physics
 
             if (launch)
             {
-                s.ActiveRepayImpulse = s.StoredDashImpulse;
-                s.ActiveRepaySource = s.StoredDashSource;
-                s.StoredDashImpulse = 0f;
                 s.LaunchedDashCharge = charge;
                 s.DashSequence++;
                 if (fighter.DashCapacity > 1) s.SpentDashCharges++;
@@ -384,7 +357,7 @@ namespace SquishyBump.Physics
                 if (s.SpentDashCharges > 0)
                     s.DashCooldownTicks = Mathf.RoundToInt(balance.DashCooldownFor(fighter) / dt);
             }
-            if (s.DashStateTicks > 0 && --s.DashStateTicks == 0) s.ActiveRepayImpulse = 0f;
+            if (s.DashStateTicks > 0) s.DashStateTicks--;
             if (s.StunTicks > 0) s.StunTicks--;
             if (s.JumpBufferTicks > 0) s.JumpBufferTicks--;
             if (s.DashBufferTicks > 0) s.DashBufferTicks--;
