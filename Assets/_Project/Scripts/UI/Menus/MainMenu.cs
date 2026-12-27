@@ -83,7 +83,8 @@ namespace SquishyBump.UI.Menus
             UiFactory.Label(credits,
                 "BKU Group 18\nDinh Duy - Minh Nhat\nUnity 6 - URP - Netcode - glTFast\n" +
                 "Font: Sleeping (Darrell Flood) - UI kit: team\n6 models: Blender / team scripts\n" +
-                "Music: 3xBlast - SFX: rubberduck, Kenney, J. Junkala (CC0)\n" +
+                "Music: original cues made with Sound (OpenAI)\n" +
+                "SFX: Qvantor / Chisper, motionbykrit, Snowchip and Freesound creators\n" +
                 "AI code & asset assistance: Claude / Codex\nFull credits: CREDITS.md", 24)
                 .GetComponent<LayoutElement>().minHeight = 400;
             UiFactory.Button(credits, "Back", () => Show(main));

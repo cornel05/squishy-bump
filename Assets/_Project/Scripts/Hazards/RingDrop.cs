@@ -86,6 +86,7 @@ namespace SquishyBump.Hazards
         private float[] warningStartedAt;
         private float[] floodedAt;
         private bool[] submerged;
+        private bool[] shownDrops;
         private List<BandArt>[] bandArt;
         // Per band: seam parent and L1 floor root. Set by Configure on levels whose floor is cut at runtime.
         private Transform[] anchors;
@@ -111,6 +112,8 @@ namespace SquishyBump.Hazards
         public bool IsDropped(int band) => dropped[band];
         public Transform WaterSurface => waterSurface;
         public event Action<int> BandDropped;
+        /// <summary>Presentation of the fall, once per band on each peer.</summary>
+        public event Action<int> BandFallShown;
 
         public void SetWaterSurface(Transform water, Transform floats = null)
         {
@@ -169,6 +172,7 @@ namespace SquishyBump.Hazards
             dropped = new bool[n];
             floodedAt = new float[n];
             submerged = new bool[n];
+            shownDrops = new bool[n];
             bandArt = new List<BandArt>[n];
             warningStartedAt = new float[n];
             for (var i = 0; i < n; i++)
@@ -313,6 +317,11 @@ namespace SquishyBump.Hazards
                 var stage = float.IsNaN(elapsed) ? BandStage.Solid : StageAt(elapsed, balance, hazards);
                 if (dropped[i] || stage == BandStage.Dropped)
                 {
+                    if (!shownDrops[i])
+                    {
+                        shownDrops[i] = true;
+                        BandFallShown?.Invoke(i);
+                    }
                     var sinceFlood = dropped[i] ? Time.time - floodedAt[i] : elapsed - balance.RingDropWarningSeconds;
                     var progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(sinceFlood / FloodDuration));
                     floodProgress = Mathf.Max(floodProgress, i + progress);
