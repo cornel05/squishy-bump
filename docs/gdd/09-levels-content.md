@@ -10,10 +10,10 @@ Single Player and Multiplayer use the same layouts. Single Player has one human 
 
 | Level | Design role | Key challenge |
 |---|---|---|
-| L1 Training Ring | Learn controls, collisions and watching the floor | Four-ring tropical island in an inflatable pool whose outer rings flood in sequence, H01 (Section 7.1) · visual scale 0.95× |
+| L1 Training Ring | Learn controls, collisions and watching the floor | Đảo bốn vành trong hồ sân vườn, các vành ngập lần lượt, H01 (Section 7.1) · visual scale 0.95× |
 | L2 Moving Ground | Adjust position while the floor moves | Spinning circus music-box turntable H02, counter-rotating obstacle ring H07 and pusher blocks H03 (Section 7.2) · visual scale 0.80× |
 | L3 Cannon Court | Watch opponents and environmental danger at once | Toy fishing-game board with air cannons H04 and fire cannons H05 around the rim (Section 7.3) · visual scale 0.60× |
-| L4 Frost Ring | Control slides and leave floor that is about to vanish | Christmas snow-village frozen pond of 61 cracking hex ice tiles H06 (Section 7.4) · visual scale 0.90× |
+| L4 Frost Ring | Control slides and leave floor that is about to vanish | Sân băng 61 ô lục giác và làng tuyết trong quả cầu kính H06 (Section 7.4) · visual scale 0.90× |
 | L5 Chaos Core | Combine every skill introduced so far | LEGO brick castle courtyard combining the 61 ice tiles H06 with rim air and fire cannons (Section 7.5) · visual scale 0.85× |
 
 **Layout principles**
@@ -36,7 +36,9 @@ All arenas share the movement, collision and ring-out rules. A fighter that fall
 
 Design goal. A wide, simple space where newcomers learn controls, collisions and the distance to the edge, then learn to watch the floor itself. Until the first ring drops at 45 s, pressure comes mainly from other fighters, so players feel how direction and position matter.
 
-Layout and spawns. Đảo nhiệt đới tròn bán kính 12 m trong hồ sân vườn hình chữ nhật, rộng 43,6 m và dài 54 m. Thảm cỏ và hàng rào gỗ bao quanh hồ. Thành bể ở ngoài vùng chơi và chỉ để hiển thị. It is split into four concentric 3 m rings (`Vong1.glb`–`Vong4.glb`: 12–9, 9–6, 6–3 and 3–0 m); each ring floods in one H01 wave. The six spawns sit on a circle of radius 6 m, 60° apart, on the inner edge of the second band, so the first drop never removes a spawn. Mười phao trang trí nổi nhấp nhô quanh đảo từ đầu trận. Trên đảo, đá, thân cây cọ và thân rương cản người chơi. Khi nước bắt đầu tràn vào một vành, collider trên vành đó tắt. Các vật thể chìm xuống rồi khuất khi nước phủ qua, còn sàn giữ nguyên vị trí. Cây dừa ngả từ gốc theo hướng riêng và chìm trong khoảng 2,4 giây. Tán lá, phao và nước là phần trang trí. Fighter visual scale on L1 is 0.95× (physics collider unchanged).
+**Bố trí và điểm xuất phát.** Đảo cát bán kính 12 m nằm trong hồ chữ nhật 43,6 × 54 m. Bốn vành cát (Vong1.glb–Vong4.glb) có các biên bán kính 12, 9, 6 và 3 m. Sáu điểm xuất phát nằm trên đường tròn bán kính 6 m, cách nhau 60°. H01 điều khiển viền bọt, mép sóng, mực nước và collider theo mục 7.1.
+
+Hồ nằm trực tiếp trong thảm cỏ, có mười phao trang trí từ đầu trận. Bãi cỏ lên sát chân viền xám. Ghế nghỉ, dù và bồn cây nằm ven hàng rào gỗ. Shader cỏ dùng tọa độ thế giới với nền gợn nhẹ và cụm cỏ thấp gần bồn cây. Skybox có mây và mặt trời, thảm cỏ xa hòa dần vào chân trời. Bối cảnh ngoài đảo chỉ để hiển thị. Tỉ lệ hiển thị nhân vật là 0,95×, collider giữ kích thước vật lý.
 
 *Figure 4: Training Ring layout*
 
@@ -44,7 +46,7 @@ Movement and choices. The open centre lets players approach from any direction. 
 
 Pacing and feedback. The Single Player tutorial happens before the real match (Section 9.3). After GO, all six fighters play under the same conditions. A contrasting edge, the flashing seam of the next band, impact effects and the fall transition must show players why they fell .
 
-Specific tests. Observe whether players tell jump from dash, read the edge and the ring warnings, and choose a curved route. Record position and input before the first fall and whether fighters were on a dropping band. Under Rank, check that every respawn point lies on the remaining floor. The tutorial training toy appears only in the exercise and never counts as one of the six fighters.
+Specific tests. Observe whether players tell jump from dash, read the edge and the ring warnings, and choose a curved route. Record position and input before the first fall and whether fighters were on a dropping band. Under Rank, check that every respawn point lies on the remaining floor. Đồ chơi tập và Penguin của tutorial chỉ xuất hiện trong bài tập, ngoài roster sáu nhân vật của trận.
 
 ### 9.2.2 L2 Moving Ground
 
@@ -80,7 +82,9 @@ Specific tests. Check the warnings from all six spawns and when fighters hide pa
 
 Design goal. Combine slippery ice with the risk of losing floor. Players must leave braking room, read tiles that are about to break and keep an escape route while chasing.
 
-Layout and spawns. A recessed frozen pond inside a Christmas snow-village diorama (`map 4.glb`) surrounded by snowy pine trees, a snowman, a decorated Christmas tree with gifts, gingerbread figure, candy canes and a striped wishing well. The floor consists of 61 hexagonal ice tiles (`cuc bang 2.glb`), 2 m flat-to-flat, arranged as a centre tile plus four rings (1 + 6 + 12 + 18 + 24) with an outer radius of about 9 m (Section 7.4). Sân băng và làng Giáng sinh nằm trong quả cầu kính trên đế gỗ. Tuyết rơi nhẹ bên trong. Kính hơi mờ, có hạt tuyết bám thưa chủ yếu quanh mép dưới. Mặt nước trang trí nằm dưới mặt băng và kết thúc trong vỏ cầu. Nhìn qua kính thấy khu trưng bày mùa đông trong cửa hàng đồ chơi, với bàn gỗ, hộp quà lớn hai bên, tường xanh xám, cửa sổ ánh chiều đông và dây đèn vàng. Một cây thông Noel lớn đứng bên ngoài quả cầu, ngọn cách trần khoảng 10% chiều cao phòng. Dây lá thông có quả châu chạy quanh tường, vòng nguyệt quế treo trước cửa kính. The six spawns sit on a circle of radius 6 m, 60° apart. Fighter visual scale on L4 is 0.90× (physics collider unchanged).
+**Bố trí và điểm xuất phát.** Sân băng chìm và làng tuyết (map 4.glb) nằm trong quả cầu kính trên đế gỗ. Sân có 61 ô băng lục giác (cuc bang 2.glb), rộng 2 m giữa hai cạnh đối diện, xếp theo tâm và bốn vành (1 + 6 + 12 + 18 + 24). Bán kính ngoài khoảng 9 m theo mục 7.4. Sáu điểm xuất phát nằm trên đường tròn bán kính 6 m, cách nhau 60°. Tỉ lệ hiển thị nhân vật là 0,90×, collider giữ kích thước vật lý.
+
+Tuyết rơi nhẹ trong cầu, kính hơi mờ và có tuyết bám quanh mép dưới. Mặt nước trang trí nằm dưới băng và giới hạn trong vỏ cầu. Khu trưng bày mùa đông có bàn gỗ, hộp quà, tường xanh xám, cửa sổ và dây đèn. Cây thông Noel ngoài quả cầu rộng thêm 16% so với D78, ngọn cách trần khoảng 10% chiều cao phòng. Dây lá thông và quả châu chạy quanh tường, vòng nguyệt quế treo trước cửa kính. Bối cảnh chỉ để hiển thị.
 
 *Figure 7: Frost Ring layout*
 
@@ -94,7 +98,7 @@ Specific tests. Measure slide distances by weight class and direction. Check tha
 
 Design goal. Combine the challenges of L3 and L4: cannons around the rim over a floor of slippery, vanishing ice tiles. Players must choose position and escape routes while several dangers act at once.
 
-Layout and spawns. Following Section 7.5, the arena sits inside a colourful LEGO-style brick castle courtyard (`L5.glb`) with yellow, orange and blue battlements, a red drawbridge, toy knight and corner towers, using the full 61-tile hexagonal ice field of L4 (2 m flat-to-flat, outer radius about 9 m, friction 0.3). The six spawns sit on a circle of radius 6 m, each inside a tile. One air cannon in the west and one fire cannon in the east stand just outside the rim at x = ±9.9 m. Fighter visual scale on L5 is 0.85× (physics collider unchanged).
+**Bố trí và điểm xuất phát.** Chaos Core là sân lâu đài gạch đồ chơi (L5.glb), có khung gạch ngoài 13 × 12 và bán kính đấu trường 14,5 m (D106). Bên trong là mặt băng 61 ô của Frost Ring, rộng 2 m mỗi ô giữa hai cạnh đối diện. Sáu điểm xuất phát nằm trên đường tròn bán kính 6 m, mỗi điểm nằm trong một ô. Một pháo khí H04 và một pháo lửa H05 bao quanh mặt băng. Pháo Peashooter cao 3 m đặt trên trụ sát mép bàn. Xem mục 7.5 cho nhịp hazard. Tỉ lệ hiển thị nhân vật là 0,85×, collider giữ kích thước vật lý.
 
 *Figure 8: Chaos Core layout*
 
@@ -106,20 +110,22 @@ Specific tests. Check that players read cracks and cannon cones at once and find
 
 ## 9.3 Tutorial and first match
 
-The first Single Player tutorial opens on the Training Ring after the opening cutscene and before fighter selection (Section 3.7). It has its own practice fighters and triggers neither ring drops nor scoring. Players can skip any lesson.
+Single Player mở tutorial L1 sau cutscene mở đầu và trước khi chọn nhân vật (mục 3.7). Bài tập dùng nhân vật tập riêng, không kích hoạt H01 và không tính điểm.
 
-| Step | Tutorial situation | Expected feedback | Completion |
-|---|---|---|---|
-| Move | Roll to a marker on the floor | The fighter rolls in the input direction; the marker lights up when reached | Marker reached |
-| Jump | Jump in an open area | The fighter bounces up with landing feedback | One jump and landing |
-| Push | Bump a training toy near the edge with Cat | The toy is pushed off and falls | Toy pushed out |
-| Light dash | Dash at Penguin with Chick | The first hit starts a visible four-second combo timer | Hit Penguin again within the window and finish the dash |
-| Heavy dash | Charge and dash at Penguin with Bear | Prompt explains durability, short dash and full charge | Hit Penguin with a fully charged dash and finish the dash |
-| Normal dash | Let Penguin dash into Cat, then dash back at Penguin | The prompt shows Repay ready after Cat takes the first hit | Hit Penguin with Repay and finish the dash |
+| Bài | Thao tác | Điều kiện qua bài |
+|---|---|---|
+| Di chuyển | Lăn đến điểm đánh dấu | Chạm điểm đánh dấu |
+| Nhảy | Nhảy trong vùng trống | Nhảy và tiếp đất |
+| Đẩy | Dùng Cat đẩy đồ chơi ở mép sân | Đẩy đồ chơi ra khỏi sàn |
+| Dash Light | Dùng Chick húc Penguin đứng yên | Sau cú đầu, húc lần nữa trong 4 giây đếm ngược và kết thúc pha phóng |
+| Dash Heavy | Dùng Bear tụ đầy và húc Penguin đứng yên | Húc trúng khi tụ đầy và kết thúc pha phóng |
+| Dash Normal | Cho Penguin húc Cat trước, rồi dùng Cat trả đòn | Húc trúng Penguin bằng Repay và kết thúc pha phóng |
 
-Falling resets the current exercise. Completing or skipping the tutorial removes the practice props and opens the fighter selection lobby. The selected fighter spawns with the match roster when the player starts the first round.
+Thẻ hạng cân hiện giữa màn hình dưới dạng popup, làm tối nền và giữ hai nút trong khung tự giãn. Trạng thái dash chỉ hiện trong các bài tập dash. Tutorial L1 áp dụng cùng hệ số theo màn như trận L1 theo D108, gồm hệ số lực va chạm, tốc độ chạy và lực dash trúng. Quãng dash cố định giữ theo đặc tả hạng cân.
 
-In the first match, players are meant to try approaching opponents, watch the collision feedback and discover how much the distance to the edge matters. They choose their own paths; no fixed sequence of actions is required. In Multiplayer, the 3D lobby has a controls board players can walk up to and shows the selected rule; the match starts when two to six players have each picked a fighter and are ready. Before L2–L5, an arena card briefly states the main challenge. Tutorials never pause a single player during a Multiplayer match, and text, icons and warnings stay readable with sound off and never cover the floor.
+Rơi khỏi sân sẽ đặt lại bài hiện tại. Hoàn tất hoặc bỏ qua tutorial sẽ lưu lựa chọn và mở lobby chọn nhân vật. Dùng lệnh **-level 1 -tutorial** để tập lại một lần mà giữ cờ hoàn tất hoặc bỏ qua trong save.
+
+Trong Multiplayer, bảng điều khiển trong lobby cho biết thao tác và luật đang chọn. Trận bắt đầu khi 2–6 người chọn nhân vật và sẵn sàng. Thẻ giới thiệu L2–L5 hiện trước trận. Cảnh báo và biểu tượng phải đọc được khi tắt âm thanh.
 
 ## 9.4 Progression and challenge pacing
 
@@ -135,7 +141,7 @@ The five arenas teach the challenges step by step: L1 focuses on controls, colli
 
 Bot tiers and target durations come from Section 6.6 and hazard parameters from Sections 7.2–7.5; they are starting values to verify, not measured results. Bot tiers apply only to Single Player; Multiplayer always has two to six humans and no bots.
 
-Pacing within a match. The countdown lets players read their spawn, opponents and the layout; actions start only after GO. Early in the match there is room to approach and find a position, but hazards run on their own schedule, so this phase is not guaranteed safe. As the match goes on, collisions and Wobble raise the pressure; L4 adds tiles at 30 and 60 s and L5 at 45 s. On L1 the climax comes from the ring drops at 45, 75, 105 and 135 s. On L2–L5 there is no shrinking floor: the clock counts down from 150 s, turns red in the last 10 s, and survivors at the limit are ranked by Wobble, so a careful player can still win without a final push (Section 3.6). Under Rank, respawns stay open until the time limit (on L1 until the third ring drop at 105 s). All times are measured from GO and exclude intros, tutorials and Single Player pauses.
+Pacing within a match. The countdown lets players read their spawn, opponents and the layout; actions start only after GO. Early in the match there is room to approach and find a position, but hazards run on their own schedule, so this phase is not guaranteed safe. As the match goes on, va chạm và dash làm tăng áp lực; L4 adds tiles at 30 and 60 s and L5 at 45 s. On L1 the climax comes from the ring drops at 45, 75, 105 and 135 s. On L2–L5 there is no shrinking floor: the clock counts down from 150 s, turns red in the last 10 s, và host áp dụng quy tắc xếp hạng khi hết giờ ở mục 3.6. Under Rank, respawns stay open until the time limit (on L1 until the third ring drop at 105 s). All times are measured from GO and exclude intros, tutorials and Single Player pauses.
 
 After a match. The game shows the result and a short pause before continuing. Single Player summarises the match against the five bots; Multiplayer applies the selected Survival or Rank rule. Advancing, retrying and ending a session follow Sections 3.5–3.6; level design adds no bonus or extra advance condition.
 
@@ -175,7 +181,7 @@ Levels are validated in three steps: a simple blockout to check space and motion
 | LD05 | Check every tile wave in L4 | At least 37 solid tiles and connectivity kept; effect of the whole group checked | 7.4; T10 in 14.3 |
 | LD06 | Measure slides and bots leaving cracked tiles | Compare at the same weight class and speed; D3–D5 leave in at least 90% of valid cases | 6.2; AI-2 in A.7 |
 | LD07 | Handle several warnings at once in L5 | A feasible route exists; warnings do not hide each other; record unclear falls | 7.5, 9.2.5 |
-| LD08 | A ring drop while a fighter jumps, and the time limit while a tile respawns or a floor moves | A dropped ring never returns; the limit ranks survivors by Wobble on every PC | 7.1; T07/T08/T10/T20 in 14.3 |
+| LD08 | A ring drop while a fighter jumps, and the time limit while a tile respawns or a floor moves | Collider vành đã ngập không bật lại. Mọi máy nhận cùng kết quả xếp hạng khi hết giờ theo mục 3.6 | 7.1; T07/T08/T10/T20 in 14.3 |
 | LD09 | Repeat matches rotating players through spawns | Win rate, survival time and first eliminations per spawn | 14.2 |
 | LD10 | Play with sound off and in greyscale | Danger read through shape, icon and flashing; at least 4 of 5 players right first time | 11.4 |
 | LD11 | Play one match on six PCs | Floor state, warnings and results consistent; a respawning tile never shown as solid | T06/T15 in 14.3 |

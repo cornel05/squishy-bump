@@ -40,3 +40,5 @@ Squishy Bump is made by Đình Duy and Minh Nhật. Both review and are responsi
 | Both | Design review, integration, testing, conflict resolution and hand-over review |
 
 Contribution is checked against documents, hand-over files, edit history and the implementation. Changes of role or scope are logged in Appendix D.
+
+Phân công triển khai A02 và hạn nộp 25/11/2026 theo D33 được ghi tại [mục 13.5](13-technical-plan-production.md#135-milestones-and-roles). Các hàng trên mô tả đóng góp vào GDD và dự án.

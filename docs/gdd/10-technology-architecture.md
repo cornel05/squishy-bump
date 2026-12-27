@@ -20,12 +20,14 @@ The project uses Unity 6 LTS (6000.x; the exact patch is pinned when the project
 |---|---|
 | Netcode for GameObjects 2.x | Session roles (host, client), RPCs, network objects and the custom snapshot channel. |
 | Unity Transport 2.x | UDP transport for LAN (direct IP, default port 7777) and relay connections; its network simulator is used for adverse-condition tests. |
-| Multiplayer Services (Sessions + Relay) | Internet play through a short join code, without port forwarding. Implemented after LAN is stable. |
+| Multiplayer Services (Sessions + Relay) | Phạm vi đầy đủ: chơi Internet bằng mã phòng. D36 cắt khỏi A02. |
 | Input System | Rebindable actions for move, jump, dash, camera and menus. |
 | Cinemachine 3 | Follow, orbit and spectator cameras, impulse-based screen shake. |
 | Multiplayer Play Mode | Up to four players on one machine during development; final tests use separate PCs. |
 
 Unity was chosen because it combines a mature 3D physics engine (PhysX), first-party networking with relay support, large learning resources for a team without prior game experience, and a direct Windows build pipeline. Physics that matters for grading (fighter collisions, knockback, weight-class effects, hazard forces) is written by the team on top of PhysX, as described in Section 6.
+
+A02 hỗ trợ LAN qua UDP 7777. Unity Relay thuộc phạm vi đầy đủ (D36). Client tham gia dùng nội suy snapshot 100 ms cho cả nhân vật của mình trong A02 (D35). Host quyết định loại người và đấu lại Survival LAN theo D38, xem mục 3.5–3.6.
 
 ## 10.3 Components and data ownership
 
@@ -80,6 +82,6 @@ Local saves (JSON in the user data folder) store settings, key bindings, the las
 | Frame rate | 60 FPS median at 1920×1080; 95th-percentile frame time at most 25 ms |
 | Physics | Fixed step 60 Hz; at most 6 fighters, 61 tiles, 4 cannons and 4 projectiles active |
 | Network gate | A full 6-player session on separate PCs over one LAN; adverse test at 100 ms RTT and 2% packet loss with the Unity Transport simulator |
-| Relay gate (after LAN) | A 4-player session through a join code between two different networks |
+| Relay · Phạm vi đầy đủ | Phiên bốn người dùng mã phòng từ hai mạng khác nhau (T16) |
 
 **D83.** Snapshot chiến binh thêm một byte tiến độ dash Heavy do host xác nhận ở 30 Hz, gửi không bảo đảm. Giá trị 0 là không tụ, 1–255 biểu diễn từ rỗng đến đầy. Phiên bản LAN 12 từ chối kết nối từ bản dùng giao thức cũ.

@@ -66,15 +66,15 @@ The full scope adds Internet play through Unity Relay, the opening and ending cu
 
 ## 13.5 Milestones and roles
 
-The plan fits the time actually left before the Assignment 02 deadline. The deadline moved one week later than first expected and is currently estimated at 17 November 2026, to be confirmed with the lecturer. Dates shift together if the deadline changes; the MVP milestones keep priority over the full scope.
+Hạn Assignment 02 là 23:59 ngày 25/11/2026 (D33). Bảng này ghi kế hoạch và tiêu chí bàn giao. Kết quả nghiệm thu được theo dõi tại [hồ sơ kiểm thử](../testing.md).
 
-| Milestone | Date | Main output | Owners | Exit condition |
-|---|---|---|---|---|
-| M1 Greybox | 10/11 | Training Ring with ring drops; move, jump, dash; six fighter profiles; collisions, ring-out | Đình Duy: gameplay logic. Minh Nhật: layout and placeholder UI | One match from countdown to result |
-| M2 Network, lobby and rules | 11/11 | LAN 3D lobby for 2–6 players with fighter pads and host console; five basic bots; Survival and Rank (lives, respawn, last-touch points); HUD and results | Đình Duy: network, rules and bots. Minh Nhật: lobby scene, interface and integration | All machines agree on results; disconnect handled |
-| M3 Hazards L2–L3 | 12/11 | L2 with reversing turntable, obstacle ring and pusher blocks; L3 with rim cannons; time limit and tie rule; tutorial | Đình Duy: hazards and physics. Minh Nhật: layouts, cards and test set-up | T09 passes for H01–H05 and H07 |
-| M4 L4–L5 and playtest 1 | 14/11 | L4 Frost Ring and L5 Chaos Core with H06; bots D4–D5; external playtest round 1; fixes | Đình Duy: H06, bots and fixes. Minh Nhật: run and record the playtest | All five levels playable; blocking issues logged |
-| M5 MVP freeze | 15/11 | All P0 tests; playtest round 2; Relay and cutscenes if time allows (P1) | Đình Duy: P0 fixes, Relay, assets. Minh Nhật: story content and playtest 2 | All P0 tests pass; P1 results recorded |
-| M6 Submission | 17/11 | Priority fixes; build, README, credits, change log, test and playtest reports | Both; Đình Duy: build and asset manifest; Minh Nhật: documents and test log | Build runs from the README |
+| Mốc | Ngày | Đầu ra kế hoạch |
+|---|---|---|
+| M0 | 15/11 | Khởi tạo repo và dự án Unity |
+| M1 | 17/11 | Hoàn thành luồng chơi cơ bản |
+| M2 | 19/11 | LAN, luật trận và luật phiên |
+| M3 | 21/11 | Hazard và bot |
+| M4 | 23/11 | Đóng phạm vi, playtest và ưu tiên lỗi chặn |
+| M5 | 25/11 | Nộp build, README và hồ sơ kiểm thử |
 
-Coordination. Đình Duy leads mechanics, physics, networking, AI and asset generation; Minh Nhật leads layouts, interface, story content, playtests and document consolidation. Each milestone is reviewed by the other member before dependent work starts. Change control. If progress slips, the team protects the match flow and LAN play first and reduces decoration, animation or full-scope items. Any reduction of committed content is agreed and logged in Appendix D. LAN and Internet results are accepted separately.
+Đình Duy phụ trách vật lý và trình diễn, H01–H05/H07, đồng bộ, menu, L2/L3 và build. Minh Nhật phụ trách AI, luật và điểm, sự kiện trận và phiên, mất kết nối, H06, HUD/lobby/kết quả/tutorial, L1/L4/L5 và hồ sơ nộp. Hai thành viên làm chung Core/App và duyệt thay đổi liên module. Xem [kế hoạch A02](../IMPLEMENTATION_PLAN_A02.md) và Phụ lục D.

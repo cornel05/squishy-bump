@@ -54,11 +54,13 @@ P0 tests define the MVP acceptance baseline for Assignment 02 (all five levels L
 | T13 | P0 | Bot tests AI-1 to AI-6 in Appendix A.7 | All pass |
 | T14 | P0 | Performance on the reference PC, Chaos Core, six fighters | 60 FPS median; p95 frame time ≤ 25 ms |
 | T15 | P1 | LAN with 100 ms RTT and 2% loss (simulator) | Playable; local movement still immediate; no stuck fighters |
-| T16 | P1 | Four players join by relay code from two networks | Complete session without errors |
-| T17 | P1 | Rebind every action and restart the game | Bindings persist and work |
-| T18 | P0 | Multiplayer Survival with 6 players over 5 levels and 4 players over 3 levels | Knockouts follow n_out per match; exactly one champion after the last level |
+| T16 | P1 · Ngoài A02 (D36) | Bốn người từ hai mạng tham gia bằng mã Unity Relay | Hoàn tất phiên Internet trong phạm vi đầy đủ |
+| T17 | P1 · Cắt giao diện A02 (D37) | Kiểm tra lưu/nạp binding overrides. Thử giao diện đổi phím khi có màn cấu hình | Phím mặc định và overrides hoạt động sau khi khởi động lại |
+| T18 | P0 · Một phần | Survival LAN trên PC riêng: 6 người qua 5 màn và 4 người qua 3 màn | Số loại theo n_out và D38, đấu lại khi hòa ở ngưỡng loại hoặc ngôi đầu chung kết, đúng một nhà vô địch |
 | T19 | P1 | Full Survival and Rank sessions over relay, then the single-player opening and ending cutscenes | Same pass conditions as T04–T06 and T18; cutscenes play and can be skipped |
 | T20 | P0 | Training Ring with six idle bots, both rules | Rings drop at 45/75/105/135 s after a 3 s warning; fighters on a dropped ring fall; under Rank respawn points always lie on the remaining floor and respawns stop at 105 s |
+
+Bằng chứng T18 trong [SB-29](../testing/sb29-survival.md) gồm 25 tổ hợp số người/độ dài trong bộ test mô hình và ca NGO loopback, kể cả host bị loại chuyển sang quan sát. Hai lượt LAN trên PC riêng vẫn chờ nghiệm thu. T13 dẫn đến AI-1–AI-6 ở Phụ lục A, với ngưỡng húc D111 cho AI-3/AI-4.
 
 ## 14.4 Assignment 01 traceability
 
@@ -66,7 +68,7 @@ P0 tests define the MVP acceptance baseline for Assignment 02 (all five levels L
 |---|---|---|
 | Physics implementations | Custom sphere-sphere impulse resolution, positional correction, traction-limited motion, rolling without slipping, ballistic solver, radial and cone forces, kinematic box contacts, surface velocity (6) | T01, T02, T03, T09, T10, T20 |
 | AI module | FSM, utility targeting, danger map, grid A\*, five difficulty profiles, roster rule (6.7, Appendix A) | T04, T13 |
-| Network | Host-authoritative 2–6 player sessions over LAN and relay, input prediction, interpolation, event design (10.4) | T06, T11, T12, T15, T16 |
+| Network | Host-authoritative 2–6 player sessions over LAN, snapshot interpolation và thiết kế sự kiện. Relay thuộc phạm vi đầy đủ, prediction cắt khỏi A02 (10.4) | T06, T11, T12, T15, T16 |
 | Modern game engine | Unity 6 LTS, URP, Netcode for GameObjects, ScriptableObject data (10.2, 10.3) | Windows build per README |
 
 | Rubric criterion | Points | Evidence in this GDD |
