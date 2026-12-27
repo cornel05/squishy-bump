@@ -63,6 +63,7 @@ namespace SquishyBump.Presentation
 
         [Header("Music, in Music enum order")]
         [SerializeField] private AudioClip[] music;
+        [SerializeField] private AudioClip[] ambience;
         [Tooltip("Music loudness under the effects.")]
         [SerializeField] private float musicLevel = 0.6f;
         [Tooltip("Share of the music loudness kept under the win jingle and the round results.")]
@@ -106,6 +107,7 @@ namespace SquishyBump.Presentation
         public AudioClip Clip(Sfx id) => sfx != null && (int)id < sfx.Length ? sfx[(int)id] : null;
         public AudioClip Clip(UiCue id) => ui != null && (int)id < ui.Length ? ui[(int)id] : null;
         public AudioClip Clip(Music id) => music != null && (int)id < music.Length ? music[(int)id] : null;
+        public AudioClip Clip(Ambience id) => ambience != null && (int)id < ambience.Length ? ambience[(int)id] : null;
         public float MusicLevel => musicLevel;
         public float MusicDuck => musicDuck;
         public float StepStride => stepStride;

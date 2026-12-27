@@ -76,6 +76,7 @@ namespace SquishyBump.App
         private PresentationProfile audioProfile;
         private WorldSnapshot heardSnapshot;
         private int lastTickSecond;
+        private float stepDistance;
         private readonly HashSet<Collider> nearBoxes = new();
         private GameObject goldenRingObject;
         private Material goldenRingMaterial;
@@ -332,6 +333,7 @@ namespace SquishyBump.App
                 floats.AddRange(root.GetComponentsInChildren<FloatBob>(true));
             if (ringDrop != null && !hazardList.Contains(ringDrop)) hazardList.Add(ringDrop);
             if (ringDrop == null) ringDrop = hazardList.OfType<RingDrop>().FirstOrDefault();
+            if (ringDrop != null) ringDrop.BandFallShown += OnBandFallShown;
             ApplySettings(bootstrap.Settings);
             bootstrap.Settings.Changed += ApplySettings;
             bootstrap.Session.StateChanged += OnSessionState;
@@ -456,7 +458,6 @@ namespace SquishyBump.App
             if (!skippableIntro && pause != null && localInput != null && localInput.MenuPressed) pause.Toggle();
             UpdateArenaCard();
             localInput?.UpdateLook();
-            UpdateSounds();
             clientView?.Update(Time.time);
             if (clientView == null && Director != null && resolver != null && fighters.Count > 0) ShowOwnMark();
             if (Started || clientView != null) UpdateFighterCamera();
@@ -471,6 +472,7 @@ namespace SquishyBump.App
                 foreach (var h in hazardList) h.ShowAt(seconds);
             else if (Started) seconds = Director.ElapsedTicks * Time.fixedDeltaTime;
             else seconds = 0f;
+            UpdateSounds();
             if (overlay != null && !survivalResult && !finalWarningShown &&
                 FinalWarningDue(level, seconds, balance.TimeLimitSeconds, finalWarningSeconds))
             {
@@ -1018,18 +1020,33 @@ namespace SquishyBump.App
         {
             switch (e.Kind)
             {
-                case HazardEventKind.RingDropWarning: Sound(Sfx.RingDrop, LocalFighterPosition()); break;
+                case HazardEventKind.RingDropWarning: Sound(Sfx.RingWarning, LocalFighterPosition()); break;
                 case HazardEventKind.PusherDeparture: Sound(Sfx.PusherHorn, LocalFighterPosition()); break;
                 case HazardEventKind.IceTileWarning: Sound(Sfx.IceCrack, LocalFighterPosition()); break;
                 case HazardEventKind.CannonAim:
+                case HazardEventKind.CannonFire:
                     foreach (var c in hazardList.OfType<Cannons>())
-                        if (e.Index < c.Count) Sound(Sfx.Cannon, c.Muzzle(e.Index));
+                    {
+                        if (e.Index < 0 || e.Index >= c.Count) continue;
+                        var muzzle = c.Muzzle(e.Index);
+                        if (e.Kind == HazardEventKind.CannonAim)
+                            Sound(Sfx.CannonCharge, muzzle);
+                        else if (c.Kind(e.Index) == CannonKind.Air)
+                            Sound(Sfx.Gust, muzzle);
+                        else
+                        {
+                            Sound(Sfx.Cannon, muzzle);
+                            sfxPlayer?.Play(Sfx.FireFlight, muzzle, 0.55f);
+                        }
+                    }
                     break;
                 case HazardEventKind.OverdriveStart:
                     Sound(Sfx.Overdrive, LocalFighterPosition());
                     break;
             }
         }
+
+        private void OnBandFallShown(int band) => Sound(Sfx.RingDrop, LocalFighterPosition());
 
         private Vector3 LocalFighterPosition()
         {
@@ -1044,6 +1061,20 @@ namespace SquishyBump.App
         {
             if (sfxPlayer == null) return;
             var me = LocalFighterPosition();
+            var playing = Time.timeScale > 0f && (Director?.Phase == MatchPhase.Playing ||
+                (clientView?.Buffer.Newest is { GoTick: > 0 } && !bootstrap.MatchState.HasResult && !survivalResult));
+            sfxPlayer.SetAmbience(Ambience.Turntable, playing && level == 2, 0.45f);
+            Vector3? patch = null;
+            if (playing)
+            {
+                foreach (var cannon in hazardList.OfType<Cannons>())
+                    if (cannon.TryGetBurningPatch(me, out var at) &&
+                        (!patch.HasValue || (at - me).sqrMagnitude < (patch.Value - me).sqrMagnitude))
+                        patch = at;
+            }
+            sfxPlayer.SetAmbience(Ambience.FirePatch, patch.HasValue, 0.60f, patch);
+            UpdateMovementAudio(playing);
+
             foreach (var ground in hazardList.OfType<MovingGround>())
                 foreach (var box in ground.Boxes)
                 {
@@ -1051,6 +1082,66 @@ namespace SquishyBump.App
                     if (near && nearBoxes.Add(box)) Sound(Sfx.ObstacleWhoosh, box.transform.position);
                     else if (!near) nearBoxes.Remove(box);
                 }
+        }
+
+        private void UpdateMovementAudio(bool playing)
+        {
+            const float minMoveSpeed = 0.75f;
+            const float fullSlideVolumeSpeed = 6f;
+            const float groundTolerance = 0.12f;
+            var floorMask = UnityEngine.Physics.DefaultRaycastLayers & ~(1 << CollisionResolver.FighterLayer);
+            if (!playing || audioProfile == null || !TryLocalAudioBody(out var position, out var velocity, out var radius) ||
+                Mathf.Abs(velocity.y) > minMoveSpeed ||
+                !UnityEngine.Physics.Raycast(position, Vector3.down, out var hit, radius + groundTolerance,
+                    floorMask, QueryTriggerInteraction.Ignore))
+            {
+                stepDistance = 0f;
+                sfxPlayer.SetAmbience(Ambience.IceSlide, false, 0f);
+                return;
+            }
+
+            var surface = hit.collider.GetComponentInParent<ISurfaceMotion>();
+            if (surface != null) velocity -= surface.VelocityAt(hit.point);
+            var speed = new Vector2(velocity.x, velocity.z).magnitude;
+            var onIce = level == 4 && hit.collider.GetComponentInParent<IceTiles>() != null;
+            var sliding = onIce && speed >= minMoveSpeed;
+            sfxPlayer.SetAmbience(Ambience.IceSlide, sliding,
+                Mathf.Lerp(0.20f, 0.65f, Mathf.InverseLerp(minMoveSpeed, fullSlideVolumeSpeed, speed)), position);
+            if (onIce || speed < minMoveSpeed)
+            {
+                stepDistance = 0f;
+                return;
+            }
+
+            stepDistance += speed * Time.deltaTime;
+            var stride = audioProfile.StepStride;
+            if (stride <= 0f || stepDistance < stride) return;
+            stepDistance %= stride;
+            Sound(Sfx.Step, position);
+        }
+
+        private bool TryLocalAudioBody(out Vector3 position, out Vector3 velocity, out float radius)
+        {
+            position = velocity = default;
+            radius = 0f;
+            var own = networkManager.LocalClientId;
+            if (clientView != null)
+            {
+                if (!clientView.Views.TryGetValue((ushort)own, out var avatar) || !avatar.activeSelf ||
+                    !clientView.Buffer.TrySample((ushort)own, Time.time, out position, out var snapshot) ||
+                    (snapshot.Flags & (FighterFlags.Out | FighterFlags.Respawning)) != 0) return false;
+                velocity = snapshot.Velocity;
+                radius = avatar.GetComponent<SphereCollider>().radius;
+            }
+            else
+            {
+                var fighter = fighters.FirstOrDefault(f => f.Id == own && !f.Out);
+                if (fighter == null || !fighter.Motor.Grounded || Director.IsRespawning(fighter.Id)) return false;
+                position = fighter.Motor.transform.position;
+                velocity = fighter.Motor.GetComponent<Rigidbody>().linearVelocity;
+                radius = fighter.Motor.GetComponent<SphereCollider>().radius;
+            }
+            return true;
         }
 
         private float audioWhoosh;
@@ -1114,6 +1205,7 @@ namespace SquishyBump.App
 
         private void OnDestroy()
         {
+            if (ringDrop != null) ringDrop.BandFallShown -= OnBandFallShown;
             if (goldenRingMaterial != null) Destroy(goldenRingMaterial);
             if (goldenRingObject != null) Destroy(goldenRingObject);
             if (bootstrap != null)

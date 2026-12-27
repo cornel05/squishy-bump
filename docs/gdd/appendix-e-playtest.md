@@ -1,6 +1,6 @@
-# Appendix E. Playtest plan and forms
+# Appendix E Playtest plan and forms
 
-> **In this chapter:** How playtests are run, recorded and turned into changes.
+> IN THIS CHAPTER  How playtests are run, recorded and turned into changes.
 
 This appendix defines how Squishy Bump playtests are run, how feedback is collected and how changes are recorded. The criteria are targets to verify, not results achieved.
 
@@ -31,10 +31,15 @@ Formal Multiplayer tests use six humans on six PCs. LAN and Internet are recorde
 ## E.3 Session procedure
 
 - Prepare: record build, machines, connection, match setup and the changes to check.
+
 - Introduce: explain the purpose and that the team is evaluating the game design.
+
 - First play: participants use the in-game tutorial; help only when they cannot continue, and record each help.
+
 - Target situations: observe class match-ups, hazards, ring-outs, respawns and results.
+
 - Feedback: participants fill in the form before any group discussion.
+
 - Summarise: compare comments with observations, logs and images; decide what to retest.
 
 Participants receive anonymous codes. Video or audio is recorded only with consent.
@@ -51,7 +56,7 @@ Participants receive anonymous codes. Video or audio is recorded only with conse
 | PT05 | Face air and fire cannons | Sees the warning, finds the danger zone and reacts in time |
 | PT06 | Face cracking tiles | Notices the warning state and leaves the tile |
 | PT07 | Play Chaos Core | Reads several signals at once; notes effects or angles that hide information |
-| PT08 | The rings drop on L1, or the clock reaches the last 10 s on L2–L5 | Notices the warning; understands why space shrinks on L1 and how survivors are ranked at the time limit |
+| PT08 | The floor drops (L1 rings, L2–L5 bands), or the clock reaches the last 10 s on L2–L5 | Notices the warning; understands why space shrinks and how survivors are ranked at the time limit |
 | PT09 | A player falls under each rule | Survival: understands they are spectating. Rank: understands the respawn, the lost life and who scored |
 | PT10 | A Multiplayer session ends | Understands ranks, points or knockouts; same result on every machine |
 | PT11 | One round with sound off | Still reads classes, lives, cooldowns and hazard warnings visually |
@@ -93,8 +98,11 @@ Rate on a scale of 1–5, where 1 is strongly disagree and 5 is strongly agree. 
 | Q10 | I want to play another match | … |
 
 - Which moment was the most fun?
+
 - What was hardest to understand or control?
+
 - Why did you pick your fighter, and would you pick another?
+
 - If you could change one thing, what would it be?
 
 ## E.7 Metrics and criteria

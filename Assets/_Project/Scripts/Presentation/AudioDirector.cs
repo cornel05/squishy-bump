@@ -8,10 +8,13 @@ namespace SquishyBump.Presentation
     {
         Bump, SquishBump, Dash, Jump, Cannon, IceCrack, RingDrop, ObstacleWhoosh, PusherHorn, FallOff, Respawn, Win,
         Overdrive, Land, Step, CharacterPick,
+        CannonCharge, RingWarning, Gust, FireFlight,
     }
 
     /// <summary>Background tracks, in the order of <see cref="PresentationProfile"/>'s list.</summary>
-    public enum Music { Menu, MatchEarly, MatchLate, Winner }
+    public enum Music { Menu, Level1, Level2, Level3, Level4, Level5, Winner }
+
+    public enum Ambience { Lobby, Turntable, Water, Snow, FirePatch, IceSlide }
 
     /// <summary>
     /// Plays effects, interface cues and music on this peer (GDD 12.7). Presentation only: App calls it from events,
@@ -33,6 +36,8 @@ namespace SquishyBump.Presentation
         private readonly float[] lastSfxAt = new float[System.Enum.GetValues(typeof(Sfx)).Length];
         private readonly float[] lastCueAt = new float[System.Enum.GetValues(typeof(UiCue)).Length];
         private AudioSource uiMain, uiSoft, music;
+        private AudioSource[] loops;
+        private float[] loopGains;
         private Music? wanted;
         private bool ducked;
         private float duckUntil, fade, duck = 1f;
@@ -58,6 +63,13 @@ namespace SquishyBump.Presentation
             music = NewSource("Music");
             music.loop = true;
             music.priority = 0; // never stolen by effects
+            loops = new AudioSource[System.Enum.GetValues(typeof(Ambience)).Length];
+            loopGains = new float[loops.Length];
+            for (var i = 0; i < loops.Length; i++)
+            {
+                loops[i] = NewSource(((Ambience)i).ToString());
+                loops[i].loop = true;
+            }
             for (var i = 0; i < lastSfxAt.Length; i++) lastSfxAt[i] = float.NegativeInfinity;
             for (var i = 0; i < lastCueAt.Length; i++) lastCueAt[i] = float.NegativeInfinity;
         }
@@ -76,6 +88,27 @@ namespace SquishyBump.Presentation
         {
             musicVolume = Mathf.Clamp01(musicLevel);
             sfxVolume = Mathf.Clamp01(effectsLevel);
+            for (var i = 0; i < loops.Length; i++) loops[i].volume = loopGains[i] * sfxVolume;
+        }
+
+        /// <summary>Starts or stops an ambience layer on this peer without restarting a running loop.</summary>
+        public void SetAmbience(Ambience id, bool active, float gain, Vector3? position = null)
+        {
+            var index = (int)id;
+            var source = loops[index];
+            if (!active)
+            {
+                if (source.isPlaying) source.Stop();
+                return;
+            }
+
+            loopGains[index] = Mathf.Clamp01(gain);
+            source.volume = loopGains[index] * sfxVolume;
+            source.spatialBlend = position.HasValue ? SpatialBlend : 0f;
+            if (position.HasValue) source.transform.position = position.Value;
+            var clip = profile != null ? profile.Clip(id) : null;
+            if (source.clip != clip) source.clip = clip;
+            if (clip != null && !source.isPlaying) source.Play();
         }
 
         public void Play(Sfx id, Vector3 position, float volume = 1f, float pitch = 1f)
@@ -131,6 +164,7 @@ namespace SquishyBump.Presentation
         public void StopEffects()
         {
             foreach (var v in voices) v.Stop();
+            foreach (var source in loops) source.Stop();
             ducked = false;
             duckUntil = 0f;
         }

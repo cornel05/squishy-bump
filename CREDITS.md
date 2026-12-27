@@ -194,4 +194,21 @@ Texture lớn hơn 1024 px (file rời và texture nhúng trong GLB) đã đư�
 | 512 Sound Effects (8-bit) | Juhani Junkala · [OpenGameArt](https://opengameart.org/content/512-sound-effects-8-bit-style) | CC0 1.0 | `Assets/ThirdParty/Junkala512/` · Overdrive, jingle thắng. |
 | Interface Sounds | Kenney · [kenney.nl](https://kenney.nl/assets/interface-sounds) | CC0 1.0 | `Assets/ThirdParty/KenneyInterface/` · Âm UI. |
 
-Còn dùng placeholder của nhóm: dash, tiếng gió vật cản L2, đoạn cảnh báo 1 s của đại bác và 3 s của vòng L1.
+Ở mốc SB-94 còn dùng các placeholder cho dash, tiếng gió vật cản L2 và cảnh báo đại bác/vòng L1. Bản phối cuối đã thay các cue này.
+
+## Bản phối âm thanh cuối
+
+Bảy bản BGM gốc do nhóm tạo với [Sound (OpenAI)](https://openai.com/policies/terms-of-use/) cho menu/lobby, L1–L5 và WINNER, gồm Crown of Jelly. Các clip game trong `Assets/_Project/Audio/FinalMix/` được cân âm lượng và tạo điểm nối cho các lớp loop.
+
+- [@motionbykrit](https://motionwithkrit.itch.io/game-feel-sfx-pack) (Dùng trong game thương mại, không đăng lại nguyên gói).
+- [Nox_Sound](https://freesound.org/people/Nox_Sound/sounds/558967/) (CC0 1.0).
+- [Qvantor](https://freesound.org/people/Qvantor/sounds/877968/) (CC0 1.0).
+- [Qvantor / Chisper](https://qvantor.itch.io/ui-sounds-clicks-hovers-popups) (CC0 1.0).
+- [Rehanjo](https://freesound.org/people/Rehanjo/sounds/593623/) (CC0 1.0).
+- [Snowchip SFX](https://fverconvertman-sudo.itch.io/snowchip-sfx) (CC0 1.0).
+- [TRP](https://freesound.org/people/TRP/sounds/573163/) (CC0 1.0).
+- [bolkmar](https://freesound.org/people/bolkmar/sounds/451126/) (CC0 1.0).
+- [dav0r](https://freesound.org/people/dav0r/sounds/381258/) (CC0 1.0).
+- [julianmateo_](https://freesound.org/people/julianmateo_/sounds/522705/) (CC0 1.0).
+
+Xem [danh mục từng file](docs/asset-ledger.csv) để tra cue, tên file nguồn, khai báo AI, giấy phép và SHA-256.

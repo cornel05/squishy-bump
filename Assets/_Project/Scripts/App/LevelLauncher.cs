@@ -477,7 +477,21 @@ namespace SquishyBump.App
             if (arena != null || scene.path == LobbyScenePath || scene.path == setup.MainMenuScene)
             {
                 Audio.StopEffects();
-                Audio.PlayMusic(arena == null ? Music.Menu : arena.LevelNumber <= 2 ? Music.MatchEarly : Music.MatchLate);
+                Audio.PlayMusic(arena?.LevelNumber switch
+                {
+                    1 => Music.Level1,
+                    2 => Music.Level2,
+                    3 => Music.Level3,
+                    4 => Music.Level4,
+                    5 => Music.Level5,
+                    _ => Music.Menu,
+                });
+                if (scene.path == LobbyScenePath)
+                    Audio.SetAmbience(Ambience.Lobby, true, 0.30f);
+                if (arena?.LevelNumber is 1 or 3)
+                    Audio.SetAmbience(Ambience.Water, true, 0.35f);
+                if (arena?.LevelNumber == 4)
+                    Audio.SetAmbience(Ambience.Snow, true, 0.30f);
             }
             if (scene.path == LobbyScenePath && bootstrap.Session.CanSimulateGameplay) bootstrap.UnlockLanRoster();
             if (scene.path == setup.MainMenuScene) BuildMenu(scene);

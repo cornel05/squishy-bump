@@ -1,6 +1,6 @@
-# 5. Design framework
+# 5 Design framework
 
-> **In this chapter:** The rules we design by, the shared vocabulary and the numbered game flow.
+> IN THIS CHAPTER  The rules we design by, the shared vocabulary and the numbered game flow.
 
 ## 5.1 Design pillars
 
@@ -26,50 +26,50 @@ Out of scope for the minimum product: power-up pickups, character abilities, in-
 | Placement | Rank in a match by elimination order. Used by Survival knockout and by the result podium. |
 | Weight class | Heavy, Normal or Light physical profile set by the chosen fighter and fixed for the session (Section 6.4). |
 | Lives / respawn | Rank only: three lives per match; a fall costs one life and the fighter respawns after 2 s until the time limit (on L1 until the third ring drop). |
-| Wobble (h) | Hit counter of a fighter in the current match. Raises the knockback it receives (Section 6.3). |
+| Arena Overdrive | Late-match escalation active from 105 to 150 s on L2–L5 that speeds up the hazards still active and culminates in the Golden Centre Ring during the final 10 s (Section 7.5). |
 | Hit | A received impulse of at least 30 N·s from a fighter or a hazard. |
 | Hazard | An arena element that acts on fighters by itself (H01 to H07). |
 | Telegraph | The visible and audible warning before a hazard acts. |
 | Survival | Session rule with one life per match: only the last fighter advances (Single) or the lowest-placed players are knocked out after each match (Multiplayer). |
 | Rank | Session rule with three lives per match, respawns and ring-out points credited to the last toucher; points accumulate over the session. |
-| Time limit | 150 s per match on L2–L5; survivors at the limit are ranked by Wobble, lowest first. L1 ends with its last ring drop at 135 s. |
+| Time limit | 150 s per match on L2–L5, with floor drops at 60, 90 and 120 s, Arena Overdrive from 105 s and a Golden Centre Ring in the last 10 s; survivors at the limit are ranked by proximity to centre (0, 0). L1 ends with its last ring drop at 135 s. |
 
 ## 5.3 Game flow and object register
 
-*Figure 2: Game flow with numbered stages*
+*FIGURE 2  Game flow with numbered stages*
 
-Figure 2 stages (transcribed from the figure image; the PDF has them only as a picture):
+F01–F09 are the session stages. F05 contains the player control loop (Section 3.4). F08 covers Survival retries. O01–O12 are in the object register below. Section 4.2 defines the active fighter properties and records the retired PF05 ID.
 
-| Stage | Label in Figure 2 | Next (edge labels as in the figure) |
+| ID | Stage | Transition |
 |---|---|---|
 | F01 | Main menu | F02 |
-| F02 | Single Player or Multiplayer? | Single → F03a; Multi → F02b |
-| F02b | Host or Join | Host → F03a; Join: IP or code → F03b |
-| F03a | Rule select Survival / Rank | F03b |
-| F03b | 3D lobby fighter pads, host console, length L1 to Lk (Multi) | Single → F03c; Multi: 2 to 6 ready → F04 |
-| F03c | Opening cutscene | F04 |
-| F04 | Level intro card + 3-2-1 countdown | F05 |
-| F05 | Match play player control loop (O01 to O09) | fall, Rank, lives left → F05r; out of the match → F06; one fighter left → F07 |
-| F05r | Respawn after 2 s | F05 |
-| F06 | Spectate | F07 |
-| F07 | Match result placement, points (O11) | next level in order → F04; Survival Single and player not last standing → F08; session complete → F09 |
-| F08 | Retry same level | F04 |
-| F09 | Session result + ending cutscene (Single) | F01 |
+| F02 | Choose Single Player or LAN | Single → F03c. LAN → F02b. |
+| F02b | Create or join LAN room | F03b after starting or joining the room. |
+| F03a | Match Setup in the lobby | Select the rule and, for LAN, session length. Stay in F03b. |
+| F03b | STAR CATCHER lobby | Overview on first entry. Pick fighters and ready. Start → F04. |
+| F03c | Single Player opening and tutorial | Play or skip the opening. Complete or skip the tutorial when required → F03b. |
+| F04 | Arena introduction and countdown | F05. |
+| F05 | Match play | Eligible Rank respawn → F05r. Eliminated → F06. Confirmed result → F07. |
+| F05r | Rank respawn | Resume F05 when spawned. |
+| F06 | Spectate | F07 when the result is confirmed. |
+| F07 | Match result | Next level → F04. Survival retry → F08. Completed session → F09. |
+| F08 | Replay the same arena | F04 with the eligible roster and same seed. |
+| F09 | Session result and Single Player ending | NEXT returns to F03b. For LAN, the host advances and clients follow. |
 
-F01 to F09 are session stages. F05 contains the player control loop of Section 3.4. Survival failures return through F08; all other results continue to the next level or to F09. Objects O01 to O12 appear in the register below and properties PF01 to PF08 in Section 4.2.
+Object register
 
 | Object | Properties and permitted actions | Feedback and governing section |
 |---|---|---|
-| O01 Fighter | PF01–PF08. Move, jump, dash; fighter and weight class fixed at spawn. | Rolling, jelly squash, fighter colour; Chapter 4 |
-| O02 Bot | A fighter driven by BotBrain with a BotProfile D1– D5. | Same visuals as players plus a tier badge; Appendix A |
-| O03 Arena floor | Static collider with a floor material μ; on L1 split into four droppable rings. | Edge outline, ring bands; Section 9 and H01 |
-| O04b Obstacle ring | Kinematic outer ring counter-rotating to O04, carrying three box colliders. | Amber stripe on each box, whoosh; H07 |
-| O04 Turntable | Kinematic disc, ω and direction schedule. | Arrow decals, ramp sound; H02 |
-| O05 Pusher block | Kinematic box on a straight lane, speed, dock wait and lane-clear check. | Painted lane, amber dock light, toy horn; H03 |
+| O01 Fighter | PF01–PF04 and PF06–PF08. Move upright and jump. Light and Normal can dash. Fighter and weight class stay fixed after selection. | Upright facing, jelly squash, fighter colour; Chapter 4 |
+| O02 Bot | A fighter driven by BotBrain with a BotProfile D1–D5. | Same visuals as players plus a tier badge; Appendix A |
+| O03 Arena floor | Static collider with a floor material μ; L1 is split into four floodable rings, L2–L5 into outer bands a quarter of the radius wide that drop. | Edge outline, ring bands; Section 9 and H01 |
+| O04b Obstacle ring | Kinematic outer ring counter-rotating to O04, carrying three box colliders. | Always visible as a tumbler toy, whoosh; H07 |
+| O04 Turntable | Kinematic disc, ω and direction schedule. | Disc slows, stops, then turns back over 2 s; H02 |
+| O05 Pusher block | Kinematic box on a straight lane, speed, dock wait and lane-clear check. | Amber dock light and bell; H03 |
 | O06 Air cannon | Sweep, telegraph, cone gust. | Glow and floor cone; H04 |
 | O07 Fire cannon | Aim, ballistic fireball, blast, burning patch. | Landing marker; H05 |
-| O08 Ice tile | Friction μ = 0.3. States: solid, cracking, fallen, respawning. | Frost sheen, crack lines and shake; H06 |
+| O08 Ice tile | Friction μ = 0.3 on L4, 0.6 on L5. States: solid, cracking, fallen, respawning. | Frost sheen, crack lines and shake; H06 |
 | O09 Bounds and kill plane | Elimination test, respawn point selection. | Edge outline, fall sound |
-| O10 Match director | Phase, clock, alive list, lives. | Countdown, timer, lives, last-10-seconds warning |
+| O10 Match director | Phase, clock, alive list, lives. | Countdown, timer, lives, floor-drop warning, Overdrive cue (105 s), Golden Centre Ring & last-10-seconds warning |
 | O11 Score service | Placements, Rank points, last-touch credit, ties. | Result screen; Section 3.6 |
 | O12 Network session | Host, join, 3D lobby slots, fighter picks, version. | Lobby and errors; Section 10.4 |

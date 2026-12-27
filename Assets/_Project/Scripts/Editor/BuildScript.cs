@@ -10,7 +10,11 @@ namespace SquishyBump.Editor
     {
         public const string WindowsOutput = "Builds/Windows/SquishyBump.exe";
         [MenuItem("Squishy Bump/Build Windows x64")]
-        public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, WindowsOutput);
+        public static void BuildWindows()
+        {
+            AudioSetup.Configure();
+            Build(BuildTarget.StandaloneWindows64, WindowsOutput);
+        }
 
         private static void Build(BuildTarget target, string output)
         {

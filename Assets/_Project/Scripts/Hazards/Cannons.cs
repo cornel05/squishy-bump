@@ -122,6 +122,23 @@ namespace SquishyBump.Hazards
         public Vector3 Aim(int i) => cannons[i].Aim;
         public int LockedFireTick(int i) => cannons[i].FireTick;
         public bool BallFlying(int i) => cannons[i].Flying;
+
+        /// <summary>Returns the closest fire patch currently rendered on this peer.</summary>
+        public bool TryGetBurningPatch(Vector3 listener, out Vector3 position)
+        {
+            position = default;
+            var closest = float.PositiveInfinity;
+            foreach (var cannon in cannons)
+            {
+                if (cannon.Patch == null || !cannon.Patch.enabled) continue;
+                var at = cannon.Patch.transform.position;
+                var distance = (at - listener).sqrMagnitude;
+                if (distance >= closest) continue;
+                closest = distance;
+                position = at;
+            }
+            return closest < float.PositiveInfinity;
+        }
         public Vector3 BallPosition(int i) => cannons[i].BallPosition;
 
         public IReadOnlyList<HazardZone> ThreatenedZones(int playingTick, float dt)
