@@ -5,6 +5,11 @@ A 3D party brawler for up to 6 squishy fruit fighters (BKU Group 18 course proje
 Unity 6000.3.28f1 (URP, C#), Netcode for GameObjects 2.x, **host-authoritative**, Windows x64.
 Two devs: Đình Duy (`cornel05`, Claude Code) and Minh Nhật (`ZteHahah`, Codex). Both on Windows.
 
+## Tóm tắt GDD phần Minh Nhật
+- L1 là đảo cát trong hồ sân vườn 43,6 × 54 m với 10 phao. H01 làm ngập từng vành tại chỗ. L4 là sân băng trong quả cầu kính. L5 có khung gạch ngoài 13 × 12 và Peashooter cao 3 m.
+- Single Player đi qua cutscene, tutorial sáu bài và lobby chọn nhân vật. Tutorial L1 dùng các hệ số theo màn của D108.
+- Survival LAN giữ ít nhất hai người trước màn cuối và đấu lại khi hòa cắt ngưỡng loại hoặc hòa hạng nhất ở màn cuối. T18 có bằng chứng mô hình và loopback, còn hai lượt LAN trên PC riêng.
+
 ## Golden rules
 1. **GitHub issues are the plan.** Work only on an issue; read its "Tiêu chí hoàn thành" checkboxes: they are hard acceptance criteria.
 2. **The GDD is the design truth** (`docs/gdd/`). A deviation needs the `design-change` skill (issue + `docs/design-changelog.md` entry).
