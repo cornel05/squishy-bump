@@ -79,14 +79,16 @@ namespace SquishyBump.UI.Menus
             options = BuildSettings(canvas, settings, () => Show(main));
 
             credits = UiFactory.Page(canvas, "Credits");
-            UiFactory.Label(credits, "Credits", 44);
-            UiFactory.Label(credits,
-                "BKU Group 18\nDinh Duy - Minh Nhat\nUnity 6 - URP - Netcode - glTFast\n" +
-                "Font: Sleeping (Darrell Flood) - UI kit: team\n6 models: Blender / team scripts\n" +
-                "Music: original cues made with Sound (OpenAI)\n" +
-                "SFX: Qvantor / Chisper, motionbykrit, Snowchip and Freesound creators\n" +
-                "AI code & asset assistance: Claude / Codex\nFull credits: CREDITS.md", 24)
-                .GetComponent<LayoutElement>().minHeight = 400;
+            var technicalHeading = UiFactory.Label(credits, "Technical", 32);
+            technicalHeading.fontStyle = FontStyle.Bold;
+            var technicalNames = UiFactory.Label(credits, "Ngô Trần Đình Duy\nBùi Đoàn Minh Nhật", 26);
+            technicalNames.GetComponent<LayoutElement>().minHeight = 86;
+
+            var creativeHeading = UiFactory.Label(credits, "Creative", 32);
+            creativeHeading.fontStyle = FontStyle.Bold;
+            var creativeNames = UiFactory.Label(credits,
+                "Dương Nhật Anh\nPhan Vũ Hà Vy\nVõ Đinh Hồng Ngọc\nTrần Phạm Khánh An", 26);
+            creativeNames.GetComponent<LayoutElement>().minHeight = 174;
             UiFactory.Button(credits, "Back", () => Show(main));
 
             Show(main);
