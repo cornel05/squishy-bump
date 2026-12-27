@@ -5,17 +5,12 @@ using UnityEngine;
 
 namespace SquishyBump.Editor
 {
-    /// <summary>Batchmode entry points used by tools/build-windows.ps1 and tools/build-linux.sh.</summary>
+    /// <summary>Batchmode entry point used by tools/build-windows.ps1.</summary>
     public static class BuildScript
     {
         public const string WindowsOutput = "Builds/Windows/SquishyBump.exe";
-        public const string LinuxOutput = "Builds/Linux/SquishyBump.x86_64";
-
         [MenuItem("Squishy Bump/Build Windows x64")]
         public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, WindowsOutput);
-
-        [MenuItem("Squishy Bump/Build Linux x86_64")]
-        public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64, LinuxOutput);
 
         private static void Build(BuildTarget target, string output)
         {
