@@ -105,33 +105,31 @@ These screens come from the 23/12/2026 build and use Creative's UX/UI and Lobby 
 
 ## 12.7 Audio direction
 
-Sounds are soft and toy-like, squishy rather than hard, and every gameplay event has a sound that matches its visual cue. The effects below are in the build; most of the first procedural placeholders have been replaced by credited sound packs (Appendix C).
+The approved mix gives the menu and lobby, each arena and the WINNER screen their own music. Short effects keep the toy-like sound and follow UI or gameplay events.
 
-| File | Event | Direction for the final sound |
-|---|---|---|
-| sfx_bump | Light contact between two fighters | Short soft bump; volume follows impulse |
-| sfx_squish_bump | Strong hit or dash hit | Soft jelly squelch; pitch rises with impulse and falls with the target's class |
-| sfx_dash | Dash | Short whoosh synced with the trail |
-| sfx_jump | Jump | Playful boing; a separate soft landing sound |
-| sfx_cannon | Cannon charge and fire | Charge length matches the 1.0 s telegraph |
-| sfx_ice_crack | Ice tile cracks and breaks | Split into crack and shatter |
-| sfx_ring_drop | Floor warning and drop (all levels) | Rising creak for 3 s, then a soft thump |
-| sfx_obstacle_whoosh | An obstacle box approaches (L2) | Low whoosh that gets louder within 2 m |
-| sfx_pusher_horn | A pusher block leaves its dock (L2) | Bell, 1.0 s before departure |
-| sfx_fall_off | Ring-out | Water splash |
-| sfx_respawn | Rank respawn | Bright pop with a sparkle while invulnerable |
-| sfx_win | Match win | 8-bit jingle of about 1 s |
+| Cue | Selected sound | Playback |
+| --- | --- | --- |
+| Collision | Light bump and strong squish | Level and pitch still follow the existing impact feedback. |
+| Movement | Dash, jump, landing and steps | Local steps follow distance travelled on the ground. |
+| Roster and Rank | Bubble pick, pop respawn and water drop on ring-out | Short cues are triggered by fighter selection, respawn and water contact. |
+| Cannons | Fuse hiss, low blast and fast fireball pass | Separate aim and fire cues. Air release uses one short gust. The projectile pass is a one-shot. |
+| Floor and ice | Low rumble, heavy drop and synthetic ice crack | Separate warning and fall. Ice slide follows the moving local fighter on ice. |
+| L2 props | Box whoosh, dock bell and turntable hum | The turntable ambience plays during the match. |
+| Results and Overdrive | Toy bell and toy power-up | The win cue ducks music. Overdrive has its own cue. |
+| UI | 13 interface cues | Includes focus, room actions, countdown, GO and error. The countdown tick also marks the last 10 s. |
+| Ambience | Room hum, water, cold wind, fire, turntable and ice slide | Scene beds follow the map. The fire loop follows the closest visible burning patch. |
 
-| Music track | Mood | Length |
-|---|---|---|
-| Main menu | 3xBlast synth track, relaxed | Short loop, shared with the lobby |
-| 3D lobby | Same track as the main menu | Same loop |
-| Match L1–L2 | 3xBlast synth track, energetic | Short loop (9–23 s) |
-| Match L3–L5 | 3xBlast synth track, driving | Short loop (9–23 s) |
-| Last 10 seconds | Clock tick over the match track | 10 s |
-| WINNER page | Celebration | 87 s track |
+| Scene | Track | Mood |
+| --- | --- | --- |
+| Main menu and STAR CATCHER lobby | Prize Counter Glide | Electro-funk |
+| L1 · Training Ring | Floatie Shuffle | Tropical bass |
+| L2 · Moving Ground | Carousel Relay | Circus breakbeat |
+| L3 · Cannon Court | Tidal Traction | Liquid breakbeat |
+| L4 · Frost Ring | Snow Globe Shuffle | Winter garage with sleigh-bell texture |
+| L5 · Chaos Core | Plastic Crown | Future bass |
+| WINNER and Single Player ending | Crown of Jelly | Celebratory future bass |
 
-Produced since v1.6 (D120): four music tracks from the 3xBlast Free Music Pack, 16 gameplay sounds (including footsteps, fighter pick and Arena Overdrive) and 13 UI sounds. Sources are listed in [docs/asset-ledger.csv](../asset-ledger.csv) and Appendix C. Still open: loops for the gust, the fireball, the burning patch, the turntable and sliding on ice.
+The seven original tracks were made with Sound. The loops are approximately 20 seconds. The asset ledger and Appendix C record the file, creator, licence and processing for each of the 46 runtime clips.
 
 ## 12.8 Known gaps
 
@@ -141,4 +139,4 @@ Produced since v1.6 (D120): four music tracks from the 3xBlast Free Music Pack, 
 
 - Screenshots in Chapter 12 were taken from the build of 23/12/2026. The five top-down layouts in Section 9.2 and Figures 9 and 10 were redrawn for v1.7.
 
-- Hazard loops are not produced yet (Section 12.7).
+- Gust and fireball flight intentionally use short cues. Windows build listening pass completed and approved on 28/12/2026.

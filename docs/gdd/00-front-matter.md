@@ -2,7 +2,7 @@
 
 Squish, bump, be the last squishy standing.
 
-CO3045 Game Programming · Assignment 01/02 · v1.8 (Final) · 27 Dec 2026
+CO3045 Game Programming · Assignment 01/02 · v1.8 (Final) · 28 Dec 2026
 
 | GROUP | 18 |
 |---|---|
