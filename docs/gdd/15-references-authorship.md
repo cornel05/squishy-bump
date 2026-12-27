@@ -1,6 +1,6 @@
-# 15. References and authorship
+# 15 References and authorship
 
-> **In this chapter:** Sources, asset provenance, AI use and member contributions.
+> IN THIS CHAPTER  Sources, asset provenance, AI use and member contributions.
 
 ## 15.1 References
 
@@ -18,7 +18,7 @@ The sources below were used to check the course requirements, organise the GDD, 
 | S08 | Sumo — Table 9 Studio | Spherical fighters, physics interaction and arena hazards in a ring-out game |
 | S09 | Fall Guys, Stumble Guys | Cute style, short rounds, funny failure, readable characters |
 | S10 | Gang Beasts | Humour from collisions and dangerous environments |
-| S11 | Super Smash Bros. Ultimate | Ring-out knockback that grows with damage |
+| S11 | Party Animals | Momentum-driven arena brawling and escalating environmental pressure without complex meters |
 | S12 | Rocket League | Control and collision feedback in online physics |
 
 How the reference games are applied and where the design differs is analysed in Section 2.2. Asset, image and sound sources are managed in Appendix C.
@@ -39,4 +39,6 @@ Squishy Bump is made by Đình Duy and Minh Nhật. Both review and are responsi
 | Minh Nhật | World, characters and story structure; level design; production plan; references and provenance; cutscene script, change log and playtest documents; review of the executive summary, interface chapter and the v0.6 story rewrite |
 | Both | Design review, integration, testing, conflict resolution and hand-over review |
 
-Contribution is checked against documents, hand-over files, edit history and the implementation. Changes of role or scope are logged in Appendix D.
+Contribution is checked against documents, hand-over files, edit history and the implementation. Changes of role or scope are logged in Appendix D. The A02 implementation split and the 25/11/2026 deadline (D33) are recorded in Section 13.5; the rows above describe contributions to the GDD and the project.
+
+APPENDICES

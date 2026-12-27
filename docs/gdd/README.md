@@ -1,10 +1,14 @@
-# Squishy Bump GDD
+# Squishy Bump GDD v1.8
 
-Game design document for Squishy Bump (CO3045 Assignment 01/02, v1.4), a 3D physics party brawler where six squishy animal fighters bump each other off living arenas.
+Final GDD for CO3045 Assignment 01/02, dated 27 December 2026. The design reflects [origin/main at `32acb7f`](https://github.com/cornel05/squishy-bump/commit/32acb7f18814acf398ceb7f842177f9113e6f19d) and incorporates the applicable content from [Minh Nhật’s PR #185](https://github.com/cornel05/squishy-bump/pull/185) at `d12b2b7`.
 
-`SquishyBump_GDD_EN_v1.4.pdf` and `SquishyBump_GDD_VI_v1.4.pdf` are the current v1.4 PDF exports (updated from `SquishyBump_GDD_EN_v1.3.pdf` for Creative SB-76/77/78 assets and per-map visual scales). The `.md` files are the agent-readable source: one file per chapter, converted with `python tools/gdd/pdf_to_md.py` and then hand-fixed (tables, page-break artefacts, the Figure 2 stage table in 5.3). Re-running the converter overwrites those fixes. When the two disagree, the PDF wins.
+The illustrated Word editions are `SquishyBump_GDD_VI_v1.8.docx` and `SquishyBump_GDD_EN_v1.8.docx`. The chapter files below mirror the English edition’s text, tables and figure captions. The Word editions contain the illustrations and screenshots.
 
-`ids.md` indexes every ID (F, O, PF, H, T, AI, LV, LD, B) to the table that defines it. Regenerate it with `python tools/gdd/gen_ids.py`.
+See the [design changelog](../design-changelog.md) for individual decisions, the [A02 plan](../IMPLEMENTATION_PLAN_A02.md) for the original scope, and the [test record](../testing.md) for implementation evidence and remaining acceptance runs. T18 remains partial, and the recorded T14 Windows run predates the final Chaos Core rework.
+
+The [historical runtime asset notes](https://github.com/cornel05/squishy-bump/blob/32acb7f18814acf398ceb7f842177f9113e6f19d/docs/gdd/appendix-c-asset-ledger.md) remain available in the pre-reconciliation Appendix C.
+
+Regenerate [ids.md](ids.md) with `python tools/gdd/gen_ids.py` after changing an ID or its section heading.
 
 ## Contents
 
@@ -32,5 +36,3 @@ Game design document for Squishy Bump (CO3045 Assignment 01/02, v1.4), a 3D phys
 | [appendix-d-change-log.md](appendix-d-change-log.md) | Appendix D. Change log |
 | [appendix-e-playtest.md](appendix-e-playtest.md) | Appendix E. Playtest plan and forms |
 | [ids.md](ids.md) | Generated ID index |
-
-Figures are not reproduced; their captions are kept in place as `*Figure N: ...*`.

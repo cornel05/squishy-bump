@@ -1,6 +1,6 @@
-# 13. Technical plan and production
+# 13 Technical plan and production
 
-> **In this chapter:** Engine, components, asset list, MVP and full scope, milestones and roles.
+> IN THIS CHAPTER  Engine, components, asset list, MVP and full scope, milestones and roles.
 
 ## 13.1 Engine and rationale
 
@@ -20,18 +20,18 @@ Systems are organised by responsibility so that the team can build, integrate an
 
 | Component | Main responsibility |
 |---|---|
-| SessionManager | Session, Single Player or Multiplayer, participants, chosen fighters, rule and session length |
+| SessionManager (ISessionService) | Session, Single Player or Multiplayer, participants, chosen fighters, rule and session length |
 | MatchDirector | Preparation, countdown, play and result states; tracks remaining fighters, lives and respawns, confirms eliminations and ends the match |
-| InputRouter / PlayerMotor | Receives commands and performs movement, jump and dash |
+| LocalPlayerInput / PlayerMotor | Receives commands and performs upright movement, jump and class-based Dash |
 | FighterProfileApplier | Applies the Heavy / Normal / Light profile of the chosen fighter at spawn; fixed for the session |
 | CollisionResolver | Collisions, push forces and physical interaction with opponents and the environment |
-| HazardDirector | Ring drops, turntable, obstacle ring, pusher blocks, cannons and vanishing tiles; warnings synchronised with impact |
+| Hazards (RingDrop, ArenaCrumble, MovingGround, PusherBlocks, Cannons, IceTiles) | Controls floor drops, turntable, obstacle ring, pusher blocks, cannons, vanishing tiles and 105 s Arena Overdrive; warnings synchronised with impact |
 | BotBrain / Sensors | Observe opponents, edges and hazards to drive the five Single Player bots through the same character controls |
-| ScoreService | Results and session score under the Survival or Rank rule, including last-touch credit, in Single Player or Multiplayer |
-| CameraRig / RollVisual | Camera and the rolling, jelly squash-and-stretch and expressions of the fighters |
+| ScoreService | Match and session standings for Survival and Rank. Points and last-touch scoring apply to Rank. |
+| CameraRig / RollVisual | Camera and upright facing, jelly squash-and-stretch and expressions of the fighters |
 | UI / AudioDirector / LobbyWorld | Menus, the walkable 3D lobby (fighter pads, host console, info board), HUD, results and sound feedback |
 
-Authority in Multiplayer. The host runs the main gameplay state: physics, collisions, hazards, lives, eliminations and results. Clients send input and receive the confirmed state to update visuals, HUD and sound, so every machine shows the score confirmed by the host. Data. Fighter, weight-class, hazard and arena profiles are ScriptableObjects, keeping balance data out of code; all machines start a match with the same configuration. Scoring, end conditions and ties are defined in Sections 3.5–3.6; consistency of collisions and results is tested on six machines.
+Multiplayer authority. The host runs physics, collisions, hazards, lives, eliminations and results. Clients send input and use confirmed state for visuals, HUD and sound. The host confirms placements in both rules and scores in Rank. Fighter, class, hazard and arena profiles are ScriptableObjects. Sections 3.5–3.6 define scoring, end conditions and ties. A six-PC LAN run is a validation target (T06).
 
 ## 13.3 Asset list
 
@@ -39,11 +39,11 @@ Assets are produced by the team with AI image tools and procedural code, then ad
 
 | Asset group | Content | Requirement |
 |---|---|---|
-| Characters | Six squishy animals in three sizes, shared face set, expressions and squash animation | Six fighters distinguishable by shape and colour; class readable by size; movement, jump and dash clearly shown |
-| Environment | Five toy-store play areas, the 3D lobby aisle, moving floors, cannons, ice tiles and store decoration | Matches the layouts; never hides edges or warnings |
-| UI | Main menu, Host/Join, rule select, 3D lobby panels (host console, info board), HUD and results | Readable; class badges and life hearts are clear at a glance |
-| VFX | Impact, dash, ring drops, cannons, warnings, breaking floor, falls and respawn | Synchronised with impact; warnings use red flashing plus a clear shape |
-| SFX | Rolling, squish impact, dash, cannons, ring and floor warnings, last-10-seconds tick, breaking floor, falls, respawn, win/lose and UI | Clear feedback paired with visual signals |
+| Characters | Six 3D animal .glb models (Bear, Pig, Cat, Penguin, Chick, Frog), six 2D avatars (avatar_0–5.png), upright squash rig, 0.75× on L2 | Six animals distinguishable by headgear, silhouette and colour; class readable by size and lobby cards; clear move/jump/dash feedback |
+| Environment | Five Creative 3D arenas (L1 pool island, L2 circus music box, L3 fishing board, L4 snow village + ice tiles, L5 brick castle) and STAR CATCHER lobby (Lobby.glb) | Matches physics layouts; never hides edges or warnings |
+| UI | Main menu, Find Server console (console_rooms + lobby_row), Lobby Console (console_lobby), class cards (card_heavy/normal/light), HUD and WINNER podium | Readable; 3D avatars, class stat cards and life hearts clear at a glance |
+| VFX | Impact, dash, Overdrive tint, Golden Centre Ring, ring drops, cannons, warnings, breaking floor, falls and respawn | Synchronised with impact; warnings use red flashing plus a clear shape |
+| SFX | Footsteps/squelch, squish impact, dash, cannons, Overdrive cue, ring and floor warnings, last-10-seconds tick, breaking floor, falls, respawn, win/lose and UI | Clear feedback paired with visual signals |
 | Music | Menu, match and result music | Playful; never masks warning sounds |
 | Story content | Opening and ending scenes and play-area cards | Follows the approved script; reuses existing characters and environments |
 
@@ -55,26 +55,28 @@ The MVP is the acceptance baseline for Assignment 02: complete matches from the 
 
 | Area | MVP (required) | Done when |
 |---|---|---|
-| Arenas | L1 Training Ring to L5 Chaos Core with hazards H01– H07 and the 150 s time limit | Valid spawns and respawns; floor, edge and warnings readable; T09, T10, T20 pass |
-| Controls and fighter classes | Move, jump, dash; six fighters with three class profiles fixed per session | Stable inputs; correct profile and HUD badge; T03 passes |
-| Physics | Custom impulse collisions, Wobble knockback, traction, ice, cannon forces, surface motion and ring drops | T01–T03, T07–T10 pass |
+| Arenas | L1 Training Ring to L5 Chaos Core with hazards H01–H07, 105 s Arena Overdrive and the 150 s Golden Centre Ring limit | Valid spawns and respawns; floor, edge and warnings readable; T09, T10, T20 pass |
+| Controls and fighter classes | Move upright, jump, class-based Dash; six fighters with three class profiles fixed per session | Stable inputs; correct profile and HUD badge; T03 passes |
+| Physics | Custom Newtonian impulse collisions, traction, ice, cannon forces, surface motion, Overdrive and floor drops | T01–T03, T07–T10 pass |
 | Single Player | One human and five bots D1–D5; Survival and Rank over L1–L5; tutorial | T04, T05, T13 pass |
-| LAN Multiplayer | Two to six humans; 3D lobby with fighter pads and host console; ready and start; both rules; session length L1 to Lk | T06, T11, T12, T18 pass |
+| LAN Multiplayer | Two to six humans; 3D lobby with fighter pads and host console; ready and start; both rules; session length L1 to Lk | Acceptance targets are T06, T11, T12 and T18. See Section 14.3 for evidence and open runs. |
 | Interface and feedback | Menus, 3D lobby, HUD, results; placeholder art and sound | Class, lives, fighters left, dash cooldown and time readable |
 
-The full scope adds Internet play through Unity Relay, the opening and ending cutscenes and the final art and audio; it is accepted by the P1 tests. Gamepad support is a stretch goal. Local split-screen, host migration, ranked matchmaking, a skin shop, in-match class switching and stat upgrades are out of scope.
+The historical A02 plan classified Unity Relay, the Single Player opening and ending cutscenes, and final art and audio in the full scope, with P1 acceptance. The current build implements the Single Player cutscenes (SB-71). Internet sessions via Unity Relay still belong to the full scope. Gamepad support is a stretch goal. Local split-screen, host migration, ranked matchmaking, a skin shop, in-match class switching and stat upgrades are out of scope.
 
 ## 13.5 Milestones and roles
 
-The plan fits the time actually left before the Assignment 02 deadline. The deadline moved one week later than first expected and is currently estimated at 17 November 2026, to be confirmed with the lecturer. Dates shift together if the deadline changes; the MVP milestones keep priority over the full scope.
+The Assignment 02 deadline was 23:59 on 25 November 2026 (D33). The table gives the historical M0–M5 plan. Implementation and acceptance evidence is in [docs/testing.md](../testing.md). Work continued after the deadline: GDD v1.6 on 30 November 2026, v1.7 on 23 December, and final v1.8 on 27 December. See [docs/IMPLEMENTATION_PLAN_A02.md](../IMPLEMENTATION_PLAN_A02.md).
 
 | Milestone | Date | Main output | Owners | Exit condition |
 |---|---|---|---|---|
-| M1 Greybox | 10/11 | Training Ring with ring drops; move, jump, dash; six fighter profiles; collisions, ring-out | Đình Duy: gameplay logic. Minh Nhật: layout and placeholder UI | One match from countdown to result |
-| M2 Network, lobby and rules | 11/11 | LAN 3D lobby for 2–6 players with fighter pads and host console; five basic bots; Survival and Rank (lives, respawn, last-touch points); HUD and results | Đình Duy: network, rules and bots. Minh Nhật: lobby scene, interface and integration | All machines agree on results; disconnect handled |
-| M3 Hazards L2–L3 | 12/11 | L2 with reversing turntable, obstacle ring and pusher blocks; L3 with rim cannons; time limit and tie rule; tutorial | Đình Duy: hazards and physics. Minh Nhật: layouts, cards and test set-up | T09 passes for H01–H05 and H07 |
-| M4 L4–L5 and playtest 1 | 14/11 | L4 Frost Ring and L5 Chaos Core with H06; bots D4–D5; external playtest round 1; fixes | Đình Duy: H06, bots and fixes. Minh Nhật: run and record the playtest | All five levels playable; blocking issues logged |
-| M5 MVP freeze | 15/11 | All P0 tests; playtest round 2; Relay and cutscenes if time allows (P1) | Đình Duy: P0 fixes, Relay, assets. Minh Nhật: story content and playtest 2 | All P0 tests pass; P1 results recorded |
-| M6 Submission | 17/11 | Priority fixes; build, README, credits, change log, test and playtest reports | Both; Đình Duy: build and asset manifest; Minh Nhật: documents and test log | Build runs from the README |
+| M0 Setup | 15/11 | Repository and Unity project; shared data and interfaces | Đình Duy; Minh Nhật reviews | The project opens and compiles on both machines |
+| M1 Core loop | 17/11 | Movement, collisions, ring-out and results on L1 | Đình Duy: physics, presentation. Minh Nhật: match, bots | One L1 match from countdown to result with one player and five D1 bots |
+| M2 Network & rules | 19/11 | LAN play, match and session rules, disconnect handling | Đình Duy: sync. Minh Nhật: rules, sessions, disconnects | PCs on a LAN finish L1 with the same result; a disconnect does not crash the game; Rank works |
+| M3 Hazards & bots | 21/11 | All five levels; hazards H01–H07; bots D1–D5 | Đình Duy: H01–H05, H07, L2, L3. Minh Nhật: H06, AI, L1, L4, L5 | T09 and T10 pass; bots D2–D5 run |
+| M4 Freeze & playtest | 23/11 | Scope freeze, playtest, blocking bugs fixed first | Both | All P0 tests run and recorded; no blocking bug |
+| M5 Submission | 25/11 | Windows build, README, credits, change log, test record, playtest report | Đình Duy: build, README. Minh Nhật: submission documents | The build runs by following the README |
 
-Coordination. Đình Duy leads mechanics, physics, networking, AI and asset generation; Minh Nhật leads layouts, interface, story content, playtests and document consolidation. Each milestone is reviewed by the other member before dependent work starts. Change control. If progress slips, the team protects the match flow and LAN play first and reduces decoration, animation or full-scope items. Any reduction of committed content is agreed and logged in Appendix D. LAN and Internet results are accepted separately.
+Coordination. Đình Duy owns physics and presentation, hazards H01–H05 and H07, network sync, menus, levels L2 and L3, and the build. Minh Nhật owns AI, rules and scoring, match and session events, disconnects, hazard H06, the HUD, lobby, results and tutorial, levels L1, L4 and L5, and the submission documents. Core and App are shared, and both members review changes that cross modules. Change control. If progress slips, the team protects the match flow and LAN play first and reduces decoration, animation or full-scope items. Any reduction of committed content is agreed and logged in Appendix D. LAN and Internet results are accepted separately.
+
+PART V · PROOF
