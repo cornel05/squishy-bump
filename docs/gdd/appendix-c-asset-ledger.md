@@ -4,7 +4,7 @@
 
 ## C.1 Current asset ledger
 
-This ledger lists the main assets used in version 1.7 (Creative's 3D and UX/UI deliverables, technical diagrams, music and sound). The full per-file ledger with licences is [docs/asset-ledger.csv](../asset-ledger.csv).
+The table lists the main assets in the current GDD. The per-file ledger includes the final audio mix, original source, licence and processing. See [docs/asset-ledger.csv](../asset-ledger.csv) for the full record.
 
 | ID | Asset | Generator | Licence and declaration |
 |---|---|---|---|
@@ -20,11 +20,11 @@ This ledger lists the main assets used in version 1.7 (Creative's 3D and UX/UI d
 | SB78-L5 | L5 Chaos Core: Assets/_Project/Art/Levels/L5/L5.glb | Blender / glTF (Creative team, SB-78) | Internal team asset (approved) |
 | A06 | Top-down physics layouts ×5 (L1–L5) | SVG (Python); L2–L5 redrawn with Python / matplotlib for v1.7 | Procedural; dimensions from Chapters 6–7 |
 | A11 | Screen flow diagram | Python / matplotlib (regenerated for v1.7) | Procedural |
-| A14 | Music and sound: 4 music tracks, 16 gameplay sounds, 13 UI sounds | 3xBlast Free Music Pack; rubberduck, J. Junkala and Kenney sound packs; numpy for the rest | Third-party packs, licence per file in [docs/asset-ledger.csv](../asset-ledger.csv) |
+| A14 | Final audio mix: 7 BGM, 13 UI, 20 gameplay/hazard one-shots and 6 ambience loops | Sound; Qvantor / Chisper; motionbykrit; Snowchip SFX; Freesound creators | Original AI-generated BGM; CC0 and free-for-commercial-game SFX. See docs/asset-ledger.csv. |
 | F1–F4 | Core loop, game flow, difficulty curve and architecture figures | Python / matplotlib (regenerated for v1.7) | Procedural |
 | FONT | Fonts: Sleeping (Creative Drive) and Baloo 2 / Fredoka | Creative UX/UI pack & Google Fonts | Sleeping (Creative pack) · Baloo 2 / Fredoka (SIL OFL 1.1) |
 
-All 3D characters, the STAR CATCHER lobby, all five L1–L5 arenas and the UX/UI kit are authored directly by the Creative team (SB-74–SB-78); procedural scripts are used only for technical GDD diagrams and a few sound effects; music and most sounds come from the credited third-party packs.
+The 3D characters, STAR CATCHER lobby, arenas and UI kits are from the Creative team (SB-74–SB-78). Music was generated with Sound for this project. The SFX source and terms are recorded per file in docs/asset-ledger.csv and summarised in CREDITS.md.
 
 All superseded concept renders from v1.0–v1.3 were retired once Creative's Blender/glTF models and UX/UI kits (SB-74–SB-78) were integrated into Unity; the v1.6 update regenerated Figures 1, 2, 9 and 10 programmatically to reflect the streamlined pure-physics ruleset (six animal fighters, STAR CATCHER lobby, instant Dash and Arena Overdrive) and removed the duplicated Screen Flow figure from Section 12.6. Version 1.7 redrew Figures 4–10, corrected Figures 1 and 2, replaced every screenshot in Chapter 12 with the current build and added Figures 16–18.
 
@@ -43,8 +43,9 @@ The group codes below organise content; each file gets its own ID to track versi
 | UI | Interface | Menus, Find Server (console_rooms + lobby_row), Lobby Console (console_lobby), class cards (card_heavy/normal/light), HUD and WINNER | Interface screens |
 | ICO | Icons | Three class badges, lives, respawn, dash cooldown, fighters left and hazard warnings | HUD, tutorial and level cards |
 | FX | Effects | Dash, impact, ring drops, cannons, burning hop sparks, Overdrive tint, Golden Centre Ring, warnings, breaking floor, falls and respawn | Action and hazard feedback |
-| SFX | Sound effects | Movement squelch, squish impact, dash, cannons, Overdrive chime, warnings, breaking floor, falls, respawn, win/lose and UI | Gameplay and interface |
-| MUS | Music | Menu, match and result music | Matching states |
+| SFX | Sound effects | 13 UI cues and 20 gameplay/hazard one-shots, covering movement, impacts, cannons, warnings, floor breaks, falls and results | Gameplay and interface |
+| AMB | Ambience | Six loops: lobby room, water, snow, fire patch, turntable and ice slide | Lobby and L1–L5 |
+| MUS | Music | Seven original BGM tracks: menu/lobby, L1–L5 and WINNER | Matching states |
 | NAR | Story content | Opening and ending images or animation and play-area cards | Appendix B |
 | DOC | GDD illustrations | Maps, diagrams, mockups and reference images | Design chapters |
 

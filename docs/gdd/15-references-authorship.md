@@ -25,7 +25,7 @@ How the reference games are applied and where the design differs is analysed in 
 
 ## 15.2 Asset provenance and AI use
 
-All current 3D/2D art assets in Squishy Bump (animal characters, STAR CATCHER lobby, L1–L5 maps and UX/UI kits) are produced by the Creative team and integrated in Unity, paired with technical diagrams and procedural placeholder SFX (Appendix C). All superseded concept assets have been removed.
+All current 3D/2D art assets in Squishy Bump (animal characters, STAR CATCHER lobby, L1–L5 maps and UX/UI kits) are produced by the Creative team and integrated in Unity. The project pairs these with procedural GDD diagrams and the approved original/credited audio mix recorded in Appendix C. All superseded concept art has been removed.
 
 The GDD text was drafted with the help of an AI assistant and reviewed by both members, who can explain the decisions in their chapters. AI use in code will be declared in the README of Assignment 02.
 

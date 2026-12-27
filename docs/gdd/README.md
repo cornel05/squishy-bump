@@ -1,6 +1,8 @@
 # Squishy Bump GDD v1.8
 
-Final GDD for CO3045 Assignment 01/02, dated 27 December 2026. The design reflects [origin/main at `32acb7f`](https://github.com/cornel05/squishy-bump/commit/32acb7f18814acf398ceb7f842177f9113e6f19d) and incorporates the applicable content from [Minh Nhật’s PR #185](https://github.com/cornel05/squishy-bump/pull/185) at `d12b2b7`.
+Final GDD for CO3045 Assignment 01/02, dated 28 December 2026. The design reflects [origin/main at `32acb7f`](https://github.com/cornel05/squishy-bump/commit/32acb7f18814acf398ceb7f842177f9113e6f19d) and incorporates the applicable content from [Minh Nhật’s PR #185](https://github.com/cornel05/squishy-bump/pull/185) at `d12b2b7`.
+
+The final audio mix for Lobby, L1–L5 and WINNER is documented in [Chapter 12](12-art-audio.md#127-audio-direction) and [Appendix C](appendix-c-asset-ledger.md). Windows build listening pass approved on 28 December 2026.
 
 The illustrated Word editions are `SquishyBump_GDD_VI_v1.8.docx` and `SquishyBump_GDD_EN_v1.8.docx`. The chapter files below mirror the English edition’s text, tables and figure captions. The Word editions contain the illustrations and screenshots.
 
